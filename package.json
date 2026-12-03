@@ -1,0 +1,14 @@
+{
+  "name": "app-seguimiento",
+  "private": true,
+  "version": "0.0.0",
+  "workspaces": ["apps/*", "packages/*", "supabase/tests"],
+  "scripts": {
+    "test": "npm test --workspaces --if-present",
+    "typecheck": "npm run typecheck --workspaces --if-present"
+  },
+  "devDependencies": {
+    "typescript": "^5.6.0",
+    "vitest": "^2.1.0"
+  }
+}
