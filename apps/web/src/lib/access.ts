@@ -1,0 +1,30 @@
+import type { Role } from '@app/shared';
+
+export interface NavItem {
+  href: string;
+  label: string;
+}
+
+interface Route extends NavItem {
+  roles: Role[];
+}
+
+// El orden define el orden del menú.
+const ROUTES: Route[] = [
+  { href: '/pacientes', label: 'Pacientes', roles: ['kinesiologo', 'coordinador', 'admin'] },
+  { href: '/biblioteca', label: 'Biblioteca', roles: ['kinesiologo', 'coordinador', 'admin'] },
+  { href: '/equipo', label: 'Equipo', roles: ['coordinador', 'admin'] },
+  { href: '/reportes', label: 'Reportes', roles: ['jefatura', 'admin'] },
+  { href: '/usuarios', label: 'Usuarios', roles: ['admin'] },
+];
+
+export function navForRole(role: Role | null): NavItem[] {
+  if (!role) return [];
+  return ROUTES.filter((r) => r.roles.includes(role)).map(({ href, label }) => ({ href, label }));
+}
+
+export function canAccess(role: Role | null, path: string): boolean {
+  if (!role) return false;
+  if (path === '/') return true;
+  return ROUTES.some((r) => r.roles.includes(role) && (path === r.href || path.startsWith(`${r.href}/`)));
+}

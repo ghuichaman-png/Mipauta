@@ -1,0 +1,58 @@
+import { describe, expect, it } from 'vitest';
+import { canAccess, navForRole } from './access';
+
+describe('navForRole', () => {
+  it('null -> []', () => {
+    expect(navForRole(null)).toEqual([]);
+  });
+
+  it('kinesiologo: Pacientes, Biblioteca', () => {
+    expect(navForRole('kinesiologo').map((n) => n.label)).toEqual(['Pacientes', 'Biblioteca']);
+  });
+
+  it('coordinador: Pacientes, Biblioteca, Equipo', () => {
+    expect(navForRole('coordinador').map((n) => n.label)).toEqual(['Pacientes', 'Biblioteca', 'Equipo']);
+  });
+
+  it('jefatura: Reportes', () => {
+    expect(navForRole('jefatura')).toEqual([{ href: '/reportes', label: 'Reportes' }]);
+  });
+
+  it('admin: todo + Usuarios', () => {
+    expect(navForRole('admin').map((n) => n.href)).toEqual([
+      '/pacientes',
+      '/biblioteca',
+      '/equipo',
+      '/reportes',
+      '/usuarios',
+    ]);
+  });
+});
+
+describe('canAccess', () => {
+  it('jefatura no accede a /pacientes', () => {
+    expect(canAccess('jefatura', '/pacientes')).toBe(false);
+  });
+  it('admin accede a /usuarios', () => {
+    expect(canAccess('admin', '/usuarios')).toBe(true);
+  });
+  it('kinesiologo no accede a /reportes ni /equipo ni /usuarios', () => {
+    expect(canAccess('kinesiologo', '/reportes')).toBe(false);
+    expect(canAccess('kinesiologo', '/equipo')).toBe(false);
+    expect(canAccess('kinesiologo', '/usuarios')).toBe(false);
+  });
+  it('sin rol no accede a nada, ni a la raíz', () => {
+    expect(canAccess(null, '/')).toBe(false);
+    expect(canAccess(null, '/pacientes')).toBe(false);
+  });
+  it('todos los roles acceden a la raíz y a subrutas permitidas', () => {
+    expect(canAccess('jefatura', '/')).toBe(true);
+    expect(canAccess('kinesiologo', '/pacientes/123')).toBe(true);
+  });
+  it('no confunde prefijos parciales', () => {
+    expect(canAccess('kinesiologo', '/pacientes-x')).toBe(false);
+  });
+  it('rutas desconocidas se deniegan', () => {
+    expect(canAccess('admin', '/otra')).toBe(false);
+  });
+});
