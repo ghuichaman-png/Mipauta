@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { canAccess, navForRole } from './access';
+import { canAccess, navForRole, roleLabel } from './access';
 
 describe('navForRole', () => {
   it('null -> []', () => {
@@ -54,5 +54,14 @@ describe('canAccess', () => {
   });
   it('rutas desconocidas se deniegan', () => {
     expect(canAccess('admin', '/otra')).toBe(false);
+  });
+});
+
+describe('roleLabel', () => {
+  it('etiquetas en español', () => {
+    expect(roleLabel('kinesiologo')).toBe('Kinesiólogo/a');
+    expect(roleLabel('coordinador')).toBe('Coordinación');
+    expect(roleLabel('jefatura')).toBe('Jefatura');
+    expect(roleLabel('admin')).toBe('Administración');
   });
 });

@@ -1,6 +1,7 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
+import { Button } from '@/components/ui';
 import { createClient } from '@/lib/supabase/client';
 
 export function SignOutButton() {
@@ -11,8 +12,8 @@ export function SignOutButton() {
     router.refresh();
   }
   return (
-    <button type="button" onClick={signOut}>
+    <Button variant="ghost" small icon="logout" onClick={signOut}>
       Cerrar sesión
-    </button>
+    </Button>
   );
 }

@@ -2,6 +2,7 @@
 
 import { useRouter } from 'next/navigation';
 import { useState, type FormEvent } from 'react';
+import { Button, Card, Icon, Input } from '@/components/ui';
 import { createClient } from '@/lib/supabase/client';
 
 export default function LoginPage() {
@@ -28,22 +29,31 @@ export default function LoginPage() {
   }
 
   return (
-    <main style={{ maxWidth: 360, margin: '80px auto', padding: 16 }}>
-      <h1>Ingreso del equipo</h1>
-      <form onSubmit={onSubmit} style={{ display: 'grid', gap: 12 }}>
-        <label>
-          Correo
-          <input name="email" type="email" required autoComplete="username" style={{ display: 'block', width: '100%' }} />
-        </label>
-        <label>
-          Contraseña
-          <input name="password" type="password" required autoComplete="current-password" style={{ display: 'block', width: '100%' }} />
-        </label>
-        {error && <p role="alert">{error}</p>}
-        <button type="submit" disabled={loading}>
-          {loading ? 'Ingresando…' : 'Ingresar'}
-        </button>
-      </form>
+    <main className="flex min-h-screen items-center justify-center p-gutter-lg">
+      <Card className="flex w-full max-w-sm flex-col gap-gutter-lg p-gutter-xl">
+        <div className="flex items-center gap-gutter-sm">
+          <div className="flex h-10 w-10 items-center justify-center rounded-control bg-primary text-on-primary">
+            <Icon name="vital_signs" />
+          </div>
+          <div className="flex flex-col">
+            <span className="font-headline text-title-lg text-on-surface">KinePulso</span>
+            <span className="text-label-sm text-on-surface-variant">Portal clínico</span>
+          </div>
+        </div>
+        <h1 className="font-headline text-headline-md text-on-surface">Ingreso del equipo</h1>
+        <form onSubmit={onSubmit} className="flex flex-col gap-gutter-md">
+          <Input label="Correo" name="email" type="email" required autoComplete="username" />
+          <Input label="Contraseña" name="password" type="password" required autoComplete="current-password" />
+          {error && (
+            <p role="alert" className="text-body-md text-error">
+              {error}
+            </p>
+          )}
+          <Button type="submit" disabled={loading}>
+            {loading ? 'Ingresando…' : 'Ingresar'}
+          </Button>
+        </form>
+      </Card>
     </main>
   );
 }

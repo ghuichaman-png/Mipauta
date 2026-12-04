@@ -28,3 +28,14 @@ export function canAccess(role: Role | null, path: string): boolean {
   if (path === '/') return true;
   return ROUTES.some((r) => r.roles.includes(role) && (path === r.href || path.startsWith(`${r.href}/`)));
 }
+
+const ROLE_LABELS: Record<Role, string> = {
+  kinesiologo: 'Kinesiólogo/a',
+  coordinador: 'Coordinación',
+  jefatura: 'Jefatura',
+  admin: 'Administración',
+};
+
+export function roleLabel(role: Role): string {
+  return ROLE_LABELS[role];
+}

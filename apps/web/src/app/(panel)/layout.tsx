@@ -1,9 +1,8 @@
 import type { Role } from '@app/shared';
 import { headers } from 'next/headers';
-import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import type { ReactNode } from 'react';
-import { SignOutButton } from '@/components/SignOutButton';
+import { Sidebar } from '@/components/Sidebar';
 import { canAccess, navForRole } from '@/lib/access';
 import { createClient } from '@/lib/supabase/server';
 
@@ -29,23 +28,9 @@ export default async function PanelLayout({ children }: { children: ReactNode })
   if (!canAccess(role, path)) redirect('/');
 
   return (
-    <div style={{ display: 'flex', minHeight: '100vh' }}>
-      <nav style={{ width: 220, padding: 16, borderRight: '1px solid #ddd' }}>
-        <p>
-          <strong>{member.display_name}</strong>
-          <br />
-          <small>{role}</small>
-        </p>
-        <ul style={{ listStyle: 'none', padding: 0 }}>
-          {nav.map((n) => (
-            <li key={n.href}>
-              <Link href={n.href}>{n.label}</Link>
-            </li>
-          ))}
-        </ul>
-        <SignOutButton />
-      </nav>
-      <main style={{ flex: 1, padding: 24 }}>{children}</main>
+    <div className="flex min-h-screen">
+      <Sidebar nav={nav} activePath={path} displayName={member.display_name} role={role!} />
+      <main className="min-w-0 flex-1 p-gutter-xl">{children}</main>
     </div>
   );
 }

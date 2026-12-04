@@ -1,11 +1,19 @@
 import { SignOutButton } from '@/components/SignOutButton';
+import { Card, Icon } from '@/components/ui';
 
 export default function SinAccesoPage() {
   return (
-    <main style={{ maxWidth: 480, margin: '80px auto', padding: 16 }}>
-      <h1>Sin acceso</h1>
-      <p>Tu cuenta no está habilitada en el equipo. Pide a un administrador que te dé acceso.</p>
-      <SignOutButton />
+    <main className="flex min-h-screen items-center justify-center p-gutter-lg">
+      <Card className="flex w-full max-w-md flex-col gap-gutter-md p-gutter-xl">
+        <Icon name="lock" size={32} className="text-on-surface-variant" />
+        <h1 className="font-headline text-headline-md text-on-surface">Sin acceso</h1>
+        <p className="text-body-md text-on-surface-variant">
+          Tu cuenta no está habilitada en el equipo. Pide a un administrador que te dé acceso.
+        </p>
+        <div>
+          <SignOutButton />
+        </div>
+      </Card>
     </main>
   );
 }

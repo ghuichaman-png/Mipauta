@@ -1,8 +1,8 @@
 export function Proximamente({ titulo }: { titulo: string }) {
   return (
-    <section>
-      <h1>{titulo}</h1>
-      <p>Próximamente.</p>
+    <section className="flex flex-col gap-gutter-xs">
+      <h1 className="font-headline text-headline-lg text-on-surface">{titulo}</h1>
+      <p className="text-body-md text-on-surface-variant">Próximamente.</p>
     </section>
   );
 }
