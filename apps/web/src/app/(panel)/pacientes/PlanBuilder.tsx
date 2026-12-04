@@ -224,7 +224,7 @@ export function PlanBuilder({ planId, items, exercises }: { planId: string; item
           )}
           {selected && <p className="text-label-lg text-on-surface">{selected.title}</p>}
 
-          <div className="grid grid-cols-2 gap-gutter-md md:grid-cols-4">
+          <div className="grid grid-cols-2 gap-gutter-md 2xl:grid-cols-4">
             <Input label="Series" type="number" min={1} max={50} className="font-mono" value={draft.sets} onChange={(e) => setDraft({ ...draft, sets: e.target.value })} error={errors.sets} />
             <Input label="Repeticiones" type="number" min={1} max={50} className="font-mono" value={draft.reps} onChange={(e) => setDraft({ ...draft, reps: e.target.value })} error={errors.reps} />
             <Input label="Duración (s)" type="number" min={0} max={3600} className="font-mono" value={draft.duration} onChange={(e) => setDraft({ ...draft, duration: e.target.value })} error={errors.duration_seconds} />

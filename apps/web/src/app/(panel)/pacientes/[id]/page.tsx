@@ -69,7 +69,7 @@ export default async function PacienteFichaPage({
   const week = treatmentWeek(treatmentStart, today);
 
   return (
-    <div className="grid max-w-6xl grid-cols-1 items-start gap-gutter-xl lg:grid-cols-[minmax(280px,360px)_1fr]">
+    <div className="grid max-w-6xl grid-cols-1 items-start gap-gutter-xl lg:grid-cols-[240px_1fr] xl:grid-cols-[minmax(280px,340px)_1fr]">
       <PatientList patients={patients} selectedId={id} q={q} showDischarged={!!altas} ownerNames={ownerNames} />
 
       <div className="flex min-w-0 flex-col gap-gutter-lg">
