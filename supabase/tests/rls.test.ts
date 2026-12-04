@@ -273,3 +273,58 @@ describe('rol anon (sin sesión, clave pública)', () => {
     }
   });
 });
+
+describe('Fase 2: ejercicios, código de paciente y device_links', () => {
+  const EX2 = '40000000-0000-0000-0000-000000000002';
+
+  it('kine no edita ejercicio creado por otro kine; coordinador sí', async () => {
+    await asUser(db, U.kineA, `insert into exercises(id, title, media_type, created_by) values ($1,'De A','image',$2)`, [EX2, U.kineA]);
+    const other = await asUser(db, U.kineB, `update exercises set title = 'x' where id = $1`, [EX2]);
+    expect(other.affectedRows).toBe(0);
+    const own = await asUser(db, U.kineA, `update exercises set title = 'De A v2' where id = $1`, [EX2]);
+    expect(own.affectedRows).toBe(1);
+    const coord = await asUser(db, U.coord, `update exercises set title = 'x' where id = $1`, [EX2]);
+    expect(coord.affectedRows).toBe(1);
+    const admin = await asUser(db, U.admin, `update exercises set title = 'y' where id = $1`, [EX2]);
+    expect(admin.affectedRows).toBe(1);
+    const jefe = await asUser(db, U.jefe, `update exercises set title = 'z' where id = $1`, [EX2]);
+    expect(jefe.affectedRows).toBe(0);
+    await db.exec(`delete from exercises where id = '${EX2}'`);
+  });
+
+  it('kine desactivado no edita ni sus propios ejercicios', async () => {
+    await db.exec(`insert into exercises(id, title, media_type, created_by) values ('${EX2}','Del inactivo','image','${U.inactivo}')`);
+    const r = await asUser(db, U.inactivo, `update exercises set title = 'x' where id = $1`, [EX2]);
+    expect(r.affectedRows).toBe(0);
+    await db.exec(`delete from exercises where id = '${EX2}'`);
+  });
+
+  it('código de paciente automático: TRX-0001, TRX-0002 (BD limpia)', async () => {
+    const fresh = await createDb();
+    try {
+      await fresh.exec(`
+        insert into auth.users(id) values ('${U.kineA}'),('${U.kineB}');
+        insert into public.team_members(user_id, display_name, role) values
+          ('${U.kineA}','A','kinesiologo'),('${U.kineB}','B','kinesiologo');
+      `);
+      const a = await asUser<{ code: string }>(fresh, U.kineA, `insert into patients(condition_label, owner_id) values ('rodilla',$1) returning code`, [U.kineA]);
+      const b = await asUser<{ code: string }>(fresh, U.kineB, `insert into patients(condition_label, owner_id) values ('hombro',$1) returning code`, [U.kineB]);
+      expect(a.rows[0]!.code).toBe('TRX-0001');
+      expect(b.rows[0]!.code).toBe('TRX-0002');
+      expect(a.rows[0]!.code).toMatch(/^TRX-\d{4}$/);
+    } finally {
+      await fresh.close();
+    }
+  });
+
+  it('device_links: dueño revoca; otro kine no; jefatura no ve; pin_hash nulo permitido', async () => {
+    const ins = await asUser(db, U.kineA, `insert into device_links(patient_id, qr_token_hash, pin_hash, created_by) values ($1,'qn',null,$2)`, [P.a, U.kineA]);
+    expect(ins.affectedRows).toBe(1);
+    const own = await asUser(db, U.kineA, `update device_links set revoked_at = now() where patient_id = $1 and used_at is null and revoked_at is null`, [P.a]);
+    expect(own.affectedRows).toBe(2);
+    const other = await asUser(db, U.kineB, `update device_links set revoked_at = now() where patient_id = $1`, [P.a]);
+    expect(other.affectedRows).toBe(0);
+    expect((await asUser(db, U.jefe, 'select id from device_links')).rows).toEqual([]);
+    await db.exec(`delete from device_links where qr_token_hash = 'qn'; update device_links set revoked_at = null`);
+  });
+});
