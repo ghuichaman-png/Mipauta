@@ -1,0 +1,55 @@
+import type { Role, Schedule } from '@app/shared';
+
+/** Filas tal como las devuelve Supabase (sin tipos generados). */
+export interface ExerciseRow {
+  id: string;
+  title: string;
+  description: string | null;
+  body_region: string | null;
+  media_type: 'video_upload' | 'video_link' | 'image';
+  media_url: string | null;
+  storage_path: string | null;
+  created_by: string;
+  phase_label: string | null;
+  default_sets: number | null;
+  default_reps: number | null;
+  hold_seconds: number | null;
+  execution_hint: string | null;
+  instructions: string[] | null;
+  active: boolean;
+}
+
+export interface PatientRow {
+  id: string;
+  code: string;
+  condition_label: string;
+  owner_id: string;
+  active: boolean;
+  created_at: string;
+}
+
+export interface PlanRow {
+  id: string;
+  patient_id: string;
+  start_date: string;
+  end_date: string;
+}
+
+export interface PlanItemRow {
+  id: string;
+  plan_id: string;
+  exercise_id: string;
+  sets: number | null;
+  reps: number | null;
+  duration_seconds: number | null;
+  hold_seconds: number | null;
+  position: number;
+  schedule: Schedule;
+  notes: string | null;
+}
+
+export interface Member {
+  userId: string;
+  role: Role;
+  displayName: string;
+}
