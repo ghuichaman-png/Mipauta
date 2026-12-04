@@ -68,15 +68,17 @@ begin
         and name like 'exercises/%'
         and private.is_role(array['kinesiologo', 'coordinador', 'admin']::public.team_role[])
       );
+    -- Sobrescribir archivos existentes: solo coordinador/admin (cada subida usa un nombre uuid nuevo,
+    -- así un kinesiólogo no puede reemplazar el video de un ejercicio ajeno).
     create policy exercise_media_update on storage.objects for update to authenticated
       using (
         bucket_id = 'exercise-media'
-        and private.is_role(array['kinesiologo', 'coordinador', 'admin']::public.team_role[])
+        and private.is_role(array['coordinador', 'admin']::public.team_role[])
       )
       with check (
         bucket_id = 'exercise-media'
         and name like 'exercises/%'
-        and private.is_role(array['kinesiologo', 'coordinador', 'admin']::public.team_role[])
+        and private.is_role(array['coordinador', 'admin']::public.team_role[])
       );
   end if;
 end $$;
