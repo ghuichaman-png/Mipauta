@@ -1,0 +1,284 @@
+'use client';
+
+import { formatDays, formatDose, type Weekday } from '@app/shared';
+import { useRouter } from 'next/navigation';
+import { useState } from 'react';
+import { Badge, Button, Card, Chip, Icon, Input, Textarea } from '@/components/ui';
+import type { PlanItemRow } from '@/lib/db';
+import { addPlanItem, removePlanItem, reorderPlanItems, updatePlanItem } from './actions';
+
+export interface ExerciseOption {
+  id: string;
+  title: string;
+  body_region: string | null;
+  active: boolean;
+  default_sets: number | null;
+  default_reps: number | null;
+  hold_seconds: number | null;
+}
+
+// Lunes a domingo (valor 0 = domingo, como en @app/shared).
+const DAYS: { value: Weekday; short: string; full: string }[] = [
+  { value: 1, short: 'L', full: 'Lunes' },
+  { value: 2, short: 'M', full: 'Martes' },
+  { value: 3, short: 'X', full: 'Miércoles' },
+  { value: 4, short: 'J', full: 'Jueves' },
+  { value: 5, short: 'V', full: 'Viernes' },
+  { value: 6, short: 'S', full: 'Sábado' },
+  { value: 0, short: 'D', full: 'Domingo' },
+];
+
+interface Draft {
+  exerciseId: string | null;
+  sets: string;
+  reps: string;
+  duration: string;
+  hold: string;
+  days: Weekday[];
+  notes: string;
+}
+
+const EMPTY: Draft = { exerciseId: null, sets: '', reps: '', duration: '', hold: '', days: [1, 3, 5], notes: '' };
+
+const toNum = (s: string) => (s.trim() === '' ? undefined : Number(s));
+
+export function PlanBuilder({ planId, items, exercises }: { planId: string; items: PlanItemRow[]; exercises: ExerciseOption[] }) {
+  const router = useRouter();
+  const [open, setOpen] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [draft, setDraft] = useState<Draft>(EMPTY);
+  const [search, setSearch] = useState('');
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [pending, setPending] = useState(false);
+
+  const byId = new Map(exercises.map((e) => [e.id, e]));
+  const sorted = [...items].sort((a, b) => a.position - b.position);
+  const needle = search.trim().toLowerCase();
+  const matches = exercises.filter(
+    (e) => e.active && (!needle || e.title.toLowerCase().includes(needle) || (e.body_region ?? '').toLowerCase().includes(needle)),
+  );
+
+  function openAdd() {
+    setEditingId(null);
+    setDraft(EMPTY);
+    setSearch('');
+    setErrors({});
+    setOpen(true);
+  }
+
+  function openEdit(item: PlanItemRow) {
+    setEditingId(item.id);
+    setDraft({
+      exerciseId: item.exercise_id,
+      sets: item.sets?.toString() ?? '',
+      reps: item.reps?.toString() ?? '',
+      duration: item.duration_seconds?.toString() ?? '',
+      hold: item.hold_seconds?.toString() ?? '',
+      days: item.schedule.days,
+      notes: item.notes ?? '',
+    });
+    setErrors({});
+    setOpen(true);
+  }
+
+  function pick(e: ExerciseOption) {
+    setDraft((d) => ({
+      ...d,
+      exerciseId: e.id,
+      sets: e.default_sets?.toString() ?? '',
+      reps: e.default_reps?.toString() ?? '',
+      hold: e.hold_seconds?.toString() ?? '',
+    }));
+  }
+
+  function toggleDay(day: Weekday) {
+    setDraft((d) => ({ ...d, days: d.days.includes(day) ? d.days.filter((x) => x !== day) : [...d.days, day] }));
+  }
+
+  async function run(fn: () => Promise<{ ok: boolean; errors?: Record<string, string> }>) {
+    setPending(true);
+    const r = await fn();
+    setPending(false);
+    if (!r.ok) {
+      setErrors(r.errors ?? {});
+      return false;
+    }
+    router.refresh();
+    return true;
+  }
+
+  async function save() {
+    if (!draft.exerciseId) {
+      setErrors({ exercise_id: 'Elige un ejercicio de la biblioteca' });
+      return;
+    }
+    const input = {
+      exercise_id: draft.exerciseId,
+      sets: toNum(draft.sets),
+      reps: toNum(draft.reps),
+      duration_seconds: toNum(draft.duration),
+      hold_seconds: toNum(draft.hold),
+      schedule: { kind: 'weekdays' as const, days: draft.days },
+      notes: draft.notes.trim() || undefined,
+    };
+    setErrors({});
+    const ok = await run(() => (editingId ? updatePlanItem(editingId, input) : addPlanItem(planId, input)));
+    if (ok) setOpen(false);
+  }
+
+  async function move(index: number, delta: -1 | 1) {
+    const ids = sorted.map((i) => i.id);
+    const target = index + delta;
+    if (target < 0 || target >= ids.length) return;
+    [ids[index], ids[target]] = [ids[target]!, ids[index]!];
+    await run(() => reorderPlanItems(planId, ids));
+  }
+
+  const selected = draft.exerciseId ? byId.get(draft.exerciseId) : null;
+
+  return (
+    <div className="flex flex-col gap-gutter-md">
+      <ul className="flex flex-col gap-gutter-sm">
+        {sorted.map((item, index) => {
+          const ex = byId.get(item.exercise_id);
+          return (
+            <li key={item.id} className="flex items-center gap-gutter-md rounded-md border border-outline-variant bg-surface-container-lowest p-gutter-md">
+              <span className="font-mono text-mono-md text-on-surface-variant">{index + 1}</span>
+              <div className="flex min-w-0 flex-1 flex-col gap-gutter-xs">
+                <span className="font-body text-title-md text-on-surface">{ex?.title ?? 'Ejercicio'}</span>
+                <span className="font-mono text-mono-md text-on-surface-variant">{formatDose(item)}</span>
+                <span className="text-label-md text-on-surface-variant">{formatDays(item.schedule.days)}</span>
+                {item.notes && <span className="text-label-sm text-on-surface-variant">{item.notes}</span>}
+              </div>
+              <div className="flex shrink-0 items-center gap-1">
+                <IconButton label="Subir" icon="arrow_upward" disabled={pending || index === 0} onClick={() => move(index, -1)} />
+                <IconButton label="Bajar" icon="arrow_downward" disabled={pending || index === sorted.length - 1} onClick={() => move(index, 1)} />
+                <IconButton label="Editar" icon="edit" disabled={pending} onClick={() => openEdit(item)} />
+                <IconButton
+                  label="Quitar"
+                  icon="delete"
+                  disabled={pending}
+                  onClick={() => {
+                    if (window.confirm('¿Quitar este ejercicio de la pauta?')) void run(() => removePlanItem(item.id));
+                  }}
+                />
+              </div>
+            </li>
+          );
+        })}
+        {sorted.length === 0 && (
+          <li className="rounded-md border border-dashed border-outline-variant p-gutter-lg text-center text-body-md text-on-surface-variant">
+            La pauta aún no tiene ejercicios.
+          </li>
+        )}
+      </ul>
+
+      {!open && (
+        <div>
+          <Button icon="add" onClick={openAdd}>
+            Añadir ejercicio
+          </Button>
+        </div>
+      )}
+
+      {open && (
+        <Card className="flex flex-col gap-gutter-md bg-surface-container-low">
+          <div className="flex items-center justify-between gap-gutter-sm">
+            <h3 className="font-headline text-title-lg text-on-surface">{editingId ? 'Editar ejercicio de la pauta' : 'Programar nuevo ejercicio en pauta'}</h3>
+            <IconButton label="Cerrar formulario" icon="close" onClick={() => setOpen(false)} />
+          </div>
+
+          {!editingId && (
+            <div className="flex flex-col gap-gutter-sm">
+              <Input
+                aria-label="Buscar ejercicio"
+                type="search"
+                placeholder="Buscar en la biblioteca por nombre o zona..."
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+              />
+              <ul className="flex max-h-48 flex-col gap-1 overflow-y-auto">
+                {matches.map((e) => (
+                  <li key={e.id}>
+                    <button
+                      type="button"
+                      onClick={() => pick(e)}
+                      aria-pressed={draft.exerciseId === e.id}
+                      className={`flex w-full items-center justify-between gap-gutter-sm rounded-control px-gutter-md py-2 text-left text-body-md transition-colors duration-[120ms] ${
+                        draft.exerciseId === e.id ? 'bg-primary text-on-primary' : 'bg-surface-container-lowest hover:bg-surface-container'
+                      }`}
+                    >
+                      <span>{e.title}</span>
+                      {e.body_region && <Badge tone="neutral">{e.body_region}</Badge>}
+                    </button>
+                  </li>
+                ))}
+                {matches.length === 0 && <li className="px-gutter-md py-2 text-body-md text-on-surface-variant">Sin resultados en la biblioteca.</li>}
+              </ul>
+              {errors.exercise_id && (
+                <p role="alert" className="text-label-sm text-error">
+                  {errors.exercise_id}
+                </p>
+              )}
+            </div>
+          )}
+          {selected && <p className="text-label-lg text-on-surface">{selected.title}</p>}
+
+          <div className="grid grid-cols-2 gap-gutter-md md:grid-cols-4">
+            <Input label="Series" type="number" min={1} max={50} className="font-mono" value={draft.sets} onChange={(e) => setDraft({ ...draft, sets: e.target.value })} error={errors.sets} />
+            <Input label="Repeticiones" type="number" min={1} max={50} className="font-mono" value={draft.reps} onChange={(e) => setDraft({ ...draft, reps: e.target.value })} error={errors.reps} />
+            <Input label="Duración (s)" type="number" min={0} max={3600} className="font-mono" value={draft.duration} onChange={(e) => setDraft({ ...draft, duration: e.target.value })} error={errors.duration_seconds} />
+            <Input label="Pausa (s)" type="number" min={0} max={3600} className="font-mono" value={draft.hold} onChange={(e) => setDraft({ ...draft, hold: e.target.value })} error={errors.hold_seconds} />
+          </div>
+
+          <fieldset className="flex flex-col gap-gutter-xs">
+            <legend className="mb-gutter-xs text-label-md text-on-surface-variant">Días de la semana</legend>
+            <div className="flex flex-wrap gap-gutter-sm">
+              {DAYS.map((d) => (
+                <Chip key={d.value} selected={draft.days.includes(d.value)} aria-label={d.full} title={d.full} onClick={() => toggleDay(d.value)}>
+                  {d.short}
+                </Chip>
+              ))}
+            </div>
+            {errors.schedule && (
+              <p role="alert" className="text-label-sm text-error">
+                Elige al menos un día
+              </p>
+            )}
+          </fieldset>
+
+          <Textarea label="Notas" rows={2} maxLength={200} value={draft.notes} onChange={(e) => setDraft({ ...draft, notes: e.target.value })} error={errors.notes} hint="No escribas nombres ni datos personales." />
+
+          {errors._form && (
+            <p role="alert" className="text-label-sm text-error">
+              {errors._form}
+            </p>
+          )}
+          <div className="flex gap-gutter-sm">
+            <Button disabled={pending} onClick={save}>
+              {pending ? 'Guardando…' : editingId ? 'Guardar cambios' : 'Añadir a la pauta'}
+            </Button>
+            <Button variant="ghost" onClick={() => setOpen(false)}>
+              Cancelar
+            </Button>
+          </div>
+        </Card>
+      )}
+    </div>
+  );
+}
+
+function IconButton({ label, icon, disabled, onClick }: { label: string; icon: string; disabled?: boolean; onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      title={label}
+      disabled={disabled}
+      onClick={onClick}
+      className="inline-flex h-8 w-8 items-center justify-center rounded-control text-on-surface-variant transition-colors duration-[120ms] hover:bg-surface-container hover:text-on-surface disabled:pointer-events-none disabled:opacity-40"
+    >
+      <Icon name={icon} size={18} />
+    </button>
+  );
+}
