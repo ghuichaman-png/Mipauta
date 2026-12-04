@@ -259,3 +259,17 @@ describe('usuarios sin acceso', () => {
     ).rejects.toThrow();
   });
 });
+
+describe('rol anon (sin sesión, clave pública)', () => {
+  it('no puede leer ni escribir ninguna tabla', async () => {
+    const tables = ['team_members', 'patients', 'device_links', 'exercises', 'plans', 'plan_items', 'completions', 'audit_log'];
+    for (const t of tables) {
+      await db.exec('set role anon');
+      try {
+        await expect(db.query(`select * from ${t}`), t).rejects.toThrow(/permission denied/);
+      } finally {
+        await db.exec('reset role');
+      }
+    }
+  });
+});

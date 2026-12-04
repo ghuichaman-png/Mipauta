@@ -11,10 +11,12 @@ const SUPABASE_SHIM = `
   create function auth.uid() returns uuid language sql stable as
     $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
   create role authenticated nologin;
-  grant usage on schema public, auth to authenticated;
-  grant execute on function auth.uid() to authenticated;
-  alter default privileges in schema public grant all on tables to authenticated;
-  alter default privileges in schema public grant execute on functions to authenticated;
+  create role anon nologin;
+  grant usage on schema public, auth to authenticated, anon;
+  grant execute on function auth.uid() to authenticated, anon;
+  -- Como Supabase: privilegios amplios por defecto para anon y authenticated (0003 los ajusta).
+  alter default privileges in schema public grant all on tables to authenticated, anon;
+  alter default privileges in schema public grant execute on functions to authenticated, anon;
 `;
 
 /** Crea una BD en memoria con el shim de Supabase y todas las migraciones aplicadas en orden. */
