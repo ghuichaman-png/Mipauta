@@ -1,6 +1,7 @@
 'use server';
 
 import { revalidatePath } from 'next/cache';
+import { siteUrl } from '@/lib/authLinks';
 import { inviteInput, memberPatch, violatesSelfProtection } from '@/lib/memberInput';
 import { requireRole } from '@/lib/requireRole';
 import { createAdminClient } from '@/lib/supabase/admin';
@@ -25,7 +26,10 @@ export async function inviteMember(input: { email: string; display_name: string;
   const { email, display_name, role } = parsed.data;
 
   const admin = createAdminClient();
-  const { data, error } = await admin.auth.admin.inviteUserByEmail(email, { data: { display_name } });
+  const { data, error } = await admin.auth.admin.inviteUserByEmail(email, {
+    data: { display_name },
+    redirectTo: `${siteUrl()}/definir-clave`,
+  });
   if (error || !data.user) return { ok: false, error: 'No se pudo enviar la invitación. ¿El correo ya está registrado?' };
 
   const { error: insertError } = await admin

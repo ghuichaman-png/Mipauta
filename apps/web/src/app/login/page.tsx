@@ -9,6 +9,21 @@ export default function LoginPage() {
   const router = useRouter();
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
+
+  async function onForgot(form: HTMLFormElement | null) {
+    const email = form ? String(new FormData(form).get('email') ?? '').trim() : '';
+    if (!email) {
+      setError('Escribe tu correo y vuelve a presionar «Olvidé mi contraseña».');
+      return;
+    }
+    setError(null);
+    await createClient().auth.resetPasswordForEmail(email, {
+      redirectTo: `${window.location.origin}/definir-clave`,
+    });
+    // Mismo mensaje exista o no la cuenta: no revela qué correos están registrados.
+    setNotice('Si el correo pertenece al equipo, recibirás un enlace para definir una nueva contraseña.');
+  }
 
   async function onSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -49,9 +64,21 @@ export default function LoginPage() {
               {error}
             </p>
           )}
+          {notice && (
+            <p role="status" className="text-body-md text-on-surface-variant">
+              {notice}
+            </p>
+          )}
           <Button type="submit" disabled={loading}>
             {loading ? 'Ingresando…' : 'Ingresar'}
           </Button>
+          <button
+            type="button"
+            onClick={(e) => onForgot(e.currentTarget.form)}
+            className="self-center text-label-md text-primary hover:underline"
+          >
+            Olvidé mi contraseña
+          </button>
         </form>
       </Card>
     </main>

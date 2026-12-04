@@ -1,0 +1,27 @@
+// Utilidades para los enlaces de invitación / recuperación de contraseña.
+
+/** Rutas accesibles sin sesión (el middleware no redirige a /login). */
+export const PUBLIC_PATHS = ['/login', '/auth/confirm', '/definir-clave'];
+
+export function isPublicPath(path: string): boolean {
+  return PUBLIC_PATHS.includes(path);
+}
+
+/** Solo rutas internas: evita redirecciones abiertas a otros sitios. */
+export function safeNext(next: string | null | undefined): string {
+  if (!next || !next.startsWith('/') || next.startsWith('//') || next.startsWith('/\\')) return '/';
+  return next;
+}
+
+/** Devuelve un mensaje de error, o null si la clave es válida. */
+export function validateNewPassword(password: string, confirm: string): string | null {
+  if (password.length < 10) return 'La contraseña debe tener al menos 10 caracteres.';
+  if (password.length > 72) return 'La contraseña no puede tener más de 72 caracteres.';
+  if (password !== confirm) return 'Las contraseñas no coinciden.';
+  return null;
+}
+
+/** URL pública del panel, para los enlaces que envía Supabase por correo. */
+export function siteUrl(): string {
+  return (process.env.NEXT_PUBLIC_SITE_URL ?? 'http://localhost:3000').replace(/\/$/, '');
+}

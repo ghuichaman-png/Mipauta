@@ -1,5 +1,6 @@
 import { createServerClient, type CookieOptions } from '@supabase/ssr';
 import { NextResponse, type NextRequest } from 'next/server';
+import { isPublicPath } from '@/lib/authLinks';
 
 export async function middleware(request: NextRequest) {
   // El layout del panel necesita la ruta para validar permisos por rol.
@@ -25,7 +26,7 @@ export async function middleware(request: NextRequest) {
   } = await supabase.auth.getUser();
 
   const isLogin = request.nextUrl.pathname === '/login';
-  if (!user && !isLogin) {
+  if (!user && !isPublicPath(request.nextUrl.pathname)) {
     return NextResponse.redirect(new URL('/login', request.url));
   }
   if (user && isLogin) {
