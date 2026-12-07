@@ -5,3 +5,4 @@ export * from './patientCode';
 export * from './validation';
 export * from './media';
 export * from './week';
+export * from './patientProgress';
