@@ -478,3 +478,71 @@ describe('Fase 3: dispositivos de paciente', () => {
     }
   });
 });
+
+describe('Fase 4: alert_reviews', () => {
+  const D = '00000000-0000-0000-0000-0000000000d1';
+  let rdb: PGlite;
+
+  beforeAll(async () => {
+    rdb = await createDb();
+    await rdb.exec(`
+      insert into auth.users(id) values ('${U.kineA}'),('${U.kineB}'),('${U.jefe}'),('${U.coord}'),('${D}');
+      insert into public.team_members(user_id, display_name, role) values
+        ('${U.kineA}','Kine A','kinesiologo'),('${U.kineB}','Kine B','kinesiologo'),
+        ('${U.jefe}','Jefe','jefatura'),('${U.coord}','Coord','coordinador');
+      insert into public.patients(id, code, condition_label, owner_id) values
+        ('${P.a}','TRX-0001','rodilla','${U.kineA}'),
+        ('${P.b}','TRX-0002','hombro','${U.kineB}');
+      insert into public.patient_devices(user_id, patient_id) values ('${D}','${P.a}');
+      insert into public.alert_reviews(patient_id, alert_key, reviewed_by) values
+        ('${P.a}','dolor:seed-a','${U.kineA}');
+    `);
+  });
+
+  afterAll(async () => {
+    await rdb.close();
+  });
+
+  const ins = (user: string, patient: string, key: string, by: string) =>
+    asUser(rdb, user, `insert into alert_reviews(patient_id, alert_key, reviewed_by) values ($1,$2,$3)`, [patient, key, by]);
+
+  it('kineA marca alerta de su paciente', async () => {
+    await expect(ins(U.kineA, P.a, 'dolor:1', U.kineA)).resolves.toBeDefined();
+  });
+
+  it('kineA no marca alerta de paciente de kineB', async () => {
+    await expect(ins(U.kineA, P.b, 'dolor:2', U.kineA)).rejects.toThrow();
+  });
+
+  it('coordinador marca y ve las de cualquier paciente; kineB no ve las de kineA', async () => {
+    await expect(ins(U.coord, P.b, 'dolor:3', U.coord)).resolves.toBeDefined();
+    const c = await asUser(rdb, U.coord, 'select 1 from alert_reviews');
+    expect(c.rows.length).toBeGreaterThanOrEqual(3);
+    const b = await asUser<{ patient_id: string }>(rdb, U.kineB, 'select patient_id from alert_reviews');
+    expect(b.rows.every((r) => r.patient_id === P.b)).toBe(true);
+  });
+
+  it('jefatura no inserta ni lee', async () => {
+    await expect(ins(U.jefe, P.a, 'dolor:4', U.jefe)).rejects.toThrow();
+    const r = await asUser(rdb, U.jefe, 'select 1 from alert_reviews');
+    expect(r.rows).toHaveLength(0);
+  });
+
+  it('reviewed_by distinto de quien inserta se rechaza', async () => {
+    await expect(ins(U.kineA, P.a, 'dolor:5', U.coord)).rejects.toThrow();
+  });
+
+  it('la misma alert_key dos veces viola unique', async () => {
+    await expect(ins(U.kineA, P.a, 'dolor:seed-a', U.kineA)).rejects.toThrow();
+  });
+
+  it('sin update ni delete', async () => {
+    await expect(asUser(rdb, U.kineA, `update alert_reviews set alert_key = 'x'`)).rejects.toThrow();
+    await expect(asUser(rdb, U.kineA, `delete from alert_reviews`)).rejects.toThrow();
+  });
+
+  it('dispositivo de paciente ve 0 filas', async () => {
+    const r = await asUser(rdb, D, 'select 1 from alert_reviews');
+    expect(r.rows).toHaveLength(0);
+  });
+});
