@@ -3,6 +3,7 @@ import { View } from 'react-native';
 import { Button, Screen, Text, TextField } from '../src/components/ui';
 import { useAppState } from '../src/lib/appState';
 import { isValidPin, setPin } from '../src/lib/pin';
+import { scheduleDailyReminder } from '../src/lib/reminders';
 import { colors, spacing } from '../src/theme';
 
 export default function CrearPin() {
@@ -18,6 +19,8 @@ export default function CrearPin() {
     setBusy(true);
     try {
       await setPin(pin);
+      // Pide el permiso de notificaciones y deja el recordatorio diario a las 19:00 (se puede cambiar en Pauta).
+      await scheduleDailyReminder();
       onPinCreated();
     } catch {
       setError('No pudimos guardar el PIN. Inténtalo de nuevo.');

@@ -1,0 +1,153 @@
+import type { Completion, PlanItem, Sensation } from '@app/shared';
+import { addDays, todayCL } from './dates';
+import { ensureSession } from './device';
+import { supabase } from './supabase';
+
+export type ExerciseRow = {
+  id: string;
+  title: string;
+  description: string | null;
+  media_type: 'video_upload' | 'video_link' | 'image';
+  media_url: string | null;
+  storage_path: string | null;
+  execution_hint: string | null;
+  instructions: string[] | null;
+};
+
+export type ItemRow = PlanItem & {
+  plan_id: string;
+  exercise_id: string;
+  sets: number | null;
+  reps: number | null;
+  duration_seconds: number | null;
+  hold_seconds: number | null;
+  notes: string | null;
+  position: number;
+  exercise: ExerciseRow;
+};
+
+export type CompletionRow = {
+  plan_item_id: string;
+  session_date: string;
+  status: 'hecho' | 'no_pude';
+  pain: number | null;
+  sensations: Sensation[] | null;
+  note: string | null;
+};
+
+export type Snapshot = {
+  today: string;
+  conditionLabel: string;
+  trainer: string | null;
+  plan: { id: string; start_date: string; end_date: string };
+  items: ItemRow[];
+  completions: CompletionRow[];
+};
+
+export type LoadResult =
+  | { kind: 'ok'; snapshot: Snapshot }
+  | { kind: 'inactive' }
+  | { kind: 'noPlan'; reason: 'ended' | 'notStarted' | 'none'; startDate?: string };
+
+export function toShared(c: CompletionRow): Completion {
+  return { planItemId: c.plan_item_id, date: c.session_date, status: c.status, pain: c.pain };
+}
+
+/** Carga todo lo del paciente del dispositivo. RLS limita cada consulta a su paciente activo. */
+export async function loadSnapshot(): Promise<LoadResult> {
+  if (!(await ensureSession())) throw new Error('sin sesión');
+  const today = todayCL();
+
+  const { data: patients, error: pErr } = await supabase.from('patients').select('id, condition_label').limit(1);
+  if (pErr) throw pErr;
+  const patient = patients?.[0];
+  if (!patient) return { kind: 'inactive' }; // dispositivo reemplazado, desactivado o paciente dado de alta
+
+  const [{ data: members }, { data: plans, error: plErr }] = await Promise.all([
+    supabase.from('team_members').select('display_name').limit(1),
+    supabase.from('plans').select('id, start_date, end_date').order('start_date', { ascending: false }),
+  ]);
+  if (plErr) throw plErr;
+
+  const list = plans ?? [];
+  const plan = list.find((p) => p.start_date <= today && today <= p.end_date);
+  if (!plan) {
+    if (list.length === 0) return { kind: 'noPlan', reason: 'none' };
+    const upcoming = list.filter((p) => p.start_date > today).sort((a, b) => a.start_date.localeCompare(b.start_date))[0];
+    if (upcoming) return { kind: 'noPlan', reason: 'notStarted', startDate: upcoming.start_date };
+    return { kind: 'noPlan', reason: 'ended' };
+  }
+
+  const { data: items, error: iErr } = await supabase
+    .from('plan_items')
+    .select(
+      'id, plan_id, exercise_id, sets, reps, duration_seconds, hold_seconds, schedule, notes, position, exercise:exercises(id, title, description, media_type, media_url, storage_path, execution_hint, instructions)',
+    )
+    .eq('plan_id', plan.id)
+    .order('position', { ascending: true });
+  if (iErr) throw iErr;
+  const itemRows = (items ?? []) as unknown as ItemRow[];
+
+  let completions: CompletionRow[] = [];
+  if (itemRows.length > 0) {
+    const { data, error: cErr } = await supabase
+      .from('completions')
+      .select('plan_item_id, session_date, status, pain, sensations, note')
+      .in('plan_item_id', itemRows.map((i) => i.id))
+      .gte('session_date', plan.start_date)
+      .lte('session_date', plan.end_date);
+    if (cErr) throw cErr;
+    completions = (data ?? []) as CompletionRow[];
+  }
+
+  return {
+    kind: 'ok',
+    snapshot: {
+      today,
+      conditionLabel: patient.condition_label,
+      trainer: members?.[0]?.display_name ?? null,
+      plan,
+      items: itemRows,
+      completions,
+    },
+  };
+}
+
+export type SaveInput = {
+  planItemId: string;
+  sessionDate: string;
+  status: 'hecho' | 'no_pude';
+  pain: number | null;
+  sensations: Sensation[];
+  note: string;
+};
+
+/** Un registro por ítem y día: upsert por (plan_item_id, session_date). */
+export async function saveCompletion(input: SaveInput): Promise<CompletionRow> {
+  if (!(await ensureSession())) throw new Error('sin sesión');
+  const row: CompletionRow = {
+    plan_item_id: input.planItemId,
+    session_date: input.sessionDate,
+    status: input.status,
+    pain: input.pain,
+    sensations: input.sensations.length > 0 ? input.sensations : null,
+    note: input.note.trim() ? input.note.trim().slice(0, 280) : null,
+  };
+  const { error } = await supabase
+    .from('completions')
+    .upsert({ ...row, updated_at: new Date().toISOString() }, { onConflict: 'plan_item_id,session_date' });
+  if (error) throw error;
+  return row;
+}
+
+/** URL firmada de 1 hora para medios subidos (bucket privado). */
+export async function signedMediaUrl(path: string): Promise<string | null> {
+  const { data, error } = await supabase.storage.from('exercise-media').createSignedUrl(path, 3600);
+  return error ? null : data.signedUrl;
+}
+
+/** Inicio de la ventana de 14 días para la adherencia. */
+export function adherenceWindowStart(planStart: string, today: string): string {
+  const from = addDays(today, -13);
+  return from < planStart ? planStart : from;
+}

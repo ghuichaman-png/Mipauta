@@ -15,9 +15,12 @@ import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AppStateProvider, useAppState } from '../src/lib/appState';
+import { PatientDataProvider } from '../src/lib/patientData';
+import { configureNotifications } from '../src/lib/reminders';
 import { colors } from '../src/theme';
 
 SplashScreen.preventAutoHideAsync().catch(() => undefined);
+configureNotifications();
 
 function Gate() {
   const { phase } = useAppState();
@@ -39,20 +42,23 @@ function Gate() {
   if (!ready) return null;
 
   return (
-    <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.background } }}>
-      <Stack.Protected guard={phase === 'unlinked'}>
-        <Stack.Screen name="vincular" />
-      </Stack.Protected>
-      <Stack.Protected guard={phase === 'needPin'}>
-        <Stack.Screen name="crear-pin" />
-      </Stack.Protected>
-      <Stack.Protected guard={phase === 'locked'}>
-        <Stack.Screen name="desbloquear" />
-      </Stack.Protected>
-      <Stack.Protected guard={phase === 'ready'}>
-        <Stack.Screen name="(tabs)" />
-      </Stack.Protected>
-    </Stack>
+    <PatientDataProvider enabled={phase === 'ready'}>
+      <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.background } }}>
+        <Stack.Protected guard={phase === 'unlinked'}>
+          <Stack.Screen name="vincular" />
+        </Stack.Protected>
+        <Stack.Protected guard={phase === 'needPin'}>
+          <Stack.Screen name="crear-pin" />
+        </Stack.Protected>
+        <Stack.Protected guard={phase === 'locked'}>
+          <Stack.Screen name="desbloquear" />
+        </Stack.Protected>
+        <Stack.Protected guard={phase === 'ready'}>
+          <Stack.Screen name="(tabs)" />
+          <Stack.Screen name="ejercicio/[itemId]" />
+        </Stack.Protected>
+      </Stack>
+    </PatientDataProvider>
   );
 }
 
