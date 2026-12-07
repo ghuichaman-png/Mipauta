@@ -6,3 +6,4 @@ export * from './validation';
 export * from './media';
 export * from './week';
 export * from './patientProgress';
+export * from './clinical';
