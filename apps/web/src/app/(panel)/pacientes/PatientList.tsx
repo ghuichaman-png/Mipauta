@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { Badge, Icon } from '@/components/ui';
+import type { ListStatus } from '@/lib/clinicalData';
 import type { PatientRow } from '@/lib/db';
 import { NewPatientForm } from './NewPatientForm';
 
@@ -10,10 +11,12 @@ interface Props {
   showDischarged: boolean;
   /** Nombre del tratante por user_id (solo coordinador/admin). */
   ownerNames?: Map<string, string>;
+  /** Adherencia y estado por paciente (id). */
+  statuses?: Map<string, ListStatus>;
 }
 
 /** Lista de pacientes: solo código y condición (nunca datos personales). */
-export function PatientList({ patients, selectedId, q, showDischarged, ownerNames }: Props) {
+export function PatientList({ patients, selectedId, q, showDischarged, ownerNames, statuses }: Props) {
   const needle = q.trim().toLowerCase();
   const rows = patients.filter(
     (p) => p.active === !showDischarged && (!needle || p.code.toLowerCase().includes(needle) || p.condition_label.toLowerCase().includes(needle)),
@@ -46,6 +49,7 @@ export function PatientList({ patients, selectedId, q, showDischarged, ownerName
       <ul className="flex flex-col gap-gutter-sm">
         {rows.map((p) => {
           const selected = p.id === selectedId;
+          const st = statuses?.get(p.id);
           return (
             <li key={p.id}>
               <Link
@@ -58,13 +62,22 @@ export function PatientList({ patients, selectedId, q, showDischarged, ownerName
                 <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-surface-container font-mono text-label-md text-on-surface-variant">
                   {p.code.slice(-2)}
                 </span>
-                <span className="flex min-w-0 flex-col">
+                <span className="flex min-w-0 flex-1 flex-col">
                   <span className="font-mono text-mono-md text-on-surface">{p.code}</span>
                   <span className="truncate text-body-md text-on-surface-variant">{p.condition_label}</span>
                   {ownerNames?.has(p.owner_id) && (
                     <span className="truncate text-label-sm text-on-surface-variant">Tratante: {ownerNames.get(p.owner_id)}</span>
                   )}
                 </span>
+                {st && (
+                  <span className="flex shrink-0 flex-col items-end gap-gutter-xs">
+                    <span className="font-mono text-mono-md text-on-surface">{st.ratePct === null ? '—' : `${st.ratePct}%`}</span>
+                    <Badge tone={st.badge.tone}>{st.badge.label}</Badge>
+                    {st.badge.label === 'Al día' && st.streak > 0 && (
+                      <span className="font-mono text-label-sm text-on-surface-variant">Racha {st.streak}</span>
+                    )}
+                  </span>
+                )}
               </Link>
             </li>
           );

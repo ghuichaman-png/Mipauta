@@ -22,3 +22,17 @@ export function formatShortDate(iso: string, withYear = false): string {
     .format(new Date(`${iso}T00:00:00Z`))
     .replace(/\./g, '');
 }
+
+/** Lunes (YYYY-MM-DD) de la semana que contiene `iso`. */
+export function mondayOf(iso: string): string {
+  const dow = new Date(`${iso}T00:00:00Z`).getUTCDay();
+  return addDaysISO(iso, dow === 0 ? -6 : 1 - dow);
+}
+
+/** "7 dic · 14:32" en la zona horaria del centro, a partir de un instante ISO. */
+export function formatDateTime(isoInstant: string): string {
+  const d = new Date(isoInstant);
+  const date = new Intl.DateTimeFormat('es-CL', { day: 'numeric', month: 'short', timeZone: TZ }).format(d).replace(/\./g, '');
+  const time = new Intl.DateTimeFormat('es-CL', { hour: '2-digit', minute: '2-digit', hour12: false, timeZone: TZ }).format(d);
+  return `${date} · ${time}`;
+}

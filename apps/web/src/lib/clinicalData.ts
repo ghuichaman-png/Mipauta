@@ -1,0 +1,165 @@
+import {
+  formatHoursWithout,
+  patientAlerts,
+  patientSummary,
+  type AdherenceLevel,
+  type ClinicalAlert,
+  type PatientClinicalInput,
+  type PlanItem,
+  type Schedule,
+} from '@app/shared';
+import type { SupabaseClient } from '@supabase/supabase-js';
+import type { BadgeTone } from '@/components/ui';
+import { addDaysISO } from './dates';
+
+/** Días de registros que se cargan (la racha y "mejor marca" se calculan dentro de esta ventana). */
+export const HISTORY_DAYS = 28;
+
+export interface ClinicalRows {
+  patients: { id: string; active: boolean }[];
+  plans: { id: string; patient_id: string; start_date: string; end_date: string }[];
+  items: { id: string; plan_id: string; schedule: Schedule }[];
+  completions: {
+    id: string;
+    plan_item_id: string;
+    session_date: string;
+    status: string;
+    pain: number | null;
+    note: string | null;
+    sensations: string[] | null;
+    created_at: string;
+  }[];
+  devices: { patient_id: string; linked_at: string; active: boolean }[];
+}
+
+/** Arma los inputs de lógica clínica desde filas planas (sin consultas). */
+export function buildClinicalInputs(rows: ClinicalRows, today: string): PatientClinicalInput[] {
+  const historyStart = addDaysISO(today, -(HISTORY_DAYS - 1));
+  const planByPatient = new Map<string, ClinicalRows['plans'][number]>();
+  for (const p of rows.plans) {
+    if (p.start_date <= today && today <= p.end_date && !planByPatient.has(p.patient_id)) planByPatient.set(p.patient_id, p);
+  }
+  const itemsByPlan = new Map<string, PlanItem[]>();
+  for (const i of rows.items) {
+    const list = itemsByPlan.get(i.plan_id) ?? [];
+    list.push({ id: i.id, schedule: i.schedule });
+    itemsByPlan.set(i.plan_id, list);
+  }
+  const completionsByItem = new Map<string, ClinicalRows['completions']>();
+  for (const c of rows.completions) {
+    const list = completionsByItem.get(c.plan_item_id) ?? [];
+    list.push(c);
+    completionsByItem.set(c.plan_item_id, list);
+  }
+  const linkedAt = new Map<string, string>();
+  for (const d of rows.devices) {
+    if (!d.active) continue;
+    const prev = linkedAt.get(d.patient_id);
+    if (!prev || d.linked_at > prev) linkedAt.set(d.patient_id, d.linked_at);
+  }
+
+  return rows.patients.map((patient) => {
+    const plan = planByPatient.get(patient.id) ?? null;
+    const items = plan ? (itemsByPlan.get(plan.id) ?? []) : [];
+    const completions = items
+      .flatMap((i) => completionsByItem.get(i.id) ?? [])
+      .map((c) => ({
+        id: c.id,
+        planItemId: c.plan_item_id,
+        date: c.session_date,
+        status: (c.status === 'hecho' ? 'hecho' : 'no_pude') as 'hecho' | 'no_pude',
+        pain: c.pain,
+        createdAt: c.created_at,
+        note: c.note,
+        sensations: c.sensations ?? [],
+      }))
+      .sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : a.createdAt < b.createdAt ? -1 : 1));
+    return {
+      patientId: patient.id,
+      active: patient.active,
+      deviceLinkedAt: linkedAt.get(patient.id) ?? null,
+      plan: plan ? { start: plan.start_date > historyStart ? plan.start_date : historyStart, end: plan.end_date, items } : null,
+      completions,
+    };
+  });
+}
+
+export interface ListStatus {
+  ratePct: number | null;
+  level: AdherenceLevel;
+  streak: number;
+  badge: { tone: BadgeTone; label: string };
+}
+
+/** Alertas abiertas (no revisadas) del paciente. */
+export function openAlerts(input: PatientClinicalInput, reviewed: Set<string>, now: Date, today: string): ClinicalAlert[] {
+  return patientAlerts(input, now, today).filter((a) => !reviewed.has(a.key));
+}
+
+/** Estado para la lista: dolor abierto > sin registro abierto > sin vincular > al día. */
+export function listStatus(input: PatientClinicalInput, reviewed: Set<string>, today: string, now: Date): ListStatus {
+  const summary = patientSummary(input, today);
+  const open = openAlerts(input, reviewed, now, today);
+  const ratePct = summary.adherence.rate === null ? null : Math.round(summary.adherence.rate * 100);
+  const base = { ratePct, level: summary.adherence.level, streak: summary.streak.current };
+
+  const pains = open.flatMap((a) => (a.kind === 'dolor' ? [a.pain] : []));
+  if (pains.length > 0) return { ...base, badge: { tone: 'error', label: `EVA ${Math.max(...pains)}` } };
+  const gap = open.find((a) => a.kind === 'sin_registro');
+  if (gap && gap.kind === 'sin_registro') {
+    return { ...base, badge: { tone: 'warning', label: formatHoursWithout(gap.hoursWithout) } };
+  }
+  if (!summary.linked) return { ...base, badge: { tone: 'neutral', label: 'Sin vincular' } };
+  return { ...base, badge: { tone: 'success', label: 'Al día' } };
+}
+
+export interface ClinicalData {
+  inputs: PatientClinicalInput[];
+  reviewed: Set<string>;
+}
+
+/** Una consulta por tabla (con `in(...)`), sin N+1. RLS decide qué ve cada rol. */
+export async function loadClinicalData(
+  supabase: SupabaseClient,
+  patients: { id: string; active: boolean }[],
+  today: string,
+  opts: { withReviews?: boolean } = { withReviews: true },
+): Promise<ClinicalData> {
+  const active = patients.filter((p) => p.active);
+  if (active.length === 0) return { inputs: [], reviewed: new Set() };
+  const ids = active.map((p) => p.id);
+
+  const [{ data: plans }, { data: devices }, reviews] = await Promise.all([
+    supabase.from('plans').select('id, patient_id, start_date, end_date').in('patient_id', ids).lte('start_date', today).gte('end_date', today),
+    supabase.from('patient_devices').select('patient_id, linked_at, active').in('patient_id', ids).eq('active', true),
+    opts.withReviews === false
+      ? Promise.resolve({ data: [] as { alert_key: string }[] })
+      : supabase.from('alert_reviews').select('alert_key').in('patient_id', ids),
+  ]);
+  const planRows = (plans ?? []) as ClinicalRows['plans'];
+  const planIds = planRows.map((p) => p.id);
+  const { data: itemData } = planIds.length
+    ? await supabase.from('plan_items').select('id, plan_id, schedule').in('plan_id', planIds)
+    : { data: [] };
+  const items = (itemData ?? []) as ClinicalRows['items'];
+  const itemIds = items.map((i) => i.id);
+  const { data: compData } = itemIds.length
+    ? await supabase
+        .from('completions')
+        .select('id, plan_item_id, session_date, status, pain, note, sensations, created_at')
+        .in('plan_item_id', itemIds)
+        .gte('session_date', addDaysISO(today, -(HISTORY_DAYS - 1)))
+    : { data: [] };
+
+  const inputs = buildClinicalInputs(
+    {
+      patients: active,
+      plans: planRows,
+      items,
+      completions: (compData ?? []) as ClinicalRows['completions'],
+      devices: (devices ?? []) as ClinicalRows['devices'],
+    },
+    today,
+  );
+  return { inputs, reviewed: new Set(((reviews.data ?? []) as { alert_key: string }[]).map((r) => r.alert_key)) };
+}

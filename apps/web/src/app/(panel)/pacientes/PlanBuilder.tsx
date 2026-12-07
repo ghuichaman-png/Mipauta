@@ -42,7 +42,18 @@ const EMPTY: Draft = { exerciseId: null, sets: '', reps: '', duration: '', hold:
 
 const toNum = (s: string) => (s.trim() === '' ? undefined : Number(s));
 
-export function PlanBuilder({ planId, items, exercises }: { planId: string; items: PlanItemRow[]; exercises: ExerciseOption[] }) {
+export function PlanBuilder({
+  planId,
+  items,
+  exercises,
+  todayStatus,
+}: {
+  planId: string;
+  items: PlanItemRow[];
+  exercises: ExerciseOption[];
+  /** Solo ítems programados hoy: 'hecho' | 'pendiente'. */
+  todayStatus?: Record<string, 'hecho' | 'pendiente'>;
+}) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -145,7 +156,14 @@ export function PlanBuilder({ planId, items, exercises }: { planId: string; item
             <li key={item.id} className="flex items-center gap-gutter-md rounded-md border border-outline-variant bg-surface-container-lowest p-gutter-md">
               <span className="font-mono text-mono-md text-on-surface-variant">{index + 1}</span>
               <div className="flex min-w-0 flex-1 flex-col gap-gutter-xs">
-                <span className="font-body text-title-md text-on-surface">{ex?.title ?? 'Ejercicio'}</span>
+                <span className="flex flex-wrap items-center gap-gutter-sm">
+                  <span className="font-body text-title-md text-on-surface">{ex?.title ?? 'Ejercicio'}</span>
+                  {todayStatus?.[item.id] && (
+                    <Badge tone={todayStatus[item.id] === 'hecho' ? 'success' : 'neutral'}>
+                      {todayStatus[item.id] === 'hecho' ? 'Hecho hoy' : 'Pendiente hoy'}
+                    </Badge>
+                  )}
+                </span>
                 <span className="font-mono text-mono-md text-on-surface-variant">{formatDose(item)}</span>
                 <span className="text-label-md text-on-surface-variant">{formatDays(item.schedule.days)}</span>
                 {item.notes && <span className="text-label-sm text-on-surface-variant">{item.notes}</span>}
