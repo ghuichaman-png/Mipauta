@@ -25,16 +25,16 @@ export interface ClinicalRows {
     session_date: string;
     status: string;
     pain: number | null;
-    note: string | null;
-    sensations: string[] | null;
+    note?: string | null;
+    sensations?: string[] | null;
     created_at: string;
   }[];
   devices: { patient_id: string; linked_at: string; active: boolean }[];
 }
 
 /** Arma los inputs de lógica clínica desde filas planas (sin consultas). */
-export function buildClinicalInputs(rows: ClinicalRows, today: string): PatientClinicalInput[] {
-  const historyStart = addDaysISO(today, -(HISTORY_DAYS - 1));
+export function buildClinicalInputs(rows: ClinicalRows, today: string, historyDays: number = HISTORY_DAYS): PatientClinicalInput[] {
+  const historyStart = addDaysISO(today, -(historyDays - 1));
   const planByPatient = new Map<string, ClinicalRows['plans'][number]>();
   for (const p of rows.plans) {
     if (p.start_date <= today && today <= p.end_date && !planByPatient.has(p.patient_id)) planByPatient.set(p.patient_id, p);
@@ -70,7 +70,7 @@ export function buildClinicalInputs(rows: ClinicalRows, today: string): PatientC
         status: (c.status === 'hecho' ? 'hecho' : 'no_pude') as 'hecho' | 'no_pude',
         pain: c.pain,
         createdAt: c.created_at,
-        note: c.note,
+        note: c.note ?? null,
         sensations: c.sensations ?? [],
       }))
       .sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : a.createdAt < b.createdAt ? -1 : 1));
@@ -125,18 +125,28 @@ export async function loadClinicalData(
   supabase: SupabaseClient,
   patients: { id: string; active: boolean }[],
   today: string,
-  opts: { withReviews?: boolean } = { withReviews: true },
+  opts: {
+    withReviews?: boolean;
+    /** Días de registros a cargar (por defecto 28). */
+    historyDays?: number;
+    /** false: no se leen notas ni sensaciones (reportes). */
+    notes?: boolean;
+    /** Cliente con privilegios para leer dispositivos y revisiones (reportes de jefatura); solo tras requireRole. */
+    privileged?: SupabaseClient;
+  } = {},
 ): Promise<ClinicalData> {
+  const historyDays = opts.historyDays ?? HISTORY_DAYS;
+  const priv = opts.privileged ?? supabase;
   const active = patients.filter((p) => p.active);
   if (active.length === 0) return { inputs: [], reviewed: new Set(), treatmentStart: new Map() };
   const ids = active.map((p) => p.id);
 
   const [{ data: plans }, { data: devices }, reviews] = await Promise.all([
     supabase.from('plans').select('id, patient_id, start_date, end_date').in('patient_id', ids),
-    supabase.from('patient_devices').select('patient_id, linked_at, active').in('patient_id', ids).eq('active', true),
+    priv.from('patient_devices').select('patient_id, linked_at, active').in('patient_id', ids).eq('active', true),
     opts.withReviews === false
       ? Promise.resolve({ data: [] as { alert_key: string }[] })
-      : supabase.from('alert_reviews').select('alert_key').in('patient_id', ids),
+      : priv.from('alert_reviews').select('alert_key').in('patient_id', ids),
   ]);
   const allPlans = (plans ?? []) as ClinicalRows['plans'];
   const treatmentStart = new Map<string, string>();
@@ -154,9 +164,9 @@ export async function loadClinicalData(
   const { data: compData } = itemIds.length
     ? await supabase
         .from('completions')
-        .select('id, plan_item_id, session_date, status, pain, note, sensations, created_at')
+        .select(opts.notes === false ? 'id, plan_item_id, session_date, status, pain, created_at' : 'id, plan_item_id, session_date, status, pain, note, sensations, created_at')
         .in('plan_item_id', itemIds)
-        .gte('session_date', addDaysISO(today, -(HISTORY_DAYS - 1)))
+        .gte('session_date', addDaysISO(today, -(historyDays - 1)))
     : { data: [] };
 
   const inputs = buildClinicalInputs(
@@ -164,10 +174,11 @@ export async function loadClinicalData(
       patients: active,
       plans: planRows,
       items,
-      completions: (compData ?? []) as ClinicalRows['completions'],
+      completions: (compData ?? []) as unknown as ClinicalRows['completions'],
       devices: (devices ?? []) as ClinicalRows['devices'],
     },
     today,
+    historyDays,
   );
   return {
     inputs,
