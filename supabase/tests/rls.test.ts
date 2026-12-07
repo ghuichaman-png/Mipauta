@@ -328,3 +328,153 @@ describe('Fase 2: ejercicios, código de paciente y device_links', () => {
     await db.exec(`delete from device_links where qr_token_hash = 'qn'; update device_links set revoked_at = null`);
   });
 });
+
+describe('Fase 3: dispositivos de paciente', () => {
+  const D = { one: '00000000-0000-0000-0000-0000000000d1', two: '00000000-0000-0000-0000-0000000000d2' };
+  const EX_OTHER = '40000000-0000-0000-0000-0000000000f1';
+  const ITEM_B = '30000000-0000-0000-0000-0000000000b2';
+  let fdb: PGlite;
+
+  beforeAll(async () => {
+    fdb = await createDb();
+    await fdb.exec(`
+      insert into auth.users(id) values ('${U.kineA}'),('${U.kineB}'),('${D.one}'),('${D.two}');
+      insert into public.team_members(user_id, display_name, role) values
+        ('${U.kineA}','Kine A','kinesiologo'),('${U.kineB}','Kine B','kinesiologo');
+      insert into public.patients(id, code, condition_label, owner_id) values
+        ('${P.a}','TRX-0001','rodilla - post LCA','${U.kineA}'),
+        ('${P.b}','TRX-0002','hombro - manguito','${U.kineB}');
+      insert into public.exercises(id, title, media_type, created_by) values
+        ('${EX}','Sentadilla','video_link','${U.kineA}'),
+        ('${EX_OTHER}','Remo','video_link','${U.kineB}'),
+        ('40000000-0000-0000-0000-0000000000f2','Fuera de pauta','video_link','${U.kineA}');
+      insert into public.plans(id, patient_id, start_date, end_date) values
+        ('${PLAN.a}','${P.a}','2026-12-01','2026-12-31'),
+        ('${PLAN.b}','${P.b}','2026-12-01','2026-12-31');
+      insert into public.plan_items(id, plan_id, exercise_id, sets, reps, schedule) values
+        ('${ITEM.a}','${PLAN.a}','${EX}',3,10,'{"kind":"weekdays","days":[1,3,5]}'),
+        ('${ITEM_B}','${PLAN.b}','${EX_OTHER}',3,10,'{"kind":"weekdays","days":[1,3,5]}');
+      insert into public.patient_devices(user_id, patient_id) values ('${D.one}','${P.a}'),('${D.two}','${P.b}');
+      insert into public.completions(plan_item_id, session_date, status) values ('${ITEM_B}','2026-12-10','hecho');
+      -- "hoy" fijo para los tests de ventana
+      create or replace function private.today_cl() returns date language sql stable set search_path = ''
+        as $$ select '2026-12-10'::date $$;
+    `);
+  });
+
+  afterAll(async () => {
+    await fdb.close();
+  });
+
+  const count = async (user: string, table: string) =>
+    (await asUser<{ n: number }>(fdb, user, `select count(*)::int as n from ${table}`)).rows[0]!.n;
+
+  it('D1 ve su paciente, pauta, ítem y ejercicio; 0 filas de P2', async () => {
+    expect((await asUser<{ code: string }>(fdb, D.one, 'select code from patients')).rows).toEqual([{ code: 'TRX-0001' }]);
+    expect((await asUser<{ id: string }>(fdb, D.one, 'select id from plans')).rows).toEqual([{ id: PLAN.a }]);
+    expect((await asUser<{ id: string }>(fdb, D.one, 'select id from plan_items')).rows).toEqual([{ id: ITEM.a }]);
+    expect((await asUser<{ id: string }>(fdb, D.one, 'select id from exercises')).rows).toEqual([{ id: EX }]);
+    expect(await count(D.one, 'completions')).toBe(0);
+  });
+
+  it('D1 no ve ejercicios de la biblioteca fuera de su pauta', async () => {
+    const r = await asUser<{ title: string }>(fdb, D.one, 'select title from exercises');
+    expect(r.rows.map((x) => x.title)).toEqual(['Sentadilla']);
+  });
+
+  it('D1 registra hoy; fecha futura, fuera de ventana y de otro paciente se rechazan', async () => {
+    const ins = (item: string, date: string) =>
+      asUser(fdb, D.one, `insert into completions(plan_item_id, session_date, status, pain) values ($1,$2,'hecho',3)`, [item, date]);
+    expect((await ins(ITEM.a, '2026-12-10')).affectedRows).toBe(1);
+    await expect(ins(ITEM.a, '2026-12-11')).rejects.toThrow();
+    await expect(ins(ITEM.a, '2026-12-01')).rejects.toThrow(); // hoy-9: fuera de la ventana de 7 días
+    await expect(ins(ITEM_B, '2026-12-09')).rejects.toThrow();
+    expect((await ins(ITEM.a, '2026-12-03')).affectedRows).toBe(1); // hoy-7: límite inclusivo
+  });
+
+  it('D1 no puede mover un registro a una fecha futura (update)', async () => {
+    await expect(
+      asUser(fdb, D.one, `update completions set session_date = '2026-12-20' where plan_item_id = $1 and session_date = '2026-12-10'`, [ITEM.a]),
+    ).rejects.toThrow();
+    const ok = await asUser(fdb, D.one, `update completions set pain = 5, sensations = '{tirantez_leve}' where plan_item_id = $1 and session_date = '2026-12-10'`, [ITEM.a]);
+    expect(ok.affectedRows).toBe(1);
+  });
+
+  it('mismo ítem y fecha dos veces viola unique (la app usa upsert)', async () => {
+    await expect(
+      asUser(fdb, D.one, `insert into completions(plan_item_id, session_date, status) values ($1,'2026-12-10','hecho')`, [ITEM.a]),
+    ).rejects.toThrow(/unique|duplicate/i);
+    const up = await asUser(
+      fdb,
+      D.one,
+      `insert into completions(plan_item_id, session_date, status, pain) values ($1,'2026-12-10','hecho',2)
+       on conflict (plan_item_id, session_date) do update set pain = excluded.pain`,
+      [ITEM.a],
+    );
+    expect(up.affectedRows).toBe(1);
+  });
+
+  it('sensaciones fuera de la lista violan el check', async () => {
+    await expect(
+      asUser(fdb, D.one, `update completions set sensations = '{inventada}' where plan_item_id = $1`, [ITEM.a]),
+    ).rejects.toThrow(/sensations/i);
+  });
+
+  it('D1 ve el display_name de kineA y 0 filas de otros team_members', async () => {
+    const r = await asUser<{ display_name: string }>(fdb, D.one, 'select display_name from team_members');
+    expect(r.rows).toEqual([{ display_name: 'Kine A' }]);
+  });
+
+  it('D1 no puede escribir en patient_devices ni en device_links', async () => {
+    await expect(asUser(fdb, D.one, `insert into patient_devices(user_id, patient_id) values ($1,$2)`, [U.kineB, P.a])).rejects.toThrow();
+    await expect(asUser(fdb, D.one, `update patient_devices set patient_id = $1`, [P.b])).rejects.toThrow();
+    await expect(
+      asUser(fdb, D.one, `insert into device_links(patient_id, qr_token_hash) values ($1,'x')`, [P.a]),
+    ).rejects.toThrow();
+    expect((await asUser(fdb, D.one, 'select user_id from patient_devices')).rows).toEqual([{ user_id: D.one }]);
+  });
+
+  it('equipo: dueño ve los dispositivos de su paciente; otro kine no', async () => {
+    expect((await asUser(fdb, U.kineA, 'select user_id from patient_devices')).rows).toEqual([{ user_id: D.one }]);
+    expect((await asUser(fdb, U.kineB, 'select user_id from patient_devices')).rows).toEqual([{ user_id: D.two }]);
+  });
+
+  it('el kine no gana acceso extra de dispositivo (sigue viendo solo lo suyo)', async () => {
+    expect((await asUser<{ code: string }>(fdb, U.kineA, 'select code from patients')).rows).toEqual([{ code: 'TRX-0001' }]);
+  });
+
+  it('dispositivo desactivado: 0 filas en todo (y no registra)', async () => {
+    await fdb.exec(`update patient_devices set active = false where user_id = '${D.one}'`);
+    try {
+      for (const t of ['patients', 'plans', 'plan_items', 'exercises', 'completions', 'team_members']) {
+        expect(await count(D.one, t)).toBe(0);
+      }
+      await expect(
+        asUser(fdb, D.one, `insert into completions(plan_item_id, session_date, status) values ($1,'2026-12-08','hecho')`, [ITEM.a]),
+      ).rejects.toThrow();
+    } finally {
+      await fdb.exec(`update patient_devices set active = true where user_id = '${D.one}'`);
+    }
+  });
+
+  it('paciente dado de alta (active=false): el dispositivo ve 0', async () => {
+    await fdb.exec(`update patients set active = false where id = '${P.a}'`);
+    try {
+      for (const t of ['patients', 'plans', 'plan_items', 'exercises', 'completions', 'team_members']) {
+        expect(await count(D.one, t)).toBe(0);
+      }
+    } finally {
+      await fdb.exec(`update patients set active = true where id = '${P.a}'`);
+    }
+  });
+
+  it('anon no accede a patient_devices ni a las funciones privadas', async () => {
+    await fdb.exec('set role anon');
+    try {
+      await expect(fdb.query('select * from public.patient_devices')).rejects.toThrow();
+      await expect(fdb.query('select private.my_patient_id()')).rejects.toThrow();
+    } finally {
+      await fdb.exec('reset role');
+    }
+  });
+});
