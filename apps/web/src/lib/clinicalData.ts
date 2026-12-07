@@ -116,6 +116,8 @@ export function listStatus(input: PatientClinicalInput, reviewed: Set<string>, t
 export interface ClinicalData {
   inputs: PatientClinicalInput[];
   reviewed: Set<string>;
+  /** Inicio del primer plan de cada paciente (para la semana de tratamiento). */
+  treatmentStart: Map<string, string>;
 }
 
 /** Una consulta por tabla (con `in(...)`), sin N+1. RLS decide qué ve cada rol. */
@@ -126,17 +128,23 @@ export async function loadClinicalData(
   opts: { withReviews?: boolean } = { withReviews: true },
 ): Promise<ClinicalData> {
   const active = patients.filter((p) => p.active);
-  if (active.length === 0) return { inputs: [], reviewed: new Set() };
+  if (active.length === 0) return { inputs: [], reviewed: new Set(), treatmentStart: new Map() };
   const ids = active.map((p) => p.id);
 
   const [{ data: plans }, { data: devices }, reviews] = await Promise.all([
-    supabase.from('plans').select('id, patient_id, start_date, end_date').in('patient_id', ids).lte('start_date', today).gte('end_date', today),
+    supabase.from('plans').select('id, patient_id, start_date, end_date').in('patient_id', ids),
     supabase.from('patient_devices').select('patient_id, linked_at, active').in('patient_id', ids).eq('active', true),
     opts.withReviews === false
       ? Promise.resolve({ data: [] as { alert_key: string }[] })
       : supabase.from('alert_reviews').select('alert_key').in('patient_id', ids),
   ]);
-  const planRows = (plans ?? []) as ClinicalRows['plans'];
+  const allPlans = (plans ?? []) as ClinicalRows['plans'];
+  const treatmentStart = new Map<string, string>();
+  for (const p of allPlans) {
+    const prev = treatmentStart.get(p.patient_id);
+    if (!prev || p.start_date < prev) treatmentStart.set(p.patient_id, p.start_date);
+  }
+  const planRows = allPlans.filter((p) => p.start_date <= today && today <= p.end_date);
   const planIds = planRows.map((p) => p.id);
   const { data: itemData } = planIds.length
     ? await supabase.from('plan_items').select('id, plan_id, schedule').in('plan_id', planIds)
@@ -161,5 +169,9 @@ export async function loadClinicalData(
     },
     today,
   );
-  return { inputs, reviewed: new Set(((reviews.data ?? []) as { alert_key: string }[]).map((r) => r.alert_key)) };
+  return {
+    inputs,
+    reviewed: new Set(((reviews.data ?? []) as { alert_key: string }[]).map((r) => r.alert_key)),
+    treatmentStart,
+  };
 }

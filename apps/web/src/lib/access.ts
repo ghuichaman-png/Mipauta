@@ -12,9 +12,10 @@ interface Route extends NavItem {
 // El orden define el orden del menú.
 const ROUTES: Route[] = [
   { href: '/pacientes', label: 'Pacientes', roles: ['kinesiologo', 'coordinador', 'admin'] },
+  { href: '/alertas', label: 'Alertas', roles: ['kinesiologo', 'coordinador', 'admin'] },
   { href: '/biblioteca', label: 'Biblioteca', roles: ['kinesiologo', 'coordinador', 'admin'] },
   { href: '/equipo', label: 'Equipo', roles: ['coordinador', 'admin'] },
-  { href: '/reportes', label: 'Reportes', roles: ['jefatura', 'admin'] },
+  { href: '/reportes', label: 'Reportes', roles: ['jefatura', 'coordinador', 'admin'] },
   { href: '/usuarios', label: 'Usuarios', roles: ['admin'] },
 ];
 

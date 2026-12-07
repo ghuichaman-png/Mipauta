@@ -6,12 +6,12 @@ describe('navForRole', () => {
     expect(navForRole(null)).toEqual([]);
   });
 
-  it('kinesiologo: Pacientes, Biblioteca', () => {
-    expect(navForRole('kinesiologo').map((n) => n.label)).toEqual(['Pacientes', 'Biblioteca']);
+  it('kinesiologo: Pacientes, Alertas, Biblioteca', () => {
+    expect(navForRole('kinesiologo').map((n) => n.label)).toEqual(['Pacientes', 'Alertas', 'Biblioteca']);
   });
 
-  it('coordinador: Pacientes, Biblioteca, Equipo', () => {
-    expect(navForRole('coordinador').map((n) => n.label)).toEqual(['Pacientes', 'Biblioteca', 'Equipo']);
+  it('coordinador: Pacientes, Alertas, Biblioteca, Equipo, Reportes', () => {
+    expect(navForRole('coordinador').map((n) => n.label)).toEqual(['Pacientes', 'Alertas', 'Biblioteca', 'Equipo', 'Reportes']);
   });
 
   it('jefatura: Reportes', () => {
@@ -21,6 +21,7 @@ describe('navForRole', () => {
   it('admin: todo + Usuarios', () => {
     expect(navForRole('admin').map((n) => n.href)).toEqual([
       '/pacientes',
+      '/alertas',
       '/biblioteca',
       '/equipo',
       '/reportes',
@@ -32,6 +33,12 @@ describe('navForRole', () => {
 describe('canAccess', () => {
   it('jefatura no accede a /pacientes', () => {
     expect(canAccess('jefatura', '/pacientes')).toBe(false);
+  });
+  it('jefatura no accede a /alertas; coordinador sí a /alertas y /reportes', () => {
+    expect(canAccess('jefatura', '/alertas')).toBe(false);
+    expect(canAccess('coordinador', '/alertas')).toBe(true);
+    expect(canAccess('coordinador', '/reportes')).toBe(true);
+    expect(canAccess('kinesiologo', '/alertas')).toBe(true);
   });
   it('admin accede a /usuarios', () => {
     expect(canAccess('admin', '/usuarios')).toBe(true);

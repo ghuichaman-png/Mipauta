@@ -4,6 +4,8 @@ import { redirect } from 'next/navigation';
 import type { ReactNode } from 'react';
 import { Sidebar } from '@/components/Sidebar';
 import { canAccess, navForRole } from '@/lib/access';
+import { loadAlertData } from '@/lib/alertsData';
+import { todayISO } from '@/lib/dates';
 import { createClient } from '@/lib/supabase/server';
 
 export default async function PanelLayout({ children }: { children: ReactNode }) {
@@ -27,9 +29,16 @@ export default async function PanelLayout({ children }: { children: ReactNode })
   const path = (await headers()).get('x-pathname') ?? '/';
   if (!canAccess(role, path)) redirect('/');
 
+  // Alertas abiertas para el badge del menú: solo roles con acceso a la bandeja.
+  const badges: Record<string, number> = {};
+  if (canAccess(role, '/alertas')) {
+    const { open } = await loadAlertData(supabase, new Date(), todayISO());
+    badges['/alertas'] = open.length;
+  }
+
   return (
     <div className="flex min-h-screen">
-      <Sidebar nav={nav} activePath={path} displayName={member.display_name} role={role!} />
+      <Sidebar nav={nav} activePath={path} displayName={member.display_name} role={role!} badges={badges} />
       <main className="min-w-0 flex-1 p-gutter-xl">{children}</main>
     </div>
   );

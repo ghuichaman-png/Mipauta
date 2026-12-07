@@ -6,6 +6,7 @@ import { roleLabel, type NavItem } from '@/lib/access';
 
 const ICONS: Record<string, string> = {
   '/pacientes': 'group',
+  '/alertas': 'notifications',
   '/biblioteca': 'exercise',
   '/equipo': 'diversity_3',
   '/reportes': 'monitoring',
@@ -17,9 +18,11 @@ interface Props {
   activePath: string;
   displayName: string;
   role: Role;
+  /** Contadores por ruta (ej. alertas abiertas). */
+  badges?: Record<string, number>;
 }
 
-export function Sidebar({ nav, activePath, displayName, role }: Props) {
+export function Sidebar({ nav, activePath, displayName, role, badges = {} }: Props) {
   return (
     <aside className="flex min-h-screen w-60 shrink-0 flex-col justify-between border-r border-outline-variant bg-surface-container-lowest p-gutter-md">
       <div className="flex flex-col gap-gutter-lg">
@@ -47,7 +50,12 @@ export function Sidebar({ nav, activePath, displayName, role }: Props) {
                 }`}
               >
                 <Icon name={ICONS[n.href] ?? 'circle'} />
-                {n.label}
+                <span className="flex-1">{n.label}</span>
+                {(badges[n.href] ?? 0) > 0 && (
+                  <span className="rounded-full bg-error px-2 py-0.5 font-mono text-label-sm text-on-error" aria-label={`${badges[n.href]} pendientes`}>
+                    {badges[n.href]}
+                  </span>
+                )}
               </Link>
             );
           })}
