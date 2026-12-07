@@ -1,0 +1,44 @@
+{
+  "expo": {
+    "name": "KinePulso",
+    "slug": "kinepulso",
+    "version": "0.1.0",
+    "scheme": "kinepulso",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "newArchEnabled": true,
+    "ios": {
+      "supportsTablet": false,
+      "bundleIdentifier": "app.kinepulso.paciente",
+      "infoPlist": {
+        "NSCameraUsageDescription": "KinePulso usa la cámara solo para escanear el código QR que te entrega tu tratante."
+      }
+    },
+    "android": {
+      "package": "app.kinepulso.paciente",
+      "permissions": ["android.permission.CAMERA", "android.permission.POST_NOTIFICATIONS"]
+    },
+    "plugins": [
+      "expo-router",
+      "expo-font",
+      "expo-secure-store",
+      "expo-video",
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "KinePulso usa la cámara solo para escanear el código QR que te entrega tu tratante.",
+          "recordAudioAndroid": false
+        }
+      ],
+      [
+        "expo-notifications",
+        {
+          "color": "#0037B0"
+        }
+      ]
+    ],
+    "experiments": {
+      "typedRoutes": false
+    }
+  }
+}
