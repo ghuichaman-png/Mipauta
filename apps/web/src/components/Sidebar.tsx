@@ -31,7 +31,7 @@ export function Sidebar({ nav, activePath, displayName, role, badges = {} }: Pro
             <Icon name="vital_signs" />
           </div>
           <div className="flex flex-col">
-            <span className="font-headline text-title-lg text-on-surface">KinePulso</span>
+            <span className="font-headline text-title-lg text-on-surface">MiPauta</span>
             <span className="text-label-sm text-on-surface-variant">Portal clínico</span>
           </div>
         </div>

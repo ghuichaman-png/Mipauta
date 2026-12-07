@@ -207,5 +207,5 @@ export async function createDeviceLink(
     .insert({ patient_id: patientId, qr_token_hash: hash, expires_at: expiresAt, created_by: user.id });
   if (error) return { ok: false, error: 'No se pudo generar el código. Inténtalo de nuevo.' };
 
-  return { ok: true, qrPayload: `kinepulso://vincular?t=${token}`, expiresAt };
+  return { ok: true, qrPayload: `mipauta://vincular?t=${token}`, expiresAt };
 }

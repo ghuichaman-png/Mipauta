@@ -1,7 +1,7 @@
 @import 'tailwindcss';
 
 /*
- * Tokens KinePulso (modo claro). Los nombres son semánticos (sin prefijo "light-"):
+ * Tokens MiPauta (basados en el sistema de diseño de referencia). Los nombres son semánticos (sin prefijo "light-"):
  * el modo oscuro se agregará sobrescribiendo estas mismas variables bajo [data-theme='dark'].
  */
 @theme {

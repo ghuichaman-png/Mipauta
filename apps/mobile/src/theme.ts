@@ -1,4 +1,4 @@
-// Tokens KinePulso (modo claro) del sistema de diseño: kinepulso_design_system.md
+// Tokens MiPauta (basados en el sistema de diseño de referencia)
 export const colors = {
   primary: '#0037B0',
   onPrimary: '#FFFFFF',

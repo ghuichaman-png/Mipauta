@@ -60,7 +60,7 @@ export async function scheduleDailyReminder(time: ReminderTime = DEFAULT_REMINDE
       });
     }
     const id = await Notifications.scheduleNotificationAsync({
-      content: { title: 'KinePulso', body: BODY },
+      content: { title: 'MiPauta', body: BODY },
       trigger: {
         type: Notifications.SchedulableTriggerInputTypes.DAILY,
         hour: time.hour,

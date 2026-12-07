@@ -30,7 +30,7 @@ async function signInWithStored(): Promise<boolean> {
 }
 
 /**
- * Canjea el QR (payload `kinepulso://vincular?t=<token>` o token pegado a mano) en la Edge Function,
+ * Canjea el QR (payload `mipauta://vincular?t=<token>` o token pegado a mano) en la Edge Function,
  * guarda las credenciales del dispositivo en SecureStore e inicia sesión.
  */
 export async function redeemQr(tokenOrPayload: string): Promise<void> {

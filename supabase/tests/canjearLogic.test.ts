@@ -38,6 +38,7 @@ describe('parseToken', () => {
   });
   it('acepta el payload completo del QR', () => {
     expect(parseToken(`kinepulso://vincular?t=${TOKEN}`)).toBe(TOKEN);
+    expect(parseToken(`mipauta://vincular?t=${TOKEN}`)).toBe(TOKEN);
   });
   it('rechaza token corto, largo o con caracteres inválidos', () => {
     expect(parseToken('kinepulso://vincular?t=corto')).toBeNull();
@@ -48,6 +49,7 @@ describe('parseToken', () => {
     expect(parseToken(`javascript:alert(1)//${TOKEN}`)).toBeNull();
     expect(parseToken(`https://vincular?t=${TOKEN}`)).toBeNull();
     expect(parseToken(`kinepulso://otra?t=${TOKEN}`)).toBeNull();
+    expect(parseToken(`otra-app://vincular?t=${TOKEN}`)).toBeNull();
     expect(parseToken({ token: TOKEN })).toBeNull();
     expect(parseToken(null)).toBeNull();
     expect(parseToken(undefined)).toBeNull();

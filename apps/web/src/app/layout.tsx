@@ -6,7 +6,7 @@ const manrope = Manrope({ subsets: ['latin'], variable: '--font-manrope', displa
 const instrument = Instrument_Sans({ subsets: ['latin'], variable: '--font-instrument', display: 'swap' });
 const fira = Fira_Code({ subsets: ['latin'], variable: '--font-fira', display: 'swap' });
 
-export const metadata = { title: 'KinePulso' };
+export const metadata = { title: 'MiPauta' };
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (

@@ -1,21 +1,21 @@
 {
   "expo": {
-    "name": "KinePulso",
-    "slug": "kinepulso",
+    "name": "MiPauta",
+    "slug": "mipauta",
     "version": "0.1.0",
-    "scheme": "kinepulso",
+    "scheme": "mipauta",
     "orientation": "portrait",
     "userInterfaceStyle": "light",
     "newArchEnabled": true,
     "ios": {
       "supportsTablet": false,
-      "bundleIdentifier": "app.kinepulso.paciente",
+      "bundleIdentifier": "cl.mipauta.paciente",
       "infoPlist": {
-        "NSCameraUsageDescription": "KinePulso usa la cámara solo para escanear el código QR que te entrega tu tratante."
+        "NSCameraUsageDescription": "MiPauta usa la cámara solo para escanear el código QR que te entrega tu tratante."
       }
     },
     "android": {
-      "package": "app.kinepulso.paciente",
+      "package": "cl.mipauta.paciente",
       "permissions": ["android.permission.CAMERA", "android.permission.POST_NOTIFICATIONS"]
     },
     "plugins": [
@@ -26,7 +26,7 @@
       [
         "expo-camera",
         {
-          "cameraPermission": "KinePulso usa la cámara solo para escanear el código QR que te entrega tu tratante.",
+          "cameraPermission": "MiPauta usa la cámara solo para escanear el código QR que te entrega tu tratante.",
           "recordAudioAndroid": false
         }
       ],

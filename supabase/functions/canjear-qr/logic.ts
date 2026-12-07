@@ -21,9 +21,9 @@ export function linkIsRedeemable(link: LinkRow | null, now: Date): boolean {
 
 // 32 bytes en base64url sin relleno = 43 caracteres.
 const TOKEN_RE = /^[A-Za-z0-9_-]{43}$/;
-const PAYLOAD_RE = /^kinepulso:\/\/vincular\?t=([A-Za-z0-9_-]{43})$/;
+const PAYLOAD_RE = /^(?:mipauta|kinepulso):\/\/vincular\?t=([A-Za-z0-9_-]{43})$/;
 
-/** Acepta el token solo o el payload del QR `kinepulso://vincular?t=<token>`; null si no es válido. */
+/** Acepta el token solo o el payload del QR `mipauta://vincular?t=<token>` (o el esquema anterior `kinepulso://`); null si no es válido. */
 export function parseToken(input: unknown): string | null {
   if (typeof input !== 'string') return null;
   const s = input.trim();

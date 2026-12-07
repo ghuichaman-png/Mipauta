@@ -1,4 +1,4 @@
-# KinePulso — app del paciente (Expo)
+# MiPauta — app del paciente (Expo)
 
 App móvil anónima: el paciente vincula su celular con el QR del tratante, protege la app con un PIN local,
 registra su pauta del día y ve su progreso. No pide ni muestra nombre, RUT, teléfono, correo ni foto.
