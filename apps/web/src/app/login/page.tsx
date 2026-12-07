@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState, type FormEvent } from 'react';
 import { Button, Card, Icon, Input } from '@/components/ui';
@@ -51,7 +52,7 @@ export default function LoginPage() {
             <Icon name="vital_signs" />
           </div>
           <div className="flex flex-col">
-            <span className="font-headline text-title-lg text-on-surface">KinePulso</span>
+            <span className="font-headline text-title-lg text-on-surface">MiPauta</span>
             <span className="text-label-sm text-on-surface-variant">Portal clínico</span>
           </div>
         </div>
@@ -80,6 +81,9 @@ export default function LoginPage() {
             Olvidé mi contraseña
           </button>
         </form>
+        <Link href="/privacidad" className="self-center text-label-sm text-on-surface-variant hover:underline">
+          Política de privacidad
+        </Link>
       </Card>
     </main>
   );

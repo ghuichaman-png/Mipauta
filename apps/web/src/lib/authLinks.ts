@@ -1,7 +1,7 @@
 // Utilidades para los enlaces de invitación / recuperación de contraseña.
 
 /** Rutas accesibles sin sesión (el middleware no redirige a /login). */
-export const PUBLIC_PATHS = ['/login', '/auth/confirm', '/definir-clave'];
+export const PUBLIC_PATHS = ['/login', '/auth/confirm', '/definir-clave', '/privacidad'];
 
 export function isPublicPath(path: string): boolean {
   return PUBLIC_PATHS.includes(path);
@@ -23,5 +23,7 @@ export function validateNewPassword(password: string, confirm: string): string |
 
 /** URL pública del panel, para los enlaces que envía Supabase por correo. */
 export function siteUrl(): string {
-  return (process.env.NEXT_PUBLIC_SITE_URL ?? 'http://localhost:3000').replace(/\/$/, '');
+  const url = process.env.NEXT_PUBLIC_SITE_URL;
+  if (!url && process.env.NODE_ENV === 'production') throw new Error('Falta NEXT_PUBLIC_SITE_URL');
+  return (url || 'http://localhost:3000').replace(/\/$/, '');
 }

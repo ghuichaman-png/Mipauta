@@ -1,6 +1,6 @@
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import { useRef, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Linking, Pressable, StyleSheet, View } from 'react-native';
 import { Button, Card, Screen, Text, TextField } from '../src/components/ui';
 import { RedeemError, redeemQr } from '../src/lib/device';
 import { useAppState } from '../src/lib/appState';
@@ -9,6 +9,7 @@ import { colors, radius, spacing } from '../src/theme';
 type Mode = 'inicio' | 'escanear' | 'manual';
 
 const MSG_INVALID = 'Código inválido o vencido. Pide uno nuevo a tu tratante.';
+const PRIVACY_URL = process.env.EXPO_PUBLIC_PRIVACY_URL;
 const MSG_NETWORK = 'No pudimos conectarnos. Revisa tu internet e inténtalo de nuevo.';
 
 export default function Vincular() {
@@ -104,6 +105,12 @@ export default function Vincular() {
           <Button label="Ingresar código manualmente" kind="secondary" onPress={() => setMode('manual')} disabled={busy} />
         </View>
       )}
+
+      {PRIVACY_URL ? (
+        <Pressable accessibilityRole="link" onPress={() => void Linking.openURL(PRIVACY_URL)} style={{ alignSelf: 'center' }}>
+          <Text variant="labelSm" color={colors.onSurfaceVariant}>Privacidad</Text>
+        </Pressable>
+      ) : null}
     </Screen>
   );
 }

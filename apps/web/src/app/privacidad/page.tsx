@@ -1,0 +1,112 @@
+import type { ReactNode } from 'react';
+import { Card } from '@/components/ui';
+
+export const metadata = { title: 'Política de privacidad · MiPauta' };
+
+function Section({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <section className="flex flex-col gap-gutter-sm">
+      <h2 className="font-headline text-title-lg text-on-surface">{title}</h2>
+      {children}
+    </section>
+  );
+}
+
+function List({ items }: { items: string[] }) {
+  return (
+    <ul className="list-disc space-y-1 pl-5 text-body-md text-on-surface-variant">
+      {items.map((i) => (
+        <li key={i}>{i}</li>
+      ))}
+    </ul>
+  );
+}
+
+const P = ({ children }: { children: ReactNode }) => <p className="text-body-md text-on-surface-variant">{children}</p>;
+
+export default function PrivacidadPage() {
+  const isDraft = process.env.NEXT_PUBLIC_PRIVACY_DRAFT !== 'false';
+  return (
+    <main className="flex min-h-screen justify-center p-gutter-lg">
+      <Card className="flex w-full max-w-2xl flex-col gap-gutter-lg p-gutter-xl">
+        {isDraft && (
+          <p role="note" className="rounded-control bg-surface-container px-gutter-md py-gutter-sm text-label-md text-on-surface">
+            Borrador — validar con asesoría legal del centro
+          </p>
+        )}
+        <h1 className="font-headline text-headline-md text-on-surface">Política de privacidad de MiPauta</h1>
+        <P>
+          MiPauta es una herramienta de seguimiento de ejercicios en el hogar. Esta política explica, en palabras simples, qué datos se
+          tratan y cómo se cuidan.
+        </P>
+
+        <Section title="Quién es responsable">
+          <P>
+            El responsable del tratamiento de los datos es el centro de salud que usa MiPauta: [Nombre del centro]. MiPauta es la
+            herramienta que ese centro utiliza para acompañar a sus pacientes.
+          </P>
+        </Section>
+
+        <Section title="Qué datos se tratan">
+          <List
+            items={[
+              'Del paciente: un código seudónimo (TRX) asignado por el centro, la zona o lesión en términos generales, la pauta de ejercicios, los registros de cumplimiento, la escala de dolor (EVA), las sensaciones y las notas opcionales que el paciente escriba.',
+              'Del equipo clínico: nombre, correo y rol.',
+            ]}
+          />
+        </Section>
+
+        <Section title="Qué datos NO se recolectan">
+          <List
+            items={[
+              'No se recolecta nombre, RUT, teléfono, correo, fotos ni ubicación del paciente.',
+              'No hay publicidad ni rastreo.',
+            ]}
+          />
+        </Section>
+
+        <Section title="Permisos del celular">
+          <List
+            items={[
+              'Cámara: solo para leer el código QR que entrega el tratante. No se toman ni se guardan fotos.',
+              'Notificaciones: son locales, se programan en el propio celular para recordarte tus ejercicios.',
+              'PIN: si lo usas, queda guardado solo en tu celular.',
+            ]}
+          />
+        </Section>
+
+        <Section title="Dónde se almacenan">
+          <P>
+            Los datos se guardan en Supabase, en la región de São Paulo (Brasil), con cifrado en tránsito y en reposo.
+          </P>
+        </Section>
+
+        <Section title="Quién accede">
+          <P>
+            Acceden el profesional tratante y la coordinación del centro. La jefatura ve únicamente información agregada.
+          </P>
+        </Section>
+
+        <Section title="Conservación y eliminación">
+          <P>
+            Los datos se conservan mientras dura el tratamiento. Al dar de alta al paciente, o si lo solicita a su tratante, se pueden
+            eliminar.
+          </P>
+        </Section>
+
+        <Section title="Tus derechos">
+          <P>
+            Según la Ley 19.628 y la Ley 21.719 de Chile, puedes solicitar acceso, rectificación, supresión, oposición y portabilidad de
+            tus datos. Estos derechos se ejercen a través del centro de salud.
+          </P>
+        </Section>
+
+        <Section title="Contacto">
+          <P>[correo del centro]</P>
+        </Section>
+
+        <p className="text-label-sm text-on-surface-variant">Última actualización: 7 de diciembre de 2026.</p>
+      </Card>
+    </main>
+  );
+}
