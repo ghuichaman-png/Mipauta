@@ -25,7 +25,14 @@ export default function DefinirClavePage() {
         await supabase.auth.setSession({ access_token, refresh_token });
         window.history.replaceState(null, '', window.location.pathname); // saca los tokens de la URL
       }
-      const linkError = new URLSearchParams(window.location.search).get('error') || hash.get('error');
+      const query = new URLSearchParams(window.location.search);
+      const code = query.get('code');
+      if (code) {
+        // Enlace PKCE: solo se puede canjear en el mismo navegador donde se pidió.
+        await supabase.auth.exchangeCodeForSession(code);
+        window.history.replaceState(null, '', window.location.pathname);
+      }
+      const linkError = query.get('error') || hash.get('error');
       const {
         data: { user },
       } = await supabase.auth.getUser();

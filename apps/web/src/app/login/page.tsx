@@ -3,7 +3,7 @@
 import { useRouter } from 'next/navigation';
 import { useState, type FormEvent } from 'react';
 import { Button, Card, Icon, Input } from '@/components/ui';
-import { createClient } from '@/lib/supabase/client';
+import { createClient, createRecoveryClient } from '@/lib/supabase/client';
 
 export default function LoginPage() {
   const router = useRouter();
@@ -18,7 +18,7 @@ export default function LoginPage() {
       return;
     }
     setError(null);
-    await createClient().auth.resetPasswordForEmail(email, {
+    await createRecoveryClient().auth.resetPasswordForEmail(email, {
       redirectTo: `${window.location.origin}/definir-clave`,
     });
     // Mismo mensaje exista o no la cuenta: no revela qué correos están registrados.
