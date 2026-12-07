@@ -12,7 +12,7 @@ Nunca compartas ni subas a GitHub las claves (`SUPABASE_SERVICE_ROLE_KEY`, archi
 2. Configura el proyecto:
    - Framework: Next.js.
    - **Root Directory**: `apps/web`.
-   - Install Command: el predeterminado (Vercel detecta los workspaces de npm). No hace falta `vercel.json`.
+   - Install Command: lo fija `apps/web/vercel.json` (`cd ../.. && npm ci`), porque el predeterminado instala solo `apps/web` y el build falla con "Can't resolve '@/...'". No lo cambies en la interfaz.
 3. Variables de entorno (Production y Preview):
    - `NEXT_PUBLIC_SUPABASE_URL`
    - `NEXT_PUBLIC_SUPABASE_ANON_KEY`
