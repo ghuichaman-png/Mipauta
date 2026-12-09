@@ -21,6 +21,21 @@ export function validateNewPassword(password: string, confirm: string): string |
   return null;
 }
 
+/**
+ * Revisa el formato de las variables públicas de Supabase (errores típicos al pegarlas en el hosting:
+ * "=" inicial, comillas, espacios). Devuelve mensajes con el NOMBRE de la variable, nunca su valor.
+ */
+export function supabaseEnvProblems(url: string | undefined, anonKey: string | undefined): string[] {
+  const problems: string[] = [];
+  if (!url) problems.push('falta NEXT_PUBLIC_SUPABASE_URL');
+  else if (!/^https:\/\/[a-z0-9-]+\.supabase\.co$/.test(url)) problems.push('NEXT_PUBLIC_SUPABASE_URL mal escrita');
+  if (!anonKey) problems.push('falta NEXT_PUBLIC_SUPABASE_ANON_KEY');
+  else if (!/^(eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+|sb_publishable_[A-Za-z0-9_-]+)$/.test(anonKey)) {
+    problems.push('NEXT_PUBLIC_SUPABASE_ANON_KEY mal escrita (¿un "=", comillas o espacios al inicio o al final?)');
+  }
+  return problems;
+}
+
 /** URL pública del panel, para los enlaces que envía Supabase por correo. */
 export function siteUrl(): string {
   const url = process.env.NEXT_PUBLIC_SITE_URL;

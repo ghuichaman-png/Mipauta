@@ -1,6 +1,6 @@
 import { createServerClient, type CookieOptions } from '@supabase/ssr';
 import { NextResponse, type NextRequest } from 'next/server';
-import { isPublicPath } from '@/lib/authLinks';
+import { isPublicPath, supabaseEnvProblems } from '@/lib/authLinks';
 
 export async function middleware(request: NextRequest) {
   // El layout del panel necesita la ruta para validar permisos por rol.
@@ -11,10 +11,10 @@ export async function middleware(request: NextRequest) {
 
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-  if (!url || !anonKey) {
+  const problems = supabaseEnvProblems(url, anonKey);
+  if (problems.length > 0 || !url || !anonKey) {
     // Solo nombres de variables, nunca valores. NEXT_PUBLIC_* se fijan al compilar: corregir y redesplegar.
-    const missing = [!url && 'NEXT_PUBLIC_SUPABASE_URL', !anonKey && 'NEXT_PUBLIC_SUPABASE_ANON_KEY'].filter(Boolean);
-    return new NextResponse(`Configuración incompleta del servidor: falta ${missing.join(' y ')}.`, {
+    return new NextResponse(`Configuración del servidor con errores: ${problems.join('; ')}.`, {
       status: 500,
       headers: { 'content-type': 'text/plain; charset=utf-8' },
     });
