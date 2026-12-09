@@ -60,6 +60,6 @@ describe('parseToken', () => {
 
 describe('deviceEmail', () => {
   it('arma el correo técnico del dispositivo', () => {
-    expect(deviceEmail('abc')).toBe('dispositivo-abc@dispositivos.kinepulso.app');
+    expect(deviceEmail('abc')).toBe('dispositivo-abc@dispositivos.mipauta.app');
   });
 });

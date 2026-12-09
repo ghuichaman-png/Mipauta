@@ -32,7 +32,7 @@ export function parseToken(input: unknown): string | null {
   return TOKEN_RE.test(s) ? s : null;
 }
 
-/** Correo técnico del usuario Auth del dispositivo (no es un correo real ni se le envía nada). */
+/** Correo técnico del usuario Auth del dispositivo (no es un correo real ni se le envía nada). Los dispositivos vinculados antes de 2026-12-09 conservan @dispositivos.kinepulso.app. */
 export function deviceEmail(id: string): string {
-  return `dispositivo-${id}@dispositivos.kinepulso.app`;
+  return `dispositivo-${id}@dispositivos.mipauta.app`;
 }
