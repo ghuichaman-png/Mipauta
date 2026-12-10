@@ -1,11 +1,14 @@
 import { useEffect, useState } from 'react';
 import { Alert, View } from 'react-native';
-import { Button, Screen, Text, TextField } from '../src/components/ui';
+import { Brand } from '../src/components/Brand';
+import { PinDots, PinPad } from '../src/components/PinPad';
+import { Button, Screen, Text } from '../src/components/ui';
 import { useAppState } from '../src/lib/appState';
 import { lockRemainingMs, verifyPin } from '../src/lib/pin';
-import { colors, spacing } from '../src/theme';
+import { spacing, useTheme } from '../src/theme';
 
 export default function Desbloquear() {
+  const { c } = useTheme();
   const { onUnlocked, unlink } = useAppState();
   const [pin, setPin] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -50,30 +53,20 @@ export default function Desbloquear() {
   const seconds = Math.ceil(lockedMs / 1000);
   return (
     <Screen>
-      <View style={{ gap: spacing.sm, marginTop: spacing.lg }}>
-        <Text variant="displayMobile">Ingresa tu PIN</Text>
-        <Text variant="bodyLg" color={colors.onSurfaceVariant}>Tu pauta está protegida.</Text>
+      <View style={{ alignItems: 'center', gap: spacing.sm, marginTop: spacing.lg }}>
+        <Brand />
+        <Text variant="bodyMd" color={c.textSoft} style={{ textAlign: 'center' }}>Ingresa tu PIN para ver tu pauta</Text>
       </View>
-      <TextField
-        label="PIN"
-        value={pin}
-        onChangeText={(t) => setPin(t.replace(/\D/g, '').slice(0, 6))}
-        keyboardType="number-pad"
-        secureTextEntry
-        maxLength={6}
-        autoFocus
-        editable={lockedMs <= 0}
-        onSubmitEditing={() => pin.length >= 4 && lockedMs <= 0 && void submit()}
-      />
+      <PinDots length={pin.length} />
       {lockedMs > 0 ? (
-        <Text variant="bodyMd" color={colors.error} accessibilityRole="alert">
+        <Text variant="bodyMd" color={c.hotText} accessibilityRole="alert" style={{ textAlign: 'center' }}>
           Demasiados intentos. Espera {seconds} s para volver a intentar.
         </Text>
       ) : error ? (
-        <Text variant="bodyMd" color={colors.error} accessibilityRole="alert">{error}</Text>
+        <Text variant="bodyMd" color={c.hotText} accessibilityRole="alert" style={{ textAlign: 'center' }}>{error}</Text>
       ) : null}
+      <PinPad value={pin} onChange={setPin} disabled={lockedMs > 0 || busy} action={{ label: 'Olvidé mi PIN', onPress: forgot }} />
       <Button label="Entrar" onPress={submit} loading={busy} disabled={pin.length < 4 || lockedMs > 0} />
-      <Button label="Olvidé mi PIN" kind="ghost" onPress={forgot} />
     </Screen>
   );
 }

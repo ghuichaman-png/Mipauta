@@ -29,7 +29,7 @@ export function ToggleActive({ id, active }: { id: string; active: boolean }) {
         {active ? 'Desactivar' : 'Reactivar'}
       </Button>
       {error && (
-        <p role="alert" className="text-label-sm text-error">
+        <p role="alert" className="text-label-sm text-error-ink">
           {error}
         </p>
       )}

@@ -1,17 +1,19 @@
 import type { InputHTMLAttributes, ReactNode, SelectHTMLAttributes, TextareaHTMLAttributes } from 'react';
 
 const CONTROL =
-  'w-full rounded-control bg-surface-container-lowest border border-outline-variant px-gutter-md py-2.5 text-body-md text-on-surface placeholder:text-outline transition-colors duration-[120ms] focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20';
+  'w-full min-h-[52px] rounded-control bg-surface-container-low px-gutter-md py-2.5 text-body-lg text-on-surface placeholder:text-on-surface-variant transition-colors duration-[120ms] focus:bg-surface-container-lowest';
+const BORDER = 'shadow-[inset_0_0_0_1.5px_var(--color-outline-variant)] focus:shadow-[inset_0_0_0_2.5px_var(--color-primary)]';
+const BORDER_ERROR = 'shadow-[inset_0_0_0_2.5px_var(--color-error)]';
 
 /** Etiqueta + control + error opcional. */
 export function Field({ label, error, hint, children }: { label: string; error?: string; hint?: string; children: ReactNode }) {
   return (
-    <label className="flex flex-col gap-gutter-xs">
-      <span className="text-label-md text-on-surface-variant">{label}</span>
+    <label className="flex flex-col gap-1.5">
+      <span className="text-label-md text-on-surface">{label}</span>
       {children}
-      {hint && !error && <span className="text-label-sm text-on-surface-variant">{hint}</span>}
+      {hint && !error && <span className="text-label-sm font-normal text-on-surface-variant">{hint}</span>}
       {error && (
-        <span role="alert" className="text-label-sm text-error">
+        <span role="alert" className="text-label-sm font-normal text-error-ink">
           {error}
         </span>
       )}
@@ -21,8 +23,12 @@ export function Field({ label, error, hint, children }: { label: string; error?:
 
 type FieldProps = { label?: string; error?: string; hint?: string };
 
+function controlClass(error: string | undefined, className: string) {
+  return `${CONTROL} ${error ? BORDER_ERROR : BORDER} ${className}`;
+}
+
 export function Input({ label, error, hint, className = '', ...rest }: FieldProps & InputHTMLAttributes<HTMLInputElement>) {
-  const control = <input className={`${CONTROL} ${className}`} {...rest} />;
+  const control = <input aria-invalid={error ? true : undefined} className={controlClass(error, className)} {...rest} />;
   return label ? (
     <Field label={label} error={error} hint={hint}>
       {control}
@@ -33,7 +39,7 @@ export function Input({ label, error, hint, className = '', ...rest }: FieldProp
 }
 
 export function Textarea({ label, error, hint, className = '', ...rest }: FieldProps & TextareaHTMLAttributes<HTMLTextAreaElement>) {
-  const control = <textarea className={`${CONTROL} ${className}`} {...rest} />;
+  const control = <textarea aria-invalid={error ? true : undefined} className={controlClass(error, className)} {...rest} />;
   return label ? (
     <Field label={label} error={error} hint={hint}>
       {control}
@@ -45,7 +51,7 @@ export function Textarea({ label, error, hint, className = '', ...rest }: FieldP
 
 export function Select({ label, error, hint, className = '', children, ...rest }: FieldProps & SelectHTMLAttributes<HTMLSelectElement>) {
   const control = (
-    <select className={`${CONTROL} ${className}`} {...rest}>
+    <select aria-invalid={error ? true : undefined} className={controlClass(error, className)} {...rest}>
       {children}
     </select>
   );

@@ -1,5 +1,6 @@
 import {
   formatHoursWithout,
+  itemsForDate,
   patientAlerts,
   patientSummary,
   type AdherenceLevel,
@@ -84,8 +85,51 @@ export function buildClinicalInputs(rows: ClinicalRows, today: string, historyDa
   });
 }
 
+export interface DayProgress {
+  date: string;
+  /** Ejercicios programados ese día (dentro de la pauta). */
+  scheduled: number;
+  done: number;
+}
+
+/** Avance por día de los últimos `days` días (el último es hoy), a partir de los registros ya cargados. */
+export function dayProgress(input: PatientClinicalInput, today: string, days: number = 14): DayProgress[] {
+  const out: DayProgress[] = [];
+  for (let k = days - 1; k >= 0; k--) {
+    const date = addDaysISO(today, -k);
+    const plan = input.plan;
+    const scheduled = plan && date >= plan.start && date <= plan.end ? itemsForDate(plan.items, date) : [];
+    const done = scheduled.filter((i) => input.completions.some((c) => c.planItemId === i.id && c.date === date && c.status === 'hecho')).length;
+    out.push({ date, scheduled: scheduled.length, done });
+  }
+  return out;
+}
+
+/** Cumplimiento por ejercicio de la pauta en los últimos `days` días (hecho / programado); null si no estuvo programado. */
+export function itemRates(input: PatientClinicalInput, today: string, days: number = 14): Map<string, number | null> {
+  const out = new Map<string, number | null>();
+  const plan = input.plan;
+  if (!plan) return out;
+  for (const item of plan.items) {
+    let scheduled = 0;
+    let done = 0;
+    for (let k = days - 1; k >= 0; k--) {
+      const date = addDaysISO(today, -k);
+      if (date < plan.start || date > plan.end || !itemsForDate([item], date).length) continue;
+      scheduled += 1;
+      if (input.completions.some((c) => c.planItemId === item.id && c.date === date && c.status === 'hecho')) done += 1;
+    }
+    out.set(item.id, scheduled === 0 ? null : done / scheduled);
+  }
+  return out;
+}
+
 export interface ListStatus {
   ratePct: number | null;
+  /** Avance de los últimos 14 días (mini barras). */
+  days: DayProgress[];
+  /** EVA promedio de los últimos 14 días. */
+  painAvg: number | null;
   level: AdherenceLevel;
   streak: number;
   badge: { tone: BadgeTone; label: string };
@@ -101,7 +145,13 @@ export function listStatus(input: PatientClinicalInput, reviewed: Set<string>, t
   const summary = patientSummary(input, today);
   const open = openAlerts(input, reviewed, now, today);
   const ratePct = summary.adherence.rate === null ? null : Math.round(summary.adherence.rate * 100);
-  const base = { ratePct, level: summary.adherence.level, streak: summary.streak.current };
+  const base = {
+    ratePct,
+    days: dayProgress(input, today),
+    painAvg: summary.painAvg14,
+    level: summary.adherence.level,
+    streak: summary.streak.current,
+  };
 
   const pains = open.flatMap((a) => (a.kind === 'dolor' ? [a.pain] : []));
   if (pains.length > 0) return { ...base, badge: { tone: 'error', label: `EVA ${Math.max(...pains)}` } };

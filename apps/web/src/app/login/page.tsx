@@ -3,7 +3,8 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState, type FormEvent } from 'react';
-import { Button, Card, Icon, Input } from '@/components/ui';
+import { AuthShell } from '@/components/AuthShell';
+import { Button, Input } from '@/components/ui';
 import { createClient, createRecoveryClient } from '@/lib/supabase/client';
 
 export default function LoginPage() {
@@ -45,23 +46,13 @@ export default function LoginPage() {
   }
 
   return (
-    <main className="flex min-h-screen items-center justify-center p-gutter-lg">
-      <Card className="flex w-full max-w-sm flex-col gap-gutter-lg p-gutter-xl">
-        <div className="flex items-center gap-gutter-sm">
-          <div className="flex h-10 w-10 items-center justify-center rounded-control bg-primary text-on-primary">
-            <Icon name="vital_signs" />
-          </div>
-          <div className="flex flex-col">
-            <span className="font-headline text-title-lg text-on-surface">MiPauta</span>
-            <span className="text-label-sm text-on-surface-variant">Portal clínico</span>
-          </div>
-        </div>
-        <h1 className="font-headline text-headline-md text-on-surface">Ingreso del equipo</h1>
+    <AuthShell>
+      <h1 className="font-headline text-display-md text-on-surface">Ingreso del equipo</h1>
         <form onSubmit={onSubmit} className="flex flex-col gap-gutter-md">
           <Input label="Correo" name="email" type="email" required autoComplete="username" />
           <Input label="Contraseña" name="password" type="password" required autoComplete="current-password" />
           {error && (
-            <p role="alert" className="text-body-md text-error">
+            <p role="alert" className="text-body-md text-error-ink">
               {error}
             </p>
           )}
@@ -76,15 +67,14 @@ export default function LoginPage() {
           <button
             type="button"
             onClick={(e) => onForgot(e.currentTarget.form)}
-            className="self-center text-label-md text-primary hover:underline"
+            className="self-center min-h-10 text-label-md text-on-surface underline underline-offset-4 hover:no-underline"
           >
             Olvidé mi contraseña
           </button>
         </form>
-        <Link href="/privacidad" className="self-center text-label-sm text-on-surface-variant hover:underline">
+        <Link href="/privacidad" className="self-center text-label-sm text-on-surface-variant underline underline-offset-4 hover:no-underline">
           Política de privacidad
         </Link>
-      </Card>
-    </main>
+    </AuthShell>
   );
 }

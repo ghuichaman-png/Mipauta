@@ -35,7 +35,7 @@ export function InviteForm() {
   return (
     <Card>
       <form onSubmit={onSubmit} className="flex flex-col gap-gutter-md">
-        <h2 className="font-headline text-title-lg text-on-surface">Invitar profesional</h2>
+        <h2 className="text-title-lg text-on-surface">Invitar profesional</h2>
         <div className="grid grid-cols-1 gap-gutter-md md:grid-cols-3">
           <Input label="Nombre" name="display_name" required minLength={2} maxLength={80} />
           <Input label="Correo" name="email" type="email" required />
@@ -48,7 +48,7 @@ export function InviteForm() {
           </Select>
         </div>
         {message && (
-          <p role={message.ok ? 'status' : 'alert'} className={`text-body-md ${message.ok ? 'text-success' : 'text-error'}`}>
+          <p role={message.ok ? 'status' : 'alert'} className={`text-body-md ${message.ok ? 'text-success-ink' : 'text-error-ink'}`}>
             {message.text}
           </p>
         )}

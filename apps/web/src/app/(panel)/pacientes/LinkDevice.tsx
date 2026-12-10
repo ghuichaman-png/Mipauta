@@ -36,7 +36,7 @@ export function LinkDevice({ patientId }: { patientId: string }) {
         {pending ? 'Generando…' : 'Vincular celular'}
       </Button>
       {error && (
-        <p role="alert" className="text-label-sm text-error">
+        <p role="alert" className="text-label-sm text-error-ink">
           {error}
         </p>
       )}

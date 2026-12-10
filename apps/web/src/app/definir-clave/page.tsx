@@ -2,7 +2,8 @@
 
 import { useRouter } from 'next/navigation';
 import { useEffect, useState, type FormEvent } from 'react';
-import { Button, Card, Icon, Input } from '@/components/ui';
+import { AuthShell } from '@/components/AuthShell';
+import { Button, Input } from '@/components/ui';
 import { validateNewPassword } from '@/lib/authLinks';
 import { createClient } from '@/lib/supabase/client';
 
@@ -61,24 +62,14 @@ export default function DefinirClavePage() {
   }
 
   return (
-    <main className="flex min-h-screen items-center justify-center p-gutter-lg">
-      <Card className="flex w-full max-w-sm flex-col gap-gutter-lg p-gutter-xl">
-        <div className="flex items-center gap-gutter-sm">
-          <div className="flex h-10 w-10 items-center justify-center rounded-control bg-primary text-on-primary">
-            <Icon name="vital_signs" />
-          </div>
-          <div className="flex flex-col">
-            <span className="font-headline text-title-lg text-on-surface">MiPauta</span>
-            <span className="text-label-sm text-on-surface-variant">Portal clínico</span>
-          </div>
-        </div>
-        <h1 className="font-headline text-headline-md text-on-surface">Define tu contraseña</h1>
+    <AuthShell>
+      <h1 className="font-headline text-display-md text-on-surface">Define tu contraseña</h1>
 
         {status === 'checking' && <p className="text-body-md text-on-surface-variant">Verificando enlace…</p>}
 
         {status === 'invalid' && (
           <div className="flex flex-col gap-gutter-md">
-            <p role="alert" className="text-body-md text-error">
+            <p role="alert" className="text-body-md text-error-ink">
               El enlace no es válido o ya venció. Pide a la administración una nueva invitación, o usa «Olvidé mi
               contraseña» en el ingreso.
             </p>
@@ -94,7 +85,7 @@ export default function DefinirClavePage() {
             <Input label="Repite la contraseña" name="confirm" type="password" required autoComplete="new-password" />
             <p className="text-label-md text-on-surface-variant">Mínimo 10 caracteres.</p>
             {error && (
-              <p role="alert" className="text-body-md text-error">
+              <p role="alert" className="text-body-md text-error-ink">
                 {error}
               </p>
             )}
@@ -103,7 +94,6 @@ export default function DefinirClavePage() {
             </Button>
           </form>
         )}
-      </Card>
-    </main>
+    </AuthShell>
   );
 }

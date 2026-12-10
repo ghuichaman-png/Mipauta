@@ -1,5 +1,5 @@
 import type { Role } from "@app/shared";
-import { Badge, Card, Icon } from '@/components/ui';
+import { Badge, Card } from '@/components/ui';
 import { getCurrentMember } from '@/lib/currentMember';
 import { roleLabel } from '@/lib/access';
 import { createClient } from '@/lib/supabase/server';
@@ -21,8 +21,8 @@ export default async function EquipoPage() {
 
   return (
     <div className="flex max-w-4xl flex-col gap-gutter-lg">
-      <header className="flex flex-col gap-gutter-xs border-b border-outline-variant pb-gutter-md">
-        <h1 className="font-headline text-headline-lg text-on-surface">Equipo</h1>
+      <header className="flex flex-col gap-gutter-xs">
+        <h1 className="font-headline text-headline-lg max-sm:text-[40px] text-on-surface">Equipo</h1>
         <p className="text-body-md text-on-surface-variant">Profesionales y pacientes activos a su cargo.</p>
       </header>
       <ul className="grid grid-cols-1 gap-gutter-md md:grid-cols-2">
@@ -30,16 +30,13 @@ export default async function EquipoPage() {
           <li key={m.user_id as string}>
             <Card className="flex items-center justify-between gap-gutter-md">
               <div className="flex items-center gap-gutter-md">
-                <span className="flex h-10 w-10 items-center justify-center rounded-full bg-surface-container text-on-surface-variant">
-                  <Icon name="person" />
-                </span>
                 <div className="flex flex-col">
                   <span className="text-title-md text-on-surface">{m.display_name as string}</span>
                   <span className="text-label-md text-on-surface-variant">{roleLabel(m.role as Role)}</span>
                 </div>
               </div>
               <div className="flex flex-col items-end">
-                <span className="font-mono text-mono-lg text-on-surface">{counts.get(m.user_id as string) ?? 0}</span>
+                <span className="font-display text-display-md text-on-surface">{counts.get(m.user_id as string) ?? 0}</span>
                 <Badge tone="neutral">pacientes activos</Badge>
               </div>
             </Card>

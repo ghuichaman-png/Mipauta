@@ -1,8 +1,9 @@
 import { ActivityIndicator, Pressable, StyleSheet, type ViewStyle } from 'react-native';
-import { colors, radius, spacing } from '../../theme';
+import { radius, spacing, TOUCH, useTheme } from '../../theme';
 import { Text } from './Text';
 
-type Kind = 'primary' | 'secondary' | 'ghost' | 'danger';
+/** primary = señal (texto tinta); dark = tinta/blanco (sobre pantallas de señal); danger = rojo suave. */
+type Kind = 'primary' | 'dark' | 'secondary' | 'ghost' | 'danger';
 
 export function Button({
   label,
@@ -19,19 +20,23 @@ export function Button({
   loading?: boolean;
   style?: ViewStyle;
 }) {
+  const { c } = useTheme();
   const off = disabled || loading;
-  const bg = kind === 'primary' ? colors.primary : kind === 'danger' ? colors.error : 'transparent';
-  const fg = kind === 'primary' || kind === 'danger' ? colors.onPrimary : colors.primary;
+  const bg =
+    kind === 'primary' ? c.signal : kind === 'dark' ? c.ink : kind === 'danger' ? c.hotSoft : 'transparent';
+  const fg =
+    kind === 'primary' ? c.onSignal : kind === 'dark' ? c.onInk : kind === 'danger' ? c.hot : c.text;
   return (
     <Pressable
       accessibilityRole="button"
+      accessibilityLabel={label}
       accessibilityState={{ disabled: !!off, busy: !!loading }}
       disabled={off}
       onPress={onPress}
       style={({ pressed }) => [
         styles.base,
         { backgroundColor: bg, opacity: off ? 0.5 : pressed ? 0.85 : 1 },
-        kind === 'secondary' && { borderWidth: 1, borderColor: colors.outline },
+        kind === 'secondary' && { borderWidth: 2, borderColor: c.text },
         style,
       ]}
     >
@@ -42,8 +47,8 @@ export function Button({
 
 const styles = StyleSheet.create({
   base: {
-    minHeight: 52,
-    borderRadius: radius.md,
+    minHeight: TOUCH,
+    borderRadius: radius.lg,
     paddingHorizontal: spacing.lg,
     alignItems: 'center',
     justifyContent: 'center',

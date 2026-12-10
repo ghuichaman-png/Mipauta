@@ -1,6 +1,6 @@
 import { BODY_REGIONS } from '@app/shared';
 import Link from 'next/link';
-import { Card, chipClasses, Icon, buttonClasses } from '@/components/ui';
+import { Card, chipClasses, Icon, buttonClasses, Input } from '@/components/ui';
 import type { ExerciseRow } from '@/lib/db';
 import { getCurrentMember } from '@/lib/currentMember';
 import { MEDIA_BUCKET } from '@/lib/storage';
@@ -43,9 +43,9 @@ export default async function BibliotecaPage({ searchParams }: { searchParams: S
 
   return (
     <div className="flex max-w-6xl flex-col gap-gutter-lg">
-      <header className="flex flex-wrap items-center justify-between gap-gutter-md border-b border-outline-variant pb-gutter-md">
+      <header className="flex flex-wrap items-end justify-between gap-gutter-md">
         <div className="flex flex-col gap-gutter-xs">
-          <h1 className="font-headline text-headline-lg text-on-surface">Biblioteca de ejercicios</h1>
+          <h1 className="font-headline text-headline-lg max-sm:text-[40px] text-on-surface">Biblioteca de ejercicios</h1>
           <p className="text-body-md text-on-surface-variant">Selecciona ejercicios validados para armar y programar pautas domiciliarias.</p>
         </div>
         {canCreate && (
@@ -58,22 +58,15 @@ export default async function BibliotecaPage({ searchParams }: { searchParams: S
 
       {nuevo && canCreate && (
         <Card className="flex flex-col gap-gutter-md">
-          <h2 className="font-headline text-title-lg text-on-surface">Crear ejercicio</h2>
+          <h2 className="text-title-lg text-on-surface">Crear ejercicio</h2>
           <ExerciseForm cancelHref="/biblioteca" />
         </Card>
       )}
 
       <section aria-label="Filtros de biblioteca" className="flex flex-wrap items-center justify-between gap-gutter-md">
         <form action="/biblioteca" className="relative flex w-full items-center md:w-80">
-          <Icon name="search" className="pointer-events-none absolute left-3 text-outline" />
-          <input
-            type="search"
-            name="q"
-            defaultValue={q}
-            aria-label="Buscar ejercicio"
-            placeholder="Buscar por nombre o zona..."
-            className="w-full rounded-control border border-outline-variant bg-surface-container-lowest py-2.5 pl-10 pr-gutter-md text-body-md text-on-surface placeholder:text-outline focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
-          />
+          <Icon name="search" className="pointer-events-none absolute left-3 z-10 text-on-surface-variant" />
+          <Input type="search" name="q" defaultValue={q} aria-label="Buscar ejercicio" placeholder="Buscar por nombre o zona..." className="pl-11" />
           {zona && <input type="hidden" name="zona" value={zona} />}
           {inactivos && <input type="hidden" name="inactivos" value="1" />}
         </form>
@@ -94,14 +87,14 @@ export default async function BibliotecaPage({ searchParams }: { searchParams: S
           <ExerciseCard key={e.id} exercise={e} thumbUrl={e.storage_path ? thumbs.get(e.storage_path) : null} />
         ))}
         {exercises.length === 0 && (
-          <p className="col-span-full rounded-md border border-dashed border-outline-variant p-gutter-xl text-center text-body-md text-on-surface-variant">
+          <p className="col-span-full rounded-lg border-2 border-dashed border-outline-variant p-gutter-xl text-center text-body-md text-on-surface-variant">
             {inactivos ? 'No hay ejercicios desactivados.' : 'No hay ejercicios que coincidan. Crea el primero con «Crear ejercicio».'}
           </p>
         )}
       </section>
 
       <footer>
-        <Link href={href({ q, zona, inactivos: inactivos ? undefined : '1' })} className="text-label-md text-on-surface-variant hover:text-on-surface">
+        <Link href={href({ q, zona, inactivos: inactivos ? undefined : '1' })} className="inline-flex min-h-10 items-center text-label-md text-on-surface-variant underline underline-offset-4 hover:text-on-surface hover:no-underline">
           {inactivos ? 'Ver ejercicios activos' : 'Ver desactivados'}
         </Link>
       </footer>

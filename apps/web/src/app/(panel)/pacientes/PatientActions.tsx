@@ -62,7 +62,7 @@ export function PatientActions({ patientId, active, ownerId, assignees }: Props)
         </Button>
       </div>
       {error && (
-        <p role="alert" className="text-label-sm text-error">
+        <p role="alert" className="text-label-sm text-error-ink">
           {error}
         </p>
       )}

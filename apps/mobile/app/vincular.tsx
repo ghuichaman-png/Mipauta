@@ -1,10 +1,11 @@
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import { useRef, useState } from 'react';
 import { Linking, Pressable, StyleSheet, View } from 'react-native';
-import { Button, Card, Screen, Text, TextField } from '../src/components/ui';
+import { Brand } from '../src/components/Brand';
+import { Button, Screen, Text, TextField } from '../src/components/ui';
 import { RedeemError, redeemQr } from '../src/lib/device';
 import { useAppState } from '../src/lib/appState';
-import { colors, radius, spacing } from '../src/theme';
+import { radius, spacing, useTheme } from '../src/theme';
 
 type Mode = 'inicio' | 'escanear' | 'manual';
 
@@ -13,6 +14,7 @@ const PRIVACY_URL = process.env.EXPO_PUBLIC_PRIVACY_URL;
 const MSG_NETWORK = 'No pudimos conectarnos. Revisa tu internet e inténtalo de nuevo.';
 
 export default function Vincular() {
+  const { c } = useTheme();
   const { onLinked } = useAppState();
   const [permission, requestPermission] = useCameraPermissions();
   const [mode, setMode] = useState<Mode>('inicio');
@@ -50,8 +52,8 @@ export default function Vincular() {
   if (mode === 'escanear') {
     return (
       <Screen scroll={false}>
-        <Text variant="headlineMd">Escanea el código</Text>
-        <Text variant="bodyMd" color={colors.onSurfaceVariant}>
+        <Text variant="displayMd">Escanea el código</Text>
+        <Text variant="bodyMd" color={c.textSoft}>
           Apunta la cámara al código QR que te mostró tu tratante.
         </Text>
         <View style={styles.cameraBox}>
@@ -74,16 +76,17 @@ export default function Vincular() {
   return (
     <Screen>
       <View style={{ gap: spacing.sm, marginTop: spacing.lg }}>
-        <Text variant="displayMobile">Vincula tu celular</Text>
-        <Text variant="bodyLg" color={colors.onSurfaceVariant}>
+        <Brand />
+        <Text variant="displayMd" style={{ marginTop: spacing.md }}>Vincula tu celular</Text>
+        <Text variant="bodyLg" color={c.textSoft}>
           Tu tratante te entregará un código QR. No necesitas crear cuenta ni dar datos personales.
         </Text>
       </View>
 
       {error ? (
-        <Card style={{ backgroundColor: colors.errorContainer, borderColor: colors.errorContainer }}>
-          <Text variant="bodyMd" color={colors.onErrorContainer} accessibilityRole="alert">{error}</Text>
-        </Card>
+        <View style={[styles.error, { backgroundColor: c.hotSoft, borderLeftColor: c.hot }]}>
+          <Text variant="bodyMd" color={c.onHotSoft} accessibilityRole="alert">{error}</Text>
+        </View>
       ) : null}
 
       {mode === 'manual' ? (
@@ -107,8 +110,8 @@ export default function Vincular() {
       )}
 
       {PRIVACY_URL ? (
-        <Pressable accessibilityRole="link" onPress={() => void Linking.openURL(PRIVACY_URL)} style={{ alignSelf: 'center' }}>
-          <Text variant="labelSm" color={colors.onSurfaceVariant}>Privacidad</Text>
+        <Pressable accessibilityRole="link" accessibilityLabel="Privacidad" onPress={() => void Linking.openURL(PRIVACY_URL)} style={{ alignSelf: 'center', minHeight: 52, justifyContent: 'center' }}>
+          <Text variant="labelSm" color={c.textSoft}>Privacidad</Text>
         </Pressable>
       ) : null}
     </Screen>
@@ -121,6 +124,7 @@ const styles = StyleSheet.create({
     minHeight: 320,
     borderRadius: radius.xxl,
     overflow: 'hidden',
-    backgroundColor: colors.inverseSurface,
+    backgroundColor: '#131B34',
   },
+  error: { borderRadius: radius.lg, borderLeftWidth: 5, padding: spacing.md },
 });

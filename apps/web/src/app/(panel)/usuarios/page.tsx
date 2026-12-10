@@ -22,8 +22,8 @@ export default async function UsuariosPage() {
 
   return (
     <div className="flex max-w-5xl flex-col gap-gutter-lg">
-      <header className="flex flex-col gap-gutter-xs border-b border-outline-variant pb-gutter-md">
-        <h1 className="font-headline text-headline-lg text-on-surface">Usuarios del equipo</h1>
+      <header className="flex flex-col gap-gutter-xs">
+        <h1 className="font-headline text-headline-lg max-sm:text-[40px] text-on-surface">Usuarios del equipo</h1>
         <p className="text-body-md text-on-surface-variant">Invita profesionales y gestiona su rol y acceso.</p>
       </header>
 
@@ -32,7 +32,7 @@ export default async function UsuariosPage() {
       <Card className="overflow-x-auto">
         <table className="w-full text-left">
           <thead>
-            <tr className="text-label-md text-on-surface-variant">
+            <tr className="border-b-[3px] border-strong text-label-md text-on-surface-variant">
               <th className="pb-gutter-sm pr-gutter-md font-semibold">Nombre</th>
               <th className="pb-gutter-sm pr-gutter-md font-semibold">Correo</th>
               <th className="pb-gutter-sm pr-gutter-md font-semibold">Rol</th>

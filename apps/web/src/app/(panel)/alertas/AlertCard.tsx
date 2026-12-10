@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useState, useTransition } from 'react';
-import { Badge, Button, buttonClasses, Card, Icon, type BadgeTone } from '@/components/ui';
+import { Badge, Button, buttonClasses, Card, type BadgeTone } from '@/components/ui';
 import { markAlertReviewed } from './actions';
 
 export interface AlertCardData {
@@ -33,14 +33,11 @@ export function AlertCard({ alert }: { alert: AlertCardData }) {
   }
 
   return (
-    <Card className="flex flex-col gap-gutter-md">
+    <Card className={`flex flex-col gap-gutter-md ${alert.reviewed ? '' : alert.kind === 'dolor' ? 'shadow-[inset_5px_0_0_var(--color-error)]' : 'shadow-[inset_5px_0_0_var(--color-warning)]'}`}>
       <div className="flex flex-wrap items-start justify-between gap-gutter-md">
         <div className="flex items-center gap-gutter-md">
-          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-surface-container text-on-surface-variant">
-            <Icon name="person" />
-          </span>
           <div className="flex flex-col">
-            <span className="font-mono text-mono-md text-on-surface">{alert.code}</span>
+            <span className="font-display text-[34px] leading-none text-on-surface">{alert.code}</span>
             <span className="text-body-md text-on-surface-variant">
               {alert.condition}
               {alert.week && <> · Semana <span className="font-mono">{alert.week}</span></>} · <span className="font-mono">{alert.when}</span>
@@ -51,7 +48,7 @@ export function AlertCard({ alert }: { alert: AlertCardData }) {
       </div>
 
       {alert.kind === 'dolor' && (
-        <div className="flex flex-col gap-gutter-xs rounded-control bg-surface-container-low p-gutter-md">
+        <div className="flex flex-col gap-gutter-xs rounded-btn-sm bg-surface-container-low p-gutter-md">
           {alert.exercise && <span className="text-label-lg text-on-surface">{alert.exercise}</span>}
           {alert.sensations.length > 0 && <span className="text-body-md text-on-surface-variant">{alert.sensations.join(' · ')}</span>}
           {alert.note && <p className="text-body-md italic text-on-surface-variant">«{alert.note}»</p>}
@@ -75,7 +72,7 @@ export function AlertCard({ alert }: { alert: AlertCardData }) {
           </Button>
         )}
         {error && (
-          <span role="alert" className="text-label-sm text-error">
+          <span role="alert" className="text-label-sm text-error-ink">
             {error}
           </span>
         )}

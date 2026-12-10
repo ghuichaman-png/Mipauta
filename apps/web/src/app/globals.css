@@ -1,106 +1,111 @@
 @import 'tailwindcss';
 
 /*
- * Tokens MiPauta (basados en el sistema de diseño de referencia). Los nombres son semánticos (sin prefijo "light-"):
- * el modo oscuro se agregará sobrescribiendo estas mismas variables bajo [data-theme='dark'].
+ * Sistema visual "Entrenamiento" (paleta Señal). Claro por defecto; el modo oscuro sobrescribe las mismas
+ * variables bajo [data-theme='dark'] sobre <html>. Los nombres son semánticos:
+ *   primary        = acción principal (tinta en claro, blanco en oscuro)
+ *   signal         = color de marca (#FF5B1F); el texto sobre señal va en tinta (on-signal), nunca blanco
+ *   strong         = bordes y barras de peso (tinta en claro, azul grisáceo claro en oscuro)
+ *   success/error/warning (+ -container / on-*-container) = estados; error-ink = texto rojo legible
+ *   nav / on-nav   = barra superior
  */
-@theme {
+@theme static {
   --color-*: initial;
   --color-white: #ffffff;
   --color-transparent: transparent;
 
-  --color-accent: #d97707;
-  --color-success: #157f56;
-  --color-on-success: #ffffff;
-  --color-success-container: #d3f7e7;
-  --color-on-success-container: #06402a;
-  --color-warning: #904d00;
-  --color-on-warning: #ffffff;
-  --color-warning-container: #ffede3;
-  --color-on-warning-container: #4d2600;
+  /* Marca */
+  --color-signal: #ff5b1f;
+  --color-on-signal: #131b34;
+  --color-signal-soft: #ffe3d6;
+  --color-ink: #131b34;
+  --color-ink-2: #1e2a4e;
+  --color-ink-3: #34426e;
 
-  --color-primary: #0037b0;
+  /* Acción */
+  --color-primary: #131b34;
   --color-on-primary: #ffffff;
-  --color-primary-container: #1d4ed8;
-  --color-on-primary-container: #ffffff;
-  --color-secondary: #904d00;
-  --color-on-secondary: #ffffff;
-  --color-secondary-container: #ffede3;
-  --color-on-secondary-container: #4d2600;
-  --color-tertiary: #7f2500;
-  --color-on-tertiary: #ffffff;
-  --color-tertiary-container: #ffdbcf;
-  --color-on-tertiary-container: #5c1900;
-  --color-error: #ba1a1a;
-  --color-on-error: #ffffff;
-  --color-error-container: #ffdad6;
-  --color-on-error-container: #93000a;
-  --color-background: #faf8ff;
-  --color-on-background: #1a1b23;
-  --color-surface: #faf8ff;
-  --color-surface-dim: #d9d9e5;
-  --color-surface-bright: #faf8ff;
+  --color-primary-container: #1e2a4e;
+  --color-strong: #131b34;
+
+  /* Superficies */
+  --color-background: #f3f5f9;
+  --color-on-background: #131b34;
   --color-surface-container-lowest: #ffffff;
-  --color-surface-container-low: #f3f2fe;
-  --color-surface-container: #ededf9;
-  --color-surface-container-high: #e8e7f3;
-  --color-surface-container-highest: #e2e1ed;
-  --color-on-surface: #1a1b23;
-  --color-surface-variant: #e0e1f4;
-  --color-on-surface-variant: #434655;
-  --color-outline: #747686;
-  --color-outline-variant: #c4c5d7;
-  --color-inverse-surface: #2e3039;
-  --color-inverse-on-surface: #f0f0fb;
-  --color-inverse-primary: #b7c4ff;
+  --color-surface-container-low: #f3f5f9;
+  --color-surface-container: #e6eaf2;
+  --color-on-surface: #131b34;
+  --color-on-surface-variant: #5b6581;
+  --color-outline: #5b6581;
+  --color-outline-variant: #d6dce7;
+  --color-inverse-surface: #131b34;
 
-  --font-headline: var(--font-manrope), ui-sans-serif, system-ui, sans-serif;
-  --font-body: var(--font-instrument), ui-sans-serif, system-ui, sans-serif;
-  --font-mono: var(--font-fira), ui-monospace, monospace;
+  /* Barra superior */
+  --color-nav: #ffffff;
+  --color-on-nav: #5b6581;
+  --color-on-nav-strong: #131b34;
+  --color-nav-line: #d6dce7;
+  --color-nav-chip: #e6eaf2;
 
-  --text-display-lg: 40px;
-  --text-display-lg--line-height: 48px;
-  --text-display-lg--letter-spacing: -0.5px;
-  --text-display-lg--font-weight: 700;
-  --text-headline-lg: 28px;
-  --text-headline-lg--line-height: 34px;
-  --text-headline-lg--letter-spacing: -0.25px;
-  --text-headline-lg--font-weight: 700;
-  --text-headline-md: 22px;
-  --text-headline-md--line-height: 28px;
-  --text-headline-md--letter-spacing: -0.15px;
-  --text-headline-md--font-weight: 700;
+  /* Estados */
+  --color-success: #1fc07a;
+  --color-success-ink: #0a7f4c;
+  --color-on-success: #131b34;
+  --color-success-container: #d3f5e4;
+  --color-on-success-container: #0b5a3a;
+  --color-warning: #f2b21b;
+  --color-on-warning: #131b34;
+  --color-warning-container: #fff1c9;
+  --color-on-warning-container: #6b4c00;
+  --color-error: #e3262f;
+  --color-error-ink: #b3151d;
+  --color-on-error: #ffffff;
+  --color-error-container: #fde0e1;
+  --color-on-error-container: #8f0f16;
+  --color-focus: #131b34;
+
+  --font-display: var(--font-big-shoulders), Impact, ui-sans-serif, sans-serif;
+  --font-headline: var(--font-big-shoulders), Impact, ui-sans-serif, sans-serif;
+  --font-body: var(--font-archivo), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-archivo), ui-sans-serif, system-ui, sans-serif;
+
+  /* Escala tipográfica: display en Big Shoulders 900 (cifras tabulares), texto en Archivo; nada bajo 13 px. */
+  --text-display-xl: 112px;
+  --text-display-xl--line-height: 0.84;
+  --text-display-lg: 72px;
+  --text-display-lg--line-height: 0.88;
+  --text-display-md: 48px;
+  --text-display-md--line-height: 0.9;
+  --text-headline-lg: 56px;
+  --text-headline-lg--line-height: 0.92;
+  --text-headline-md: 36px;
+  --text-headline-md--line-height: 0.95;
   --text-title-lg: 18px;
   --text-title-lg--line-height: 24px;
-  --text-title-lg--font-weight: 600;
-  --text-title-md: 16px;
-  --text-title-md--line-height: 22px;
+  --text-title-lg--font-weight: 800;
+  --text-title-md: 17px;
+  --text-title-md--line-height: 24px;
   --text-title-md--font-weight: 600;
-  --text-body-lg: 16px;
-  --text-body-lg--line-height: 24px;
+  --text-body-lg: 17px;
+  --text-body-lg--line-height: 26px;
   --text-body-lg--font-weight: 400;
-  --text-body-md: 14px;
-  --text-body-md--line-height: 20px;
+  --text-body-md: 15px;
+  --text-body-md--line-height: 22px;
   --text-body-md--font-weight: 400;
-  --text-label-lg: 14px;
+  --text-label-lg: 15px;
   --text-label-lg--line-height: 20px;
-  --text-label-lg--letter-spacing: 0.1px;
   --text-label-lg--font-weight: 600;
-  --text-label-md: 12px;
-  --text-label-md--line-height: 16px;
-  --text-label-md--letter-spacing: 0.2px;
+  --text-label-md: 14px;
+  --text-label-md--line-height: 20px;
   --text-label-md--font-weight: 600;
-  --text-label-sm: 11px;
-  --text-label-sm--line-height: 14px;
-  --text-label-sm--letter-spacing: 0.3px;
+  --text-label-sm: 13px;
+  --text-label-sm--line-height: 18px;
   --text-label-sm--font-weight: 500;
-  --text-mono-lg: 24px;
-  --text-mono-lg--line-height: 30px;
-  --text-mono-lg--letter-spacing: -0.2px;
-  --text-mono-lg--font-weight: 600;
-  --text-mono-md: 14px;
-  --text-mono-md--line-height: 20px;
-  --text-mono-md--font-weight: 500;
+  --text-mono-lg: 40px;
+  --text-mono-lg--line-height: 0.95;
+  --text-mono-md: 15px;
+  --text-mono-md--line-height: 22px;
+  --text-mono-md--font-weight: 600;
 
   --spacing-gutter-xs: 4px;
   --spacing-gutter-sm: 8px;
@@ -110,9 +115,12 @@
   --spacing-section: 48px;
   --spacing-page-margin: 24px;
 
-  --radius-sm: 6px;
+  /* Radios: insignia 7, botón chico 10, campo 12, botón 14, tarjeta 20 */
+  --radius-sm: 7px;
   --radius-control: 12px;
-  --radius-md: 16px;
+  --radius-btn-sm: 10px;
+  --radius-btn: 14px;
+  --radius-md: 14px;
   --radius-lg: 20px;
   --radius-xl: 24px;
   --radius-full: 9999px;
@@ -121,19 +129,70 @@
   --ease-surface-enter: cubic-bezier(0.2, 0, 0, 1);
 }
 
+/* Modo oscuro: mismas variables, valores de la referencia (fondo tinta, tarjetas tinta 2). */
+[data-theme='dark'] {
+  color-scheme: dark;
+  --color-primary: #ffffff;
+  --color-on-primary: #131b34;
+  --color-primary-container: #e6eaf2;
+  --color-strong: #b4bdd4;
+
+  --color-background: #131b34;
+  --color-on-background: #ffffff;
+  --color-surface-container-lowest: #1e2a4e;
+  --color-surface-container-low: #34426e;
+  --color-surface-container: #34426e;
+  --color-on-surface: #ffffff;
+  --color-on-surface-variant: #b4bdd4;
+  --color-outline: #b4bdd4;
+  --color-outline-variant: #34426e;
+  --color-inverse-surface: #0b1022;
+
+  --color-nav: #131b34;
+  --color-on-nav: #b4bdd4;
+  --color-on-nav-strong: #ffffff;
+  --color-nav-line: #34426e;
+  --color-nav-chip: #34426e;
+
+  --color-success-ink: #1fc07a;
+  --color-success-container: #0f4a37;
+  --color-on-success-container: #d3f5e4;
+  --color-warning-container: #4a3a0a;
+  --color-on-warning-container: #fff1c9;
+  --color-error-ink: #ff8a8f;
+  --color-error-container: #5b2233;
+  --color-on-error-container: #ffd6d8;
+  --color-focus: #f2b21b;
+}
+
 @layer base {
+  html {
+    color-scheme: light;
+  }
+  html[data-theme='dark'] {
+    color-scheme: dark;
+  }
   body {
     background-color: var(--color-background);
     color: var(--color-on-background);
     font-family: var(--font-body);
     -webkit-font-smoothing: antialiased;
+    transition: background-color 0.3s;
   }
-  /* Cifras tabulares en todo texto monoespaciado (series, reps, %, EVA, códigos). */
+  /* Cifras y títulos: Big Shoulders 900, números tabulares. */
+  .font-display,
+  .font-headline {
+    font-weight: 900;
+    letter-spacing: 0.005em;
+    font-variant-numeric: tabular-nums;
+  }
+  /* Cifras tabulares en todo dato numérico (series, reps, %, EVA, códigos). */
   .font-mono {
     font-variant-numeric: tabular-nums;
   }
+  /* Foco visible: 3 px en tinta (claro) o aviso (oscuro). */
   :focus-visible {
-    outline: 2px solid var(--color-primary);
+    outline: 3px solid var(--color-focus);
     outline-offset: 2px;
   }
 }
@@ -153,11 +212,21 @@
   font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
 }
 
+/* Foco sobre fondos de señal o tinta: el anillo de tinta no se vería, se usa blanco. */
+.on-signal :focus-visible,
+.on-ink :focus-visible {
+  outline-color: #ffffff;
+}
+.on-signal :focus-visible {
+  outline-color: var(--color-ink);
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
   *::after {
     transition-duration: 0.01ms !important;
     animation-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
   }
 }

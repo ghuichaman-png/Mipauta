@@ -1,9 +1,11 @@
-import { formatDays, formatDose } from '@app/shared';
+import { formatDays } from '@app/shared';
 import { MaterialIcons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Alert, Pressable, StyleSheet, Switch, View } from 'react-native';
+import { MediaThumb } from '../../src/components/MediaThumb';
 import { Button, Card, Screen, Text } from '../../src/components/ui';
+import { doseParts } from '../../src/lib/dose';
 import { useAppState } from '../../src/lib/appState';
 import { formatLongDate } from '../../src/lib/dates';
 import { usePatient } from '../../src/lib/patientData';
@@ -15,17 +17,18 @@ import {
   scheduleDailyReminder,
   type ReminderTime,
 } from '../../src/lib/reminders';
-import { colors, radius, spacing } from '../../src/theme';
+import { radius, spacing, TOUCH, useTheme } from '../../src/theme';
 
 function Stepper({ label, value, onMinus, onPlus }: { label: string; value: string; onMinus: () => void; onPlus: () => void }) {
+  const { c } = useTheme();
   return (
     <View style={styles.stepper}>
-      <Pressable accessibilityRole="button" accessibilityLabel={`Menos ${label}`} onPress={onMinus} style={styles.stepBtn}>
-        <MaterialIcons name="remove" size={20} color={colors.primary} />
+      <Pressable accessibilityRole="button" accessibilityLabel={`Menos ${label}`} onPress={onMinus} style={[styles.stepBtn, { borderColor: c.line }]}>
+        <MaterialIcons name="remove" size={22} color={c.text} />
       </Pressable>
-      <Text variant="monoLg" style={{ minWidth: 48, textAlign: 'center' }}>{value}</Text>
-      <Pressable accessibilityRole="button" accessibilityLabel={`Más ${label}`} onPress={onPlus} style={styles.stepBtn}>
-        <MaterialIcons name="add" size={20} color={colors.primary} />
+      <Text variant="displaySm" style={{ minWidth: 48, textAlign: 'center' }}>{value}</Text>
+      <Pressable accessibilityRole="button" accessibilityLabel={`Más ${label}`} onPress={onPlus} style={[styles.stepBtn, { borderColor: c.line }]}>
+        <MaterialIcons name="add" size={22} color={c.text} />
       </Pressable>
     </View>
   );
@@ -33,6 +36,7 @@ function Stepper({ label, value, onMinus, onPlus }: { label: string; value: stri
 
 export default function Pauta() {
   const router = useRouter();
+  const { c } = useTheme();
   const { state, refreshing, reload } = usePatient();
   const { unlink } = useAppState();
   const [time, setTime] = useState<ReminderTime>(DEFAULT_REMINDER);
@@ -96,47 +100,56 @@ export default function Pauta() {
   const snap = state.status === 'ready' ? state.snapshot : null;
 
   return (
-    <Screen onRefresh={reload} refreshing={refreshing}>
-      <Text variant="displayMobile">Mi pauta</Text>
+    <Screen onRefresh={reload} refreshing={refreshing} tabBar>
+      <Text variant="displayMd">Mi pauta</Text>
 
       {snap ? (
         <>
-          <Text variant="bodyMd" color={colors.onSurfaceVariant}>
+          <Text variant="bodyMd" color={c.textSoft}>
             {[snap.conditionLabel, snap.trainer ? `Tratante: ${snap.trainer}` : null].filter(Boolean).join(' · ')}
           </Text>
-          <Text variant="labelMd" color={colors.onSurfaceVariant}>
+          <Text variant="labelMd" color={c.textSoft}>
             {`Del ${formatLongDate(snap.plan.start_date).toLowerCase()} al ${formatLongDate(snap.plan.end_date).toLowerCase()}`}
           </Text>
-          {snap.items.map((item) => (
-            <Pressable
-              key={item.id}
-              accessibilityRole="button"
-              onPress={() => router.push({ pathname: '/ejercicio/[itemId]', params: { itemId: item.id } })}
-            >
-              <Card style={{ gap: spacing.xs }}>
-                <Text variant="titleMd">{item.exercise.title}</Text>
-                <Text variant="monoMd" color={colors.onSurfaceVariant}>{formatDose(item)}</Text>
-                <Text variant="labelMd" color={colors.onSurfaceVariant}>{formatDays(item.schedule.days)}</Text>
-              </Card>
-            </Pressable>
-          ))}
+          <View>
+            {snap.items.map((item) => {
+              const dose = doseParts(item);
+              return (
+                <Pressable
+                  key={item.id}
+                  accessibilityRole="button"
+                  accessibilityLabel={`${item.exercise.title}, ${dose.big}, ${formatDays(item.schedule.days)}`}
+                  onPress={() => router.push({ pathname: '/ejercicio/[itemId]', params: { itemId: item.id } })}
+                  style={[styles.item, { borderBottomColor: c.surface2 }]}
+                >
+                  <MediaThumb exercise={item.exercise} height={57} tone="todo" style={{ borderRadius: 10, backgroundColor: c.surface }} />
+                  <Text variant="displayMd" style={styles.dose}>{dose.big}</Text>
+                  <View style={{ flex: 1 }}>
+                    <Text variant="titleMd" numberOfLines={2}>{item.exercise.title}</Text>
+                    <Text variant="labelSm" color={c.textSoft}>{formatDays(item.schedule.days)}</Text>
+                  </View>
+                </Pressable>
+              );
+            })}
+          </View>
         </>
       ) : state.status === 'loading' ? null : (
-        <Text variant="bodyMd" color={colors.onSurfaceVariant}>
+        <Text variant="bodyMd" color={c.textSoft}>
           {state.status === 'error' ? 'No pudimos cargar tu pauta. Desliza hacia abajo para reintentar.' : 'No tienes una pauta vigente. Consulta a tu tratante.'}
         </Text>
       )}
 
       <Card style={{ gap: spacing.md, marginTop: spacing.md }}>
-        <Text variant="titleMd">Recordatorio diario</Text>
+        <Text variant="labelLg">Recordatorio diario</Text>
         <View style={styles.row}>
-          <Text variant="bodyMd" color={colors.onSurfaceVariant} style={{ flex: 1 }}>
+          <Text variant="bodyMd" color={c.textSoft} style={{ flex: 1 }}>
             {enabled ? `Te avisaremos todos los días a las ${formatTime(time)}` : 'Activa un aviso diario para tu pauta'}
           </Text>
           <Switch
             value={enabled}
             onValueChange={(v) => void toggle(v)}
-            trackColor={{ true: colors.primary, false: colors.outlineVariant }}
+            trackColor={{ true: c.signal, false: c.line }}
+            thumbColor="#FFFFFF"
             accessibilityLabel="Recordatorio diario"
           />
         </View>
@@ -147,7 +160,7 @@ export default function Pauta() {
             onMinus={() => void change({ ...time, hour: (time.hour + 23) % 24 })}
             onPlus={() => void change({ ...time, hour: (time.hour + 1) % 24 })}
           />
-          <Text variant="monoLg">:</Text>
+          <Text variant="displaySm">:</Text>
           <Stepper
             label="minutos"
             value={String(time.minute).padStart(2, '0')}
@@ -155,7 +168,7 @@ export default function Pauta() {
             onPlus={() => void change({ ...time, minute: (time.minute + 5) % 60 })}
           />
         </View>
-        {note ? <Text variant="bodyMd" color={colors.error} accessibilityRole="alert">{note}</Text> : null}
+        {note ? <Text variant="bodyMd" color={c.hotText} accessibilityRole="alert">{note}</Text> : null}
       </Card>
 
       <Button label="Desvincular este celular" kind="secondary" onPress={confirmUnlink} />
@@ -167,12 +180,13 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },
   stepper: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
   stepBtn: {
-    width: 44,
-    height: 44,
+    width: TOUCH,
+    height: TOUCH,
     borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.outlineVariant,
+    borderWidth: 1.5,
     alignItems: 'center',
     justifyContent: 'center',
   },
+  item: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 8, borderBottomWidth: 1.5 },
+  dose: { minWidth: 82 },
 });

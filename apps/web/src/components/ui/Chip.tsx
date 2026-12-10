@@ -4,12 +4,12 @@ interface Props extends ButtonHTMLAttributes<HTMLButtonElement> {
   selected?: boolean;
 }
 
-/** Píldora seleccionable (filtros, días de la semana). */
+/** Píldora seleccionable (filtros, días de la semana): activa en tinta, inactiva con borde de línea. */
 export function chipClasses(selected: boolean): string {
-  return `inline-flex items-center rounded-full px-3.5 py-1.5 text-label-md transition-colors duration-[120ms] ease-state-change ${
+  return `inline-flex min-h-10 items-center rounded-full px-3.5 py-1.5 text-label-md transition-colors duration-[120ms] ease-state-change ${
     selected
       ? 'bg-primary text-on-primary'
-      : 'bg-surface-container-lowest border border-outline-variant text-on-surface hover:bg-surface-container-low'
+      : 'border-[1.5px] border-outline-variant bg-surface-container-low text-on-surface hover:bg-surface-container'
   }`;
 }
 

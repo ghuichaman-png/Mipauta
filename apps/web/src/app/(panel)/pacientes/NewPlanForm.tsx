@@ -39,7 +39,7 @@ export function NewPlanForm({ patientId, defaultStart, defaultEnd }: { patientId
         <Input label="Término" name="end_date" type="date" required defaultValue={defaultEnd} className="font-mono" error={errors.end_date} />
       </div>
       {errors._form && (
-        <p role="alert" className="text-label-sm text-error">
+        <p role="alert" className="text-label-sm text-error-ink">
           {errors._form}
         </p>
       )}

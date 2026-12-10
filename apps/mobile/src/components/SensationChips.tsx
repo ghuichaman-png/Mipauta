@@ -1,6 +1,6 @@
 import { SENSATIONS, type Sensation } from '@app/shared';
 import { Pressable, StyleSheet, View } from 'react-native';
-import { colors, radius, spacing } from '../theme';
+import { spacing, TOUCH, useTheme } from '../theme';
 import { Text } from './ui';
 
 /** Chips de sensación (selección múltiple; "Sin dolor" es excluyente con las demás). */
@@ -13,6 +13,7 @@ export function SensationChips({
   onChange: (v: Sensation[]) => void;
   disabled?: boolean;
 }) {
+  const { c } = useTheme();
   function toggle(s: Sensation) {
     if (value.includes(s)) return onChange(value.filter((x) => x !== s));
     if (s === 'sin_dolor') return onChange(['sin_dolor']);
@@ -20,7 +21,7 @@ export function SensationChips({
   }
   return (
     <View style={{ gap: spacing.sm }}>
-      <Text variant="labelMd">¿Qué sensación predominó?</Text>
+      <Text variant="labelLg">¿Qué sensación predominó?</Text>
       <View style={styles.wrap}>
         {SENSATIONS.map((s) => {
           const on = value.includes(s.value);
@@ -28,12 +29,17 @@ export function SensationChips({
             <Pressable
               key={s.value}
               accessibilityRole="checkbox"
+              accessibilityLabel={s.label}
               accessibilityState={{ checked: on, disabled: !!disabled }}
               disabled={disabled}
               onPress={() => toggle(s.value)}
-              style={[styles.chip, on && styles.chipOn, disabled && { opacity: 0.5 }]}
+              style={[
+                styles.chip,
+                on ? { backgroundColor: c.strong } : { backgroundColor: c.bg, borderWidth: 1.5, borderColor: c.line },
+                disabled && { opacity: 0.5 },
+              ]}
             >
-              <Text variant="labelMd" color={on ? colors.onPrimary : colors.onSurface}>{s.label}</Text>
+              <Text variant="labelMd" color={on ? c.onStrong : c.text}>{s.label}</Text>
             </Pressable>
           );
         })}
@@ -43,14 +49,11 @@ export function SensationChips({
 }
 
 const styles = StyleSheet.create({
-  wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs },
+  wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   chip: {
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: radius.full,
-    borderWidth: 1,
-    borderColor: colors.outlineVariant,
-    backgroundColor: colors.surfaceLow,
+    minHeight: TOUCH,
+    paddingHorizontal: 16,
+    borderRadius: 999,
+    justifyContent: 'center',
   },
-  chipOn: { backgroundColor: colors.primary, borderColor: colors.primary },
 });

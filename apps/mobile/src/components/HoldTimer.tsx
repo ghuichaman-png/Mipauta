@@ -1,15 +1,15 @@
-import { MaterialIcons } from '@expo/vector-icons';
 import { useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
-import { colors, radius, spacing } from '../theme';
+import { radius, spacing, TOUCH, useTheme } from '../theme';
 import { Text } from './ui';
 
 function mmss(s: number): string {
   return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
 }
 
-/** Temporizador de pausa/mantención (cuenta regresiva desde `seconds`). */
+/** Temporizador de pausa/mantención (cuenta regresiva desde `seconds`). Pensado para la pantalla de señal. */
 export function HoldTimer({ seconds }: { seconds: number }) {
+  const { c } = useTheme();
   const [left, setLeft] = useState(seconds);
   const [running, setRunning] = useState(false);
   const timer = useRef<ReturnType<typeof setInterval> | null>(null);
@@ -36,37 +36,32 @@ export function HoldTimer({ seconds }: { seconds: number }) {
     setRunning(true);
   }
 
+  const label = running ? 'Detener' : left === 0 ? 'Reiniciar' : `Iniciar ${seconds} s`;
   return (
     <View style={styles.row}>
       <View>
-        <Text variant="labelMd">Temporizador de pausa</Text>
-        <Text variant="monoLg" accessibilityLiveRegion="polite">{mmss(left)}</Text>
+        <Text variant="labelMd" color={c.onSignal}>Temporizador de pausa</Text>
+        <Text variant="displaySm" color={c.onSignal} accessibilityLiveRegion="polite">{mmss(left)}</Text>
       </View>
-      <Pressable accessibilityRole="button" onPress={toggle} style={styles.btn}>
-        <MaterialIcons name="timer" size={18} color={colors.primary} />
-        <Text variant="labelLg" color={colors.primary}>{running ? 'Detener' : left === 0 ? 'Reiniciar' : `Iniciar ${seconds}s`}</Text>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={label}
+        onPress={toggle}
+        style={[styles.btn, { borderColor: c.ink }]}
+      >
+        <Text variant="labelLg" color={c.onSignal}>{label}</Text>
       </Pressable>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  row: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    borderTopWidth: 1,
-    borderTopColor: colors.outlineVariant,
-    paddingTop: spacing.md,
-  },
+  row: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   btn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.xs,
-    minHeight: 44,
+    minHeight: TOUCH,
+    justifyContent: 'center',
     paddingHorizontal: spacing.md,
     borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.outlineVariant,
+    borderWidth: 2,
   },
 });

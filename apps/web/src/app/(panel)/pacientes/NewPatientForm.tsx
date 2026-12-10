@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState, type FormEvent } from 'react';
-import { Button, Card, Input } from '@/components/ui';
+import { Button, buttonClasses, Card, Input } from '@/components/ui';
 import { createPatient } from './actions';
 
 export function NewPatientForm() {
@@ -35,23 +35,23 @@ export function NewPatientForm() {
 
   if (!open) {
     return (
-      <Button icon="add" onClick={() => setOpen(true)} className="w-full">
+      <Button icon="add" onClick={() => setOpen(true)} className="self-start">
         Nuevo paciente
       </Button>
     );
   }
 
   return (
-    <Card className="flex flex-col gap-gutter-md bg-surface-container-low p-gutter-md">
+    <Card className="flex max-w-lg flex-col gap-gutter-md p-gutter-md">
       {created ? (
         <>
           <p className="text-body-md text-on-surface-variant">Paciente creado con el código</p>
-          <p className="font-mono text-mono-lg text-on-surface">{created.code}</p>
+          <p className="font-display text-mono-lg text-on-surface">{created.code}</p>
           <p className="text-body-md text-on-surface">Anota este código en la ficha clínica del paciente.</p>
           <div className="flex gap-gutter-sm">
             <Link
               href={`/pacientes/${created.id}`}
-              className="inline-flex items-center rounded-control bg-primary px-gutter-md py-2 text-label-lg text-on-primary hover:bg-primary-container"
+              className={buttonClasses('primary', true)}
               onClick={close}
             >
               Abrir ficha
@@ -74,7 +74,7 @@ export function NewPatientForm() {
             error={errors.condition_label}
           />
           {errors._form && (
-            <p role="alert" className="text-label-sm text-error">
+            <p role="alert" className="text-label-sm text-error-ink">
               {errors._form}
             </p>
           )}

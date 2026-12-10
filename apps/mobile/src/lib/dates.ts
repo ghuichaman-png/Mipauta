@@ -49,3 +49,9 @@ export function formatRange(from: string, to: string): string {
   const t = new Date(utc(to));
   return `${f.getUTCDate()} ${MONTHS[f.getUTCMonth()]} – ${t.getUTCDate()} ${MONTHS[t.getUTCMonth()]}`;
 }
+
+/** "26 nov" */
+export function formatShortDate(date: string): string {
+  const d = new Date(utc(date));
+  return `${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]}`;
+}

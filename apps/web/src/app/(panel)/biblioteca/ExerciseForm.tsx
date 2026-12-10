@@ -3,8 +3,8 @@
 import { BODY_REGIONS } from '@app/shared';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useState, type FormEvent } from 'react';
-import { Button, Chip, Input, Select, Textarea } from '@/components/ui';
+import { useEffect, useState, type ChangeEvent, type FormEvent } from 'react';
+import { Button, buttonClasses, Chip, Input, MediaThumb, Select, Textarea } from '@/components/ui';
 import type { ExerciseRow } from '@/lib/db';
 import { ACCEPTED_IMAGE, ACCEPTED_VIDEO, MEDIA_BUCKET, storagePathFor } from '@/lib/storage';
 import { createClient } from '@/lib/supabase/client';
@@ -23,6 +23,19 @@ export function ExerciseForm({ exercise, cancelHref }: { exercise?: ExerciseRow;
   const [mediaType, setMediaType] = useState<MediaType>(exercise?.media_type ?? 'video_link');
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [pending, setPending] = useState(false);
+  // Vista previa local del recorte 4:3 de la imagen elegida (no se sube hasta guardar).
+  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (previewUrl) URL.revokeObjectURL(previewUrl);
+    };
+  }, [previewUrl]);
+
+  function onFileChange(e: ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    setPreviewUrl(file && mediaType === 'image' && file.type.startsWith('image/') ? URL.createObjectURL(file) : null);
+  }
 
   async function onSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -94,10 +107,17 @@ export function ExerciseForm({ exercise, cancelHref }: { exercise?: ExerciseRow;
       />
 
       <fieldset className="flex flex-col gap-gutter-sm">
-        <legend className="mb-gutter-xs text-label-md text-on-surface-variant">Medio</legend>
+        <legend className="mb-gutter-xs text-label-md text-on-surface">Medio</legend>
         <div className="flex flex-wrap gap-gutter-sm">
           {MEDIA_OPTIONS.map((o) => (
-            <Chip key={o.value} selected={mediaType === o.value} onClick={() => setMediaType(o.value)}>
+            <Chip
+              key={o.value}
+              selected={mediaType === o.value}
+              onClick={() => {
+                setMediaType(o.value);
+                setPreviewUrl(null);
+              }}
+            >
               {o.label}
             </Chip>
           ))}
@@ -117,14 +137,21 @@ export function ExerciseForm({ exercise, cancelHref }: { exercise?: ExerciseRow;
             name="file"
             type="file"
             accept={accept}
+            onChange={onFileChange}
             hint={exercise?.storage_path ? 'Ya hay un archivo cargado; elige otro solo si quieres reemplazarlo.' : undefined}
             error={errors.file}
           />
         )}
+        {mediaType === 'image' && previewUrl && (
+          <figure className="flex max-w-xs flex-col gap-1.5">
+            <MediaThumb src={previewUrl} region={null} className="rounded-lg border border-outline-variant" />
+            <figcaption className="text-label-sm font-normal text-on-surface-variant">Vista previa del recorte 4:3</figcaption>
+          </figure>
+        )}
       </fieldset>
 
       {errors._form && (
-        <p role="alert" className="text-body-md text-error">
+        <p role="alert" className="text-body-md text-error-ink">
           {errors._form}
         </p>
       )}
@@ -132,7 +159,7 @@ export function ExerciseForm({ exercise, cancelHref }: { exercise?: ExerciseRow;
         <Button type="submit" disabled={pending}>
           {pending ? 'Guardando…' : exercise ? 'Guardar cambios' : 'Crear ejercicio'}
         </Button>
-        <Link href={cancelHref} className="px-gutter-md py-3 text-label-lg text-on-surface-variant hover:text-on-surface">
+        <Link href={cancelHref} className={buttonClasses('ghost')}>
           Cancelar
         </Link>
       </div>

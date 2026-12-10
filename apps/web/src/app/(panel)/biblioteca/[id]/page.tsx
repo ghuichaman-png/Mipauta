@@ -2,7 +2,7 @@ import { formatDose } from '@app/shared';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { MediaPreview } from '@/components/MediaPreview';
-import { Badge, Card, Icon } from '@/components/ui';
+import { Badge, buttonClasses, Card, Icon } from '@/components/ui';
 import { getCurrentMember } from '@/lib/currentMember';
 import type { ExerciseRow } from '@/lib/db';
 import { MEDIA_BUCKET } from '@/lib/storage';
@@ -38,28 +38,25 @@ export default async function ExerciseDetailPage({ params, searchParams }: { par
 
   return (
     <div className="flex max-w-4xl flex-col gap-gutter-lg">
-      <Link href="/biblioteca" className="inline-flex items-center gap-1 text-label-md text-on-surface-variant hover:text-on-surface">
+      <Link href="/biblioteca" className="inline-flex min-h-10 items-center gap-1 self-start text-label-md text-on-surface-variant hover:text-on-surface">
         <Icon name="arrow_back" size={16} />
         Biblioteca
       </Link>
 
-      <header className="flex flex-wrap items-start justify-between gap-gutter-md border-b border-outline-variant pb-gutter-md">
+      <header className="flex flex-wrap items-end justify-between gap-gutter-md">
         <div className="flex flex-col gap-gutter-sm">
           <div className="flex items-center gap-gutter-sm">
             {zone && <Badge>{zone}</Badge>}
             {!e.active && <Badge tone="warning">Desactivado</Badge>}
           </div>
-          <h1 className="font-headline text-headline-lg text-on-surface">{e.title}</h1>
-          <p className="font-mono text-mono-md text-on-surface-variant">
+          <h1 className="font-headline text-headline-lg max-sm:text-[40px] text-on-surface">{e.title}</h1>
+          <p className="font-display text-display-md text-on-surface">
             {formatDose({ sets: e.default_sets, reps: e.default_reps, hold_seconds: e.hold_seconds })}
           </p>
         </div>
         {canEdit && !editing && (
           <div className="flex items-start gap-gutter-sm">
-            <Link
-              href={`/biblioteca/${e.id}?editar=1`}
-              className="inline-flex items-center gap-gutter-sm rounded-control border border-outline-variant bg-surface-container-low px-gutter-lg py-3 text-label-lg font-semibold text-primary hover:bg-surface-container"
-            >
+            <Link href={`/biblioteca/${e.id}?editar=1`} className={buttonClasses('secondary')}>
               <Icon name="edit" />
               Editar
             </Link>
@@ -74,7 +71,7 @@ export default async function ExerciseDetailPage({ params, searchParams }: { par
         </Card>
       ) : (
         <>
-          <MediaPreview mediaType={e.media_type} mediaUrl={e.media_url} signedUrl={signedUrl} title={e.title} />
+          <MediaPreview mediaType={e.media_type} mediaUrl={e.media_url} signedUrl={signedUrl} title={e.title} region={e.body_region} />
           {e.description && <p className="text-body-lg text-on-surface">{e.description}</p>}
           {e.execution_hint && (
             <p className="flex items-center gap-gutter-sm text-body-md text-on-surface-variant">
@@ -84,11 +81,11 @@ export default async function ExerciseDetailPage({ params, searchParams }: { par
           )}
           {e.instructions && e.instructions.length > 0 && (
             <section className="flex flex-col gap-gutter-sm">
-              <h2 className="font-headline text-title-lg text-on-surface">Pasos de ejecución</h2>
+              <h2 className="text-title-lg text-on-surface">Pasos de ejecución</h2>
               <ol className="flex flex-col gap-gutter-sm">
                 {e.instructions.map((step, i) => (
                   <li key={i} className="flex gap-gutter-md text-body-md text-on-surface">
-                    <span className="font-mono text-mono-md text-primary">{i + 1}</span>
+                    <span className="font-display text-[28px] leading-none text-on-surface">{i + 1}</span>
                     {step}
                   </li>
                 ))}

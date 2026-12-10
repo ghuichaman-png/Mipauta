@@ -1,25 +1,24 @@
 import type { ReactNode } from 'react';
-import { Card, Icon } from '@/components/ui';
 
 interface Props {
   label: string;
   value: string;
   caption?: string;
-  icon: string;
+  /** Se conserva por compatibilidad de llamadas; la cifra ya no lleva ícono. */
+  icon?: string;
   footer?: ReactNode;
 }
 
-/** Tarjeta de métrica: cifra grande en Fira Code (tabular-nums vía .font-mono). */
-export function MetricCard({ label, value, caption, icon, footer }: Props) {
+/** Cifra del panel: borde superior de 3 px, número en Big Shoulders y rótulo debajo. */
+export function MetricCard({ label, value, caption, footer }: Props) {
   return (
-    <Card className="flex flex-col gap-gutter-sm p-gutter-md">
-      <div className="flex items-center justify-between gap-gutter-sm text-on-surface-variant">
-        <span className="text-label-md">{label}</span>
-        <Icon name={icon} size={18} />
-      </div>
-      <span className="font-mono text-display-lg text-on-surface">{value}</span>
-      {caption && <span className="font-mono text-mono-md text-on-surface-variant">{caption}</span>}
-      {footer}
-    </Card>
+    <div className="flex flex-col gap-1 border-t-[3px] border-strong pt-2.5">
+      <span className="font-display text-display-lg text-on-surface">{value}</span>
+      <span className="text-label-sm font-normal text-on-surface-variant">
+        <span className="font-semibold text-on-surface">{label}</span>
+        {caption && <> · {caption}</>}
+      </span>
+      {footer && <span className="mt-1">{footer}</span>}
+    </div>
   );
 }

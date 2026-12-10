@@ -1,6 +1,6 @@
 import { formatDose } from '@app/shared';
 import Link from 'next/link';
-import { Badge, Icon } from '@/components/ui';
+import { Badge, MediaThumb } from '@/components/ui';
 import type { ExerciseRow } from '@/lib/db';
 
 export function ExerciseCard({ exercise: e, thumbUrl }: { exercise: ExerciseRow; thumbUrl?: string | null }) {
@@ -9,27 +9,22 @@ export function ExerciseCard({ exercise: e, thumbUrl }: { exercise: ExerciseRow;
   return (
     <Link
       href={`/biblioteca/${e.id}`}
-      className="flex h-full flex-col justify-between gap-gutter-md rounded-md border border-outline-variant bg-surface-container-lowest p-gutter-md transition-colors duration-[120ms] hover:border-primary"
+      className="flex h-full flex-col overflow-hidden rounded-lg border border-outline-variant bg-surface-container-lowest transition-colors duration-[120ms] hover:border-on-surface"
     >
-      <div className="flex flex-col gap-gutter-sm">
-        {thumbUrl ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img src={thumbUrl} alt="" className="h-36 w-full rounded-sm border border-outline-variant object-cover" />
-        ) : (
-          <div className="flex h-36 w-full items-center justify-center rounded-sm border border-outline-variant bg-surface-container-low text-primary">
-            <Icon name={e.media_type === 'image' ? 'image' : 'play_circle'} size={32} />
+      <MediaThumb mediaType={e.media_type} mediaUrl={e.media_url} signedUrl={thumbUrl} region={e.body_region} />
+      <div className="flex flex-1 flex-col justify-between gap-gutter-md p-gutter-md">
+        <div className="flex flex-col gap-gutter-sm">
+          <div className="flex items-center justify-between gap-gutter-sm">
+            {zone && <Badge tone="neutral">{zone}</Badge>}
+            <span className="font-display text-[34px] leading-none text-on-surface">{dose}</span>
           </div>
-        )}
-        <div className="flex items-center justify-between gap-gutter-sm">
-          {zone && <Badge>{zone}</Badge>}
-          <span className="font-mono text-label-md text-on-surface-variant">{dose}</span>
+          <h2 className="text-title-md text-on-surface">{e.title}</h2>
+          {e.description && <p className="line-clamp-2 text-body-md text-on-surface-variant">{e.description}</p>}
         </div>
-        <h2 className="font-body text-title-md text-on-surface">{e.title}</h2>
-        {e.description && <p className="line-clamp-2 text-body-md text-on-surface-variant">{e.description}</p>}
+        {e.execution_hint && (
+          <footer className="border-t border-outline-variant pt-gutter-sm text-label-sm font-normal text-on-surface-variant">{e.execution_hint}</footer>
+        )}
       </div>
-      {e.execution_hint && (
-        <footer className="border-t border-outline-variant pt-gutter-sm text-label-sm text-on-surface-variant">{e.execution_hint}</footer>
-      )}
     </Link>
   );
 }

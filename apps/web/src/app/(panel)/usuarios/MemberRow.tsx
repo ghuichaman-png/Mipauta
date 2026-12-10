@@ -30,7 +30,7 @@ export function MemberRow({ userId, name, email, role, active, isSelf }: Props) 
   }
 
   return (
-    <tr className="border-t border-outline-variant align-top">
+    <tr className="border-t-[1.5px] border-surface-container align-top">
       <td className="py-gutter-md pr-gutter-md text-body-md text-on-surface">
         {name}
         {isSelf && <span className="ml-2 text-label-sm text-on-surface-variant">(tú)</span>}
@@ -55,7 +55,7 @@ export function MemberRow({ userId, name, email, role, active, isSelf }: Props) 
           </Button>
         )}
         {error && (
-          <p role="alert" className="mt-1 text-label-sm text-error">
+          <p role="alert" className="mt-1 text-label-sm text-error-ink">
             {error}
           </p>
         )}

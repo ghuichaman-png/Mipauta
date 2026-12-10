@@ -1,4 +1,3 @@
-import { MaterialIcons } from '@expo/vector-icons';
 import { currentStreak, itemsForDate, treatmentWeek, type Sensation } from '@app/shared';
 import { useRouter } from 'expo-router';
 import { useRef, useState } from 'react';
@@ -9,7 +8,7 @@ import { Card, Screen, Text } from '../../src/components/ui';
 import { formatLongDate } from '../../src/lib/dates';
 import { usePatient } from '../../src/lib/patientData';
 import { toShared, type Snapshot } from '../../src/lib/queries';
-import { colors, radius, spacing } from '../../src/theme';
+import { spacing, useTheme } from '../../src/theme';
 
 export default function Hoy() {
   const { refreshing, reload } = usePatient();
@@ -32,8 +31,7 @@ function HoyContent({ snap, refreshing, reload }: { snap: Snapshot; refreshing: 
   const todayItems = itemsForDate(snap.items, snap.today);
   const byItem = new Map(snap.completions.filter((c) => c.session_date === snap.today).map((c) => [c.plan_item_id, c]));
   const doneCount = todayItems.filter((i) => byItem.get(i.id)?.status === 'hecho').length;
-  const pct = todayItems.length ? Math.round((doneCount / todayItems.length) * 100) : 0;
-  const streak = currentStreak(snap.items, snap.completions.map(toShared), snap.today, snap.plan.start_date);
+    const streak = currentStreak(snap.items, snap.completions.map(toShared), snap.today, snap.plan.start_date);
   const week = treatmentWeek(snap.plan.start_date, snap.today) ?? 1;
   const nextId = todayItems.find((i) => !byItem.has(i.id))?.id;
 
@@ -56,49 +54,56 @@ function HoyContent({ snap, refreshing, reload }: { snap: Snapshot; refreshing: 
     }
   }
 
+  const { c } = useTheme();
+  const allDone = todayItems.length > 0 && doneCount === todayItems.length;
+
   return (
-    <Screen onRefresh={reload} refreshing={refreshing}>
-      <View style={styles.top}>
+    <Screen onRefresh={reload} refreshing={refreshing} padded={false} tabBar>
+      <View style={styles.header}>
         <View style={{ flex: 1 }}>
-          <Text variant="labelMd" color={colors.onSurfaceVariant}>{formatLongDate(snap.today)}</Text>
-          <Text variant="displayMobile">Hola</Text>
+          <Text variant="labelMd" color={c.textSoft}>{formatLongDate(snap.today)}</Text>
+          <Text variant="displayMd" style={{ marginTop: 6 }}>{'Sesión\nde hoy'}</Text>
         </View>
-        <View style={styles.streak} accessibilityLabel={`Racha de ${streak.current} días`}>
-          <MaterialIcons name="local-fire-department" size={16} color={colors.accent} />
-          <Text variant="labelMd" color={colors.onWarningContainer}>{`${streak.current} ${streak.current === 1 ? 'día' : 'días'}`}</Text>
-        </View>
+        {todayItems.length > 0 ? (
+          <View style={styles.counter} accessible accessibilityLabel={`${doneCount} de ${todayItems.length} ejercicios hechos`}>
+            <Text variant="displayLg" color={allDone ? c.goText : c.signal}>{`${doneCount}/${todayItems.length}`}</Text>
+            <Text variant="labelSm" color={c.textSoft}>ejercicios</Text>
+          </View>
+        ) : null}
       </View>
 
-      <Card style={{ gap: spacing.sm }}>
-        <View style={styles.row}>
-          <Text variant="titleMd">Tu pauta de hoy</Text>
-          <Text variant="monoMd" color={colors.primary}>{`${doneCount} / ${todayItems.length} hechos`}</Text>
-        </View>
-        <View style={styles.track}>
-          <View style={[styles.fill, { width: `${pct}%` }]} />
-        </View>
-        <Text variant="bodyMd" color={colors.onSurfaceVariant}>
+      <View style={styles.meta}>
+        <Text variant="bodyMd" color={c.textSoft}>
           {[snap.conditionLabel, `Semana ${week}`, snap.trainer ? `Tratante: ${snap.trainer}` : null].filter(Boolean).join(' · ')}
         </Text>
-      </Card>
+        {streak.current > 0 ? (
+          <Text variant="labelMd" color={c.goText}>{`Llevas ${streak.current} ${streak.current === 1 ? 'día seguido' : 'días seguidos'}.`}</Text>
+        ) : null}
+      </View>
 
-      {error ? <Text variant="bodyMd" color={colors.error} accessibilityRole="alert">{error}</Text> : null}
+      {error ? (
+        <View style={styles.pad}>
+          <Text variant="bodyMd" color={c.hotText} accessibilityRole="alert">{error}</Text>
+        </View>
+      ) : null}
 
       {todayItems.length === 0 ? (
-        <Card>
-          <Text variant="titleMd">Hoy es día de descanso</Text>
-          <Text variant="bodyMd" color={colors.onSurfaceVariant}>No tienes ejercicios programados hoy.</Text>
-        </Card>
+        <View style={styles.pad}>
+          <Card>
+            <Text variant="titleMd">Hoy es día de descanso</Text>
+            <Text variant="bodyMd" color={c.textSoft}>No tienes ejercicios programados hoy.</Text>
+          </Card>
+        </View>
       ) : (
         todayItems.map((item) => {
-          const c = byItem.get(item.id);
-          const state: CardState = c ? c.status : item.id === nextId ? 'siguiente' : 'pendiente';
+          const comp = byItem.get(item.id);
+          const state: CardState = comp ? comp.status : item.id === nextId ? 'siguiente' : 'pendiente';
           return (
             <ExerciseCard
               key={item.id}
               item={item}
               state={state}
-              completion={c}
+              completion={comp}
               saving={savingId === item.id}
               onOpen={() => router.push({ pathname: '/ejercicio/[itemId]', params: { itemId: item.id } })}
               onSave={(v) => void record(item.id, 'hecho', v)}
@@ -112,17 +117,8 @@ function HoyContent({ snap, refreshing, reload }: { snap: Snapshot; refreshing: 
 }
 
 const styles = StyleSheet.create({
-  top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },
-  row: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  streak: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    paddingHorizontal: 12,
-    paddingVertical: 4,
-    borderRadius: radius.full,
-    backgroundColor: colors.warningContainer,
-  },
-  track: { height: 10, borderRadius: radius.full, backgroundColor: colors.surfaceContainer, overflow: 'hidden' },
-  fill: { height: '100%', backgroundColor: colors.primary, borderRadius: radius.full },
+  header: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', gap: spacing.sm, paddingHorizontal: spacing.pageMargin, paddingTop: spacing.sm, paddingBottom: spacing.md },
+  counter: { alignItems: 'flex-end' },
+  meta: { paddingHorizontal: spacing.pageMargin, paddingBottom: spacing.md, gap: 2 },
+  pad: { paddingHorizontal: spacing.pageMargin, paddingBottom: spacing.md },
 });

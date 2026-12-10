@@ -7,6 +7,7 @@ export type ExerciseRow = {
   id: string;
   title: string;
   description: string | null;
+  body_region: string | null;
   media_type: 'video_upload' | 'video_link' | 'image';
   media_url: string | null;
   storage_path: string | null;
@@ -81,7 +82,7 @@ export async function loadSnapshot(): Promise<LoadResult> {
   const { data: items, error: iErr } = await supabase
     .from('plan_items')
     .select(
-      'id, plan_id, exercise_id, sets, reps, duration_seconds, hold_seconds, schedule, notes, position, exercise:exercises(id, title, description, media_type, media_url, storage_path, execution_hint, instructions)',
+      'id, plan_id, exercise_id, sets, reps, duration_seconds, hold_seconds, schedule, notes, position, exercise:exercises(id, title, description, body_region, media_type, media_url, storage_path, execution_hint, instructions)',
     )
     .eq('plan_id', plan.id)
     .order('position', { ascending: true });

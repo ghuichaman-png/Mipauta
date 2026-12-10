@@ -55,7 +55,7 @@ export default async function AlertasPage({ searchParams }: { searchParams: Prom
   return (
     <section className="flex max-w-4xl flex-col gap-gutter-lg">
       <header className="flex flex-col gap-gutter-xs">
-        <h1 className="font-headline text-headline-lg text-on-surface">Bandeja de alertas EVA y adherencia</h1>
+        <h1 className="font-headline text-headline-lg max-sm:text-[40px] text-on-surface">Bandeja de alertas EVA y adherencia</h1>
         <p className="text-body-md text-on-surface-variant">
           {showReviewed ? 'Alertas ya revisadas.' : 'Pacientes que necesitan tu atención. Marca cada alerta cuando la hayas revisado.'}
         </p>
@@ -69,7 +69,7 @@ export default async function AlertasPage({ searchParams }: { searchParams: Prom
             </Link>
           ))}
         </nav>
-        <Link href={href(filter, !showReviewed)} className="text-label-md text-on-surface-variant hover:text-on-surface">
+        <Link href={href(filter, !showReviewed)} className="inline-flex min-h-10 items-center text-label-md text-on-surface-variant underline underline-offset-4 hover:text-on-surface hover:no-underline">
           {showReviewed ? 'Ver pendientes' : 'Ver revisadas'}
         </Link>
       </div>
@@ -81,7 +81,7 @@ export default async function AlertasPage({ searchParams }: { searchParams: Prom
           </li>
         ))}
         {cards.length === 0 && (
-          <li className="rounded-md border border-dashed border-outline-variant p-gutter-xl text-center text-body-md text-on-surface-variant">
+          <li className="rounded-lg border-2 border-dashed border-outline-variant p-gutter-xl text-center text-body-md text-on-surface-variant">
             {showReviewed ? 'No hay alertas revisadas.' : 'Sin alertas pendientes'}
           </li>
         )}

@@ -3,7 +3,7 @@
 import { formatDays, formatDose, type Weekday } from '@app/shared';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
-import { Badge, Button, Card, Chip, Icon, Input, Textarea } from '@/components/ui';
+import { Badge, Button, Card, Chip, Icon, Input, MediaThumb, Textarea } from '@/components/ui';
 import type { PlanItemRow } from '@/lib/db';
 import { addPlanItem, removePlanItem, reorderPlanItems, updatePlanItem } from './actions';
 
@@ -11,6 +11,8 @@ export interface ExerciseOption {
   id: string;
   title: string;
   body_region: string | null;
+  media_type?: 'video_upload' | 'video_link' | 'image' | null;
+  media_url?: string | null;
   active: boolean;
   default_sets: number | null;
   default_reps: number | null;
@@ -47,12 +49,15 @@ export function PlanBuilder({
   items,
   exercises,
   todayStatus,
+  rates,
 }: {
   planId: string;
   items: PlanItemRow[];
   exercises: ExerciseOption[];
   /** Solo ítems programados hoy: 'hecho' | 'pendiente'. */
   todayStatus?: Record<string, 'hecho' | 'pendiente'>;
+  /** Cumplimiento por ítem (0–1) en los últimos 14 días; null si no estuvo programado. */
+  rates?: Record<string, number | null>;
 }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
@@ -149,26 +154,45 @@ export function PlanBuilder({
 
   return (
     <div className="flex flex-col gap-gutter-md">
-      <ul className="flex flex-col gap-gutter-sm">
+      <ul className="flex flex-col">
         {sorted.map((item, index) => {
           const ex = byId.get(item.exercise_id);
           return (
-            <li key={item.id} className="flex items-center gap-gutter-md rounded-md border border-outline-variant bg-surface-container-lowest p-gutter-md">
-              <span className="font-mono text-mono-md text-on-surface-variant">{index + 1}</span>
-              <div className="flex min-w-0 flex-1 flex-col gap-gutter-xs">
+            <li
+              key={item.id}
+              className="grid grid-cols-[88px_minmax(0,1fr)_auto] items-center gap-x-gutter-md gap-y-2 border-b-[1.5px] border-surface-container py-2.5 sm:grid-cols-[88px_84px_minmax(0,1fr)_64px_auto]"
+            >
+              <MediaThumb
+                mediaType={ex?.media_type}
+                mediaUrl={ex?.media_url}
+                region={ex?.body_region}
+                className="rounded-btn-sm"
+              />
+              <span className="font-display text-[36px] leading-none text-on-surface max-sm:hidden">{formatDose(item)}</span>
+              <div className="flex min-w-0 flex-col gap-gutter-xs">
                 <span className="flex flex-wrap items-center gap-gutter-sm">
-                  <span className="font-body text-title-md text-on-surface">{ex?.title ?? 'Ejercicio'}</span>
+                  <span className="text-title-md text-on-surface">{ex?.title ?? 'Ejercicio'}</span>
                   {todayStatus?.[item.id] && (
                     <Badge tone={todayStatus[item.id] === 'hecho' ? 'success' : 'neutral'}>
                       {todayStatus[item.id] === 'hecho' ? 'Hecho hoy' : 'Pendiente hoy'}
                     </Badge>
                   )}
                 </span>
-                <span className="font-mono text-mono-md text-on-surface-variant">{formatDose(item)}</span>
-                <span className="text-label-md text-on-surface-variant">{formatDays(item.schedule.days)}</span>
-                {item.notes && <span className="text-label-sm text-on-surface-variant">{item.notes}</span>}
+                <span className="font-display text-[28px] leading-none text-on-surface sm:hidden">{formatDose(item)}</span>
+                <span className="text-label-md font-normal text-on-surface-variant">{formatDays(item.schedule.days)}</span>
+                {item.notes && <span className="text-label-sm font-normal text-on-surface-variant">{item.notes}</span>}
               </div>
-              <div className="flex shrink-0 items-center gap-1">
+              {rates && (
+                <span
+                  className={`text-right font-display text-[34px] leading-none max-sm:hidden ${
+                    rates[item.id] != null && rates[item.id]! < 0.8 ? 'text-error-ink' : 'text-on-surface'
+                  }`}
+                  aria-label="Cumplimiento"
+                >
+                  {rates[item.id] == null ? '—' : `${Math.round(rates[item.id]! * 100)}%`}
+                </span>
+              )}
+              <div className="flex shrink-0 items-center gap-0.5 max-sm:col-span-3 max-sm:justify-end">
                 <IconButton label="Subir" icon="arrow_upward" disabled={pending || index === 0} onClick={() => move(index, -1)} />
                 <IconButton label="Bajar" icon="arrow_downward" disabled={pending || index === sorted.length - 1} onClick={() => move(index, 1)} />
                 <IconButton label="Editar" icon="edit" disabled={pending} onClick={() => openEdit(item)} />
@@ -185,7 +209,7 @@ export function PlanBuilder({
           );
         })}
         {sorted.length === 0 && (
-          <li className="rounded-md border border-dashed border-outline-variant p-gutter-lg text-center text-body-md text-on-surface-variant">
+          <li className="rounded-lg border-2 border-dashed border-outline-variant p-gutter-lg text-center text-body-md text-on-surface-variant">
             La pauta aún no tiene ejercicios.
           </li>
         )}
@@ -200,9 +224,9 @@ export function PlanBuilder({
       )}
 
       {open && (
-        <Card className="flex flex-col gap-gutter-md bg-surface-container-low">
+        <Card className="flex flex-col gap-gutter-md">
           <div className="flex items-center justify-between gap-gutter-sm">
-            <h3 className="font-headline text-title-lg text-on-surface">{editingId ? 'Editar ejercicio de la pauta' : 'Programar nuevo ejercicio en pauta'}</h3>
+            <h3 className="text-title-lg text-on-surface">{editingId ? 'Editar ejercicio de la pauta' : 'Programar nuevo ejercicio en pauta'}</h3>
             <IconButton label="Cerrar formulario" icon="close" onClick={() => setOpen(false)} />
           </div>
 
@@ -222,8 +246,8 @@ export function PlanBuilder({
                       type="button"
                       onClick={() => pick(e)}
                       aria-pressed={draft.exerciseId === e.id}
-                      className={`flex w-full items-center justify-between gap-gutter-sm rounded-control px-gutter-md py-2 text-left text-body-md transition-colors duration-[120ms] ${
-                        draft.exerciseId === e.id ? 'bg-primary text-on-primary' : 'bg-surface-container-lowest hover:bg-surface-container'
+                      className={`flex w-full items-center justify-between gap-gutter-sm min-h-11 rounded-btn-sm px-gutter-md py-2 text-left text-body-md transition-colors duration-[120ms] ${
+                        draft.exerciseId === e.id ? 'bg-primary text-on-primary' : 'bg-surface-container-low hover:bg-surface-container'
                       }`}
                     >
                       <span>{e.title}</span>
@@ -234,7 +258,7 @@ export function PlanBuilder({
                 {matches.length === 0 && <li className="px-gutter-md py-2 text-body-md text-on-surface-variant">Sin resultados en la biblioteca.</li>}
               </ul>
               {errors.exercise_id && (
-                <p role="alert" className="text-label-sm text-error">
+                <p role="alert" className="text-label-sm text-error-ink">
                   {errors.exercise_id}
                 </p>
               )}
@@ -259,7 +283,7 @@ export function PlanBuilder({
               ))}
             </div>
             {errors.schedule && (
-              <p role="alert" className="text-label-sm text-error">
+              <p role="alert" className="text-label-sm text-error-ink">
                 Elige al menos un día
               </p>
             )}
@@ -268,7 +292,7 @@ export function PlanBuilder({
           <Textarea label="Notas" rows={2} maxLength={200} value={draft.notes} onChange={(e) => setDraft({ ...draft, notes: e.target.value })} error={errors.notes} hint="No escribas nombres ni datos personales." />
 
           {errors._form && (
-            <p role="alert" className="text-label-sm text-error">
+            <p role="alert" className="text-label-sm text-error-ink">
               {errors._form}
             </p>
           )}
@@ -294,7 +318,7 @@ function IconButton({ label, icon, disabled, onClick }: { label: string; icon: s
       title={label}
       disabled={disabled}
       onClick={onClick}
-      className="inline-flex h-8 w-8 items-center justify-center rounded-control text-on-surface-variant transition-colors duration-[120ms] hover:bg-surface-container hover:text-on-surface disabled:pointer-events-none disabled:opacity-40"
+      className="inline-flex h-10 w-10 items-center justify-center rounded-btn-sm text-on-surface-variant transition-colors duration-[120ms] hover:bg-surface-container hover:text-on-surface disabled:pointer-events-none disabled:opacity-40"
     >
       <Icon name={icon} size={18} />
     </button>

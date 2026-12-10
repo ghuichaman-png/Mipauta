@@ -6,7 +6,7 @@ export const metadata = { title: 'Política de privacidad · MiPauta' };
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section className="flex flex-col gap-gutter-sm">
-      <h2 className="font-headline text-title-lg text-on-surface">{title}</h2>
+      <h2 className="text-title-lg text-on-surface">{title}</h2>
       {children}
     </section>
   );
@@ -27,14 +27,20 @@ const P = ({ children }: { children: ReactNode }) => <p className="text-body-md 
 export default function PrivacidadPage() {
   const isDraft = process.env.NEXT_PUBLIC_PRIVACY_DRAFT !== 'false';
   return (
-    <main className="flex min-h-screen justify-center p-gutter-lg">
+    <main className="min-h-screen">
+      <div className="on-signal bg-signal px-gutter-lg py-gutter-lg text-on-signal sm:px-gutter-xl">
+        <div className="mx-auto flex w-full max-w-2xl items-end">
+          <p className="font-display text-display-lg max-sm:text-[56px]">MiPauta</p>
+        </div>
+      </div>
+      <div className="flex justify-center p-gutter-lg">
       <Card className="flex w-full max-w-2xl flex-col gap-gutter-lg p-gutter-xl">
         {isDraft && (
-          <p role="note" className="rounded-control bg-surface-container px-gutter-md py-gutter-sm text-label-md text-on-surface">
+          <p role="note" className="rounded-btn-sm bg-warning-container px-gutter-md py-gutter-sm text-label-md text-on-warning-container">
             Borrador — validar con asesoría legal del centro
           </p>
         )}
-        <h1 className="font-headline text-headline-md text-on-surface">Política de privacidad de MiPauta</h1>
+        <h1 className="font-headline text-display-md text-on-surface">Política de privacidad de MiPauta</h1>
         <P>
           MiPauta es una herramienta de seguimiento de ejercicios en el hogar. Esta política explica, en palabras simples, qué datos se
           tratan y cómo se cuidan.
@@ -107,6 +113,7 @@ export default function PrivacidadPage() {
 
         <p className="text-label-sm text-on-surface-variant">Última actualización: 7 de diciembre de 2026.</p>
       </Card>
+      </div>
     </main>
   );
 }

@@ -41,7 +41,7 @@ export function WeeklyBars({ data }: Props) {
                     </span>
                   )}
                   <div
-                    className="w-full rounded-t-[4px] bg-primary transition-opacity duration-[120ms] group-hover:opacity-80"
+                    className={`w-full rounded-t-[4px] transition-opacity duration-[120ms] group-hover:opacity-80 ${i === last ? 'bg-signal' : 'bg-strong'}`}
                     style={{ height: `${pct}%`, minHeight: d.rate === null ? 0 : 2 }}
                   />
                 </li>
@@ -62,7 +62,7 @@ export function WeeklyBars({ data }: Props) {
       </div>
       <figcaption className="text-label-sm text-on-surface-variant">Cada barra es una semana (fecha de inicio).</figcaption>
       <details className="text-label-md text-on-surface-variant">
-        <summary className="cursor-pointer hover:text-on-surface">Ver tabla</summary>
+        <summary className="min-h-10 cursor-pointer py-2 hover:text-on-surface">Ver tabla</summary>
         <table className="mt-gutter-sm w-full text-left">
           <thead>
             <tr>

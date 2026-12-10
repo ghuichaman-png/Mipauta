@@ -2,7 +2,7 @@ import type { Role } from '@app/shared';
 import { headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 import type { ReactNode } from 'react';
-import { Sidebar } from '@/components/Sidebar';
+import { TopNav } from '@/components/TopNav';
 import { canAccess, navForRole } from '@/lib/access';
 import { loadAlertData } from '@/lib/alertsData';
 import { todayISO } from '@/lib/dates';
@@ -37,9 +37,9 @@ export default async function PanelLayout({ children }: { children: ReactNode })
   }
 
   return (
-    <div className="flex min-h-screen">
-      <Sidebar nav={nav} activePath={path} displayName={member.display_name} role={role!} badges={badges} />
-      <main className="min-w-0 flex-1 p-gutter-xl">{children}</main>
+    <div className="flex min-h-screen flex-col">
+      <TopNav nav={nav} activePath={path} displayName={member.display_name} role={role!} badges={badges} />
+      <main className="min-w-0 flex-1 p-gutter-lg md:p-gutter-xl">{children}</main>
     </div>
   );
 }

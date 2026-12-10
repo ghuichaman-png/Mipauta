@@ -22,7 +22,7 @@ export default async function ReportesPage({ searchParams }: { searchParams: Pro
     <section className="flex max-w-6xl flex-col gap-gutter-xl">
       <header className="flex flex-wrap items-start justify-between gap-gutter-md">
         <div className="flex flex-col gap-gutter-xs">
-          <h1 className="font-headline text-headline-lg text-on-surface">Reportes del servicio</h1>
+          <h1 className="font-headline text-headline-lg max-sm:text-[40px] text-on-surface">Reportes del servicio</h1>
           <p className="text-body-md text-on-surface-variant">Datos agregados y anónimos. No incluyen notas de los pacientes.</p>
         </div>
         <Link href={`/reportes/export?semanas=${weeks}`} prefetch={false} className={buttonClasses('secondary')}>
@@ -30,7 +30,7 @@ export default async function ReportesPage({ searchParams }: { searchParams: Pro
         </Link>
       </header>
 
-      <nav aria-label="Período" className="flex gap-gutter-sm">
+      <nav aria-label="Período" className="flex flex-wrap gap-gutter-sm">
         <Link href="/reportes?semanas=4" aria-current={weeks === 4 ? 'true' : undefined} className={chipClasses(weeks === 4)}>
           Últimas 4 semanas
         </Link>
@@ -39,7 +39,7 @@ export default async function ReportesPage({ searchParams }: { searchParams: Pro
         </Link>
       </nav>
 
-      <div className="grid grid-cols-2 gap-gutter-md lg:grid-cols-3">
+      <div className="grid grid-cols-2 gap-x-gutter-lg gap-y-gutter-xl lg:grid-cols-3">
         <MetricCard label="Pacientes activos" icon="group" value={String(k.activePatients)} />
         <MetricCard label="Vinculados" icon="smartphone" value={k.linkedPct === null ? '—' : `${k.linkedPct}%`} caption="con celular vinculado" />
         <MetricCard
@@ -54,8 +54,8 @@ export default async function ReportesPage({ searchParams }: { searchParams: Pro
       </div>
 
       <section aria-label="Adherencia semanal del servicio" className="flex flex-col gap-gutter-md">
-        <h2 className="font-headline text-title-lg text-on-surface">Adherencia semanal del servicio</h2>
-        <div className="rounded-md border border-outline-variant bg-surface-container-lowest p-gutter-lg">
+        <h2 className="text-title-lg text-on-surface">Adherencia semanal del servicio</h2>
+        <div className="rounded-lg border border-outline-variant bg-surface-container-lowest p-gutter-lg">
           <WeeklyBars data={report.weekly} />
         </div>
       </section>

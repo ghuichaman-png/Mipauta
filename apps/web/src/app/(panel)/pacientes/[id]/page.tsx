@@ -1,20 +1,21 @@
 import { itemsForDate, patientSummary, treatmentWeek, weekStatus } from '@app/shared';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { Badge, Card, Icon } from '@/components/ui';
+import { Badge, Card } from '@/components/ui';
 import { getCurrentMember } from '@/lib/currentMember';
 import { AdherenceBadge } from '@/components/clinical/AdherenceBadge';
+import { DailyBars } from '@/components/clinical/DailyBars';
 import { MetricCard } from '@/components/clinical/MetricCard';
+import { PainChart } from '@/components/clinical/PainChart';
 import { RecentSensations } from '@/components/clinical/RecentSensations';
 import { WeeklyCompliance, type DayState } from '@/components/clinical/WeeklyCompliance';
-import { listStatus, loadClinicalData } from '@/lib/clinicalData';
-import { addDaysISO, formatShortDate, mondayOf, todayISO } from '@/lib/dates';
+import { dayProgress, itemRates, loadClinicalData } from '@/lib/clinicalData';
+import { addDaysISO, formatDateTime, formatShortDate, mondayOf, todayISO } from '@/lib/dates';
 import type { PatientRow, PlanItemRow, PlanRow } from '@/lib/db';
 import { createClient } from '@/lib/supabase/server';
 import { LinkDevice } from '../LinkDevice';
 import { NewPlanForm } from '../NewPlanForm';
 import { PatientActions } from '../PatientActions';
-import { PatientList } from '../PatientList';
 import { PlanBuilder, type ExerciseOption } from '../PlanBuilder';
 import { loadOwnerNames } from '../loaders';
 
@@ -28,7 +29,7 @@ export default async function PacienteFichaPage({
   searchParams: Promise<{ q?: string; altas?: string }>;
 }) {
   const { id } = await params;
-  const { q = '', altas } = await searchParams;
+  await searchParams;
   if (!UUID.test(id)) notFound();
 
   const supabase = await createClient();
@@ -63,16 +64,14 @@ export default async function PacienteFichaPage({
   if (current) {
     const [{ data: itemRows }, { data: exRows }] = await Promise.all([
       supabase.from('plan_items').select('*').eq('plan_id', current.id).order('position'),
-      supabase.from('exercises').select('id, title, body_region, active, default_sets, default_reps, hold_seconds').order('title'),
+      supabase.from('exercises').select('id, title, body_region, media_type, media_url, active, default_sets, default_reps, hold_seconds').order('title'),
     ]);
     items = (itemRows ?? []) as PlanItemRow[];
     exercises = (exRows ?? []) as ExerciseOption[];
   }
 
   // Métricas clínicas: una consulta por tabla para todos los pacientes visibles (lista + ficha).
-  const now = new Date();
-  const { inputs, reviewed } = await loadClinicalData(supabase, patients, today);
-  const statuses = new Map(inputs.map((i) => [i.patientId, listStatus(i, reviewed, today, now)]));
+  const { inputs } = await loadClinicalData(supabase, patients, today);
   const clinical = inputs.find((i) => i.patientId === id) ?? null;
   const summary = clinical ? patientSummary(clinical, today) : null;
   const exerciseTitle = new Map(exercises.map((e) => [e.id, e.title]));
@@ -105,77 +104,65 @@ export default async function PacienteFichaPage({
       note: c.note,
     }));
 
+  const days = clinical ? dayProgress(clinical, today) : [];
+  const rates = clinical ? Object.fromEntries(itemRates(clinical, today)) : undefined;
+  const painPoints = (clinical?.completions ?? [])
+    .filter((c) => c.pain !== null && c.pain !== undefined)
+    .slice(-14)
+    .map((c) => ({ date: c.date, pain: c.pain as number }));
+
   // Semana de tratamiento: desde el inicio de la primera pauta (o la creación del paciente si no hay).
   const treatmentStart = plans.length ? plans[plans.length - 1]!.start_date : patient.created_at.slice(0, 10);
   const week = treatmentWeek(treatmentStart, today);
 
-  return (
-    <div className="grid max-w-6xl grid-cols-1 items-start gap-gutter-xl lg:grid-cols-[240px_1fr] xl:grid-cols-[minmax(280px,340px)_1fr]">
-      <PatientList patients={patients} selectedId={id} q={q} showDischarged={!!altas} ownerNames={ownerNames} statuses={statuses} />
+  const lastRecord = recent[0];
 
-      <div className="flex min-w-0 flex-col gap-gutter-lg">
-        <header className="flex flex-wrap items-start justify-between gap-gutter-md border-b border-outline-variant pb-gutter-md">
-          <div className="flex items-center gap-gutter-md">
-            <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-surface-container text-on-surface-variant">
-              <Icon name="person" size={28} />
-            </span>
-            <div className="flex flex-col gap-gutter-xs">
-              <div className="flex flex-wrap items-center gap-gutter-sm">
-                <h1 className="font-mono text-mono-lg text-on-surface">{patient.code}</h1>
-                {week && <Badge>Semana <span className="ml-1 font-mono">{week}</span></Badge>}
-                {!patient.active && <Badge tone="warning">Dado de alta</Badge>}
-              </div>
-              <p className="text-body-md text-on-surface-variant">
-                {patient.condition_label}
-                {ownerNames?.get(patient.owner_id) && <> · Tratante: {ownerNames.get(patient.owner_id)}</>}
-              </p>
-            </div>
+  return (
+    <div className="mx-auto flex max-w-[1240px] flex-col gap-gutter-md">
+      <Link href="/pacientes" className="inline-flex min-h-10 items-center self-start text-label-md text-on-surface-variant underline underline-offset-4 hover:text-on-surface hover:no-underline">
+        Volver a la lista
+      </Link>
+
+      <div className="overflow-hidden rounded-lg border border-outline-variant bg-surface-container-lowest">
+        <header className="on-signal flex flex-wrap items-end justify-between gap-gutter-md bg-signal px-gutter-lg py-gutter-lg text-on-signal sm:px-gutter-xl">
+          <div className="flex flex-col gap-gutter-sm">
+            <h1 className="font-display text-display-xl max-sm:text-[72px]">{patient.code}</h1>
+            <ul className="flex flex-wrap gap-gutter-sm text-label-md">
+              <li className="rounded-btn-sm bg-ink/15 px-2.5 py-1">{patient.condition_label}</li>
+              {week && (
+                <li className="rounded-btn-sm bg-ink/15 px-2.5 py-1">
+                  Semana <span className="font-mono">{week}</span>
+                </li>
+              )}
+              {ownerNames?.get(patient.owner_id) && <li className="rounded-btn-sm bg-ink/15 px-2.5 py-1">Tratante: {ownerNames.get(patient.owner_id)}</li>}
+              {summary?.linked && <li className="rounded-btn-sm bg-ink/15 px-2.5 py-1">Celular vinculado</li>}
+              {!patient.active && <li className="rounded-btn-sm bg-ink px-2.5 py-1 text-white">Dado de alta</li>}
+            </ul>
           </div>
-          <PatientActions patientId={patient.id} active={patient.active} ownerId={patient.owner_id} assignees={assignees} />
         </header>
 
-        {patient.active && summary?.linked && (
-          <section aria-label="Vinculación del celular" className="flex flex-col gap-gutter-sm">
-            <LinkDevice patientId={patient.id} />
-          </section>
-        )}
-
-        <section id="pauta" aria-label="Pauta domiciliaria" className="flex flex-col gap-gutter-md">
-          <div className="flex flex-wrap items-center justify-between gap-gutter-sm">
-            <h2 className="font-headline text-title-lg text-on-surface">{isCurrent ? 'Pauta domiciliaria activa' : 'Pauta domiciliaria'}</h2>
-            {current && (
-              <span className="font-mono text-mono-md text-on-surface-variant">
-                {formatShortDate(current.start_date)} – {formatShortDate(current.end_date, true)}
-                {!isCurrent && <span className="ml-2 font-body text-label-md">(programada)</span>}
-              </span>
+        <div className="flex flex-col gap-gutter-xl px-gutter-lg py-gutter-lg sm:px-gutter-xl">
+          <div className="flex flex-wrap items-end justify-between gap-gutter-md">
+            <PatientActions patientId={patient.id} active={patient.active} ownerId={patient.owner_id} assignees={assignees} />
+            {patient.active && summary?.linked && (
+              <section aria-label="Vinculación del celular">
+                <LinkDevice patientId={patient.id} />
+              </section>
             )}
           </div>
-          {current ? (
-            <PlanBuilder planId={current.id} items={items} exercises={exercises} todayStatus={isCurrent ? todayStatus : undefined} />
-          ) : patient.active ? (
-            <Card className="flex flex-col gap-gutter-md">
-              <p className="text-body-md text-on-surface-variant">Este paciente aún no tiene una pauta vigente.</p>
-              <NewPlanForm patientId={patient.id} defaultStart={today} defaultEnd={addDaysISO(today, 27)} />
+
+          {patient.active && summary && !summary.linked && (
+            <Card className="flex flex-col gap-gutter-sm border-2 border-dashed bg-surface-container-low">
+              <h2 className="text-title-lg text-on-surface">Aún no vincula su celular</h2>
+              <p className="text-body-md text-on-surface-variant">La adherencia y las sensaciones aparecerán cuando el paciente use la app.</p>
+              <LinkDevice patientId={patient.id} />
             </Card>
-          ) : (
-            <p className="text-body-md text-on-surface-variant">Sin pauta vigente.</p>
           )}
-        </section>
 
-        {patient.active && summary && !summary.linked && (
-          <Card className="flex flex-col gap-gutter-sm bg-surface-container-low">
-            <h2 className="font-headline text-title-lg text-on-surface">Aún no vincula su celular</h2>
-            <p className="text-body-md text-on-surface-variant">La adherencia y las sensaciones aparecerán cuando el paciente use la app.</p>
-            <LinkDevice patientId={patient.id} />
-          </Card>
-        )}
-
-        {summary && (
-          <section aria-label="Adherencia y sensaciones" className="flex flex-col gap-gutter-lg">
-            <div className="grid grid-cols-1 gap-gutter-md sm:grid-cols-3">
+          {summary && (
+            <section aria-label="Adherencia y sensaciones" className="grid grid-cols-2 gap-gutter-lg lg:grid-cols-4">
               <MetricCard
                 label="Adherencia real (14d)"
-                icon="monitoring"
                 value={summary.adherence.rate === null ? '—' : `${Math.round(summary.adherence.rate * 100)}%`}
                 caption={
                   summary.adherence.scheduled === 0
@@ -186,35 +173,78 @@ export default async function PacienteFichaPage({
               />
               <MetricCard
                 label="Racha de constancia"
-                icon="local_fire_department"
                 value={`${summary.streak.current} ${summary.streak.current === 1 ? 'día' : 'días'}`}
                 caption={`Mejor marca: ${summary.streak.best}`}
               />
               <MetricCard
                 label="Dolor promedio (EVA)"
-                icon="healing"
-                value={summary.painAvg14 === null ? '—' : summary.painAvg14.toFixed(1)}
+                value={summary.painAvg14 === null ? '—' : summary.painAvg14.toFixed(1).replace('.', ',')}
                 caption="Escala EVA, últimos 14 días"
               />
-            </div>
+              <MetricCard
+                label="Último registro"
+                value={lastRecord ? formatDateTime(lastRecord.createdAt).split(' · ')[1]! : '—'}
+                caption={lastRecord ? formatDateTime(lastRecord.createdAt).split(' · ')[0] : undefined}
+              />
+            </section>
+          )}
 
-            {weekDays.length > 0 && (
-              <div className="flex flex-col gap-gutter-md">
-                <h2 className="font-headline text-title-lg text-on-surface">Cumplimiento semanal</h2>
-                <WeeklyCompliance days={weekDays} />
+          <div className="grid grid-cols-1 gap-gutter-xl lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
+            {summary && (
+              <div className="flex min-w-0 flex-col gap-gutter-lg">
+                <section aria-label="Ejercicios hechos por día" className="flex flex-col gap-gutter-sm">
+                  <h2 className="flex items-baseline justify-between text-title-lg text-on-surface">
+                    Ejercicios hechos por día <span className="text-label-sm font-normal text-on-surface-variant">14 días</span>
+                  </h2>
+                  <DailyBars days={days} />
+                </section>
+                <section aria-label="Dolor por sesión" className="flex flex-col gap-gutter-sm">
+                  <h2 className="flex items-baseline justify-between text-title-lg text-on-surface">
+                    Dolor por sesión <span className="text-label-sm font-normal text-on-surface-variant">alerta en 7</span>
+                  </h2>
+                  {painPoints.length > 0 ? <PainChart points={painPoints} /> : <p className="text-body-md text-on-surface-variant">Aún no hay registros del paciente.</p>}
+                </section>
               </div>
             )}
 
-            <div className="flex flex-col gap-gutter-md">
-              <h2 className="font-headline text-title-lg text-on-surface">Sensaciones recientes</h2>
-              <RecentSensations rows={recent} />
-            </div>
-          </section>
-        )}
+            <section id="pauta" aria-label="Pauta domiciliaria" className={`flex min-w-0 flex-col gap-gutter-md ${summary ? '' : 'lg:col-span-2'}`}>
+              <div className="flex flex-wrap items-baseline justify-between gap-gutter-sm">
+                <h2 className="text-title-lg text-on-surface">{isCurrent ? 'Pauta domiciliaria activa' : 'Pauta domiciliaria'}</h2>
+                {current && (
+                  <span className="font-mono text-label-md font-normal text-on-surface-variant">
+                    {formatShortDate(current.start_date)} – {formatShortDate(current.end_date, true)}
+                    {!isCurrent && <span className="ml-2 font-body text-label-md">(programada)</span>}
+                  </span>
+                )}
+              </div>
+              {current ? (
+                <PlanBuilder planId={current.id} items={items} exercises={exercises} todayStatus={isCurrent ? todayStatus : undefined} rates={isCurrent ? rates : undefined} />
+              ) : patient.active ? (
+                <Card className="flex flex-col gap-gutter-md">
+                  <p className="text-body-md text-on-surface-variant">Este paciente aún no tiene una pauta vigente.</p>
+                  <NewPlanForm patientId={patient.id} defaultStart={today} defaultEnd={addDaysISO(today, 27)} />
+                </Card>
+              ) : (
+                <p className="text-body-md text-on-surface-variant">Sin pauta vigente.</p>
+              )}
+            </section>
+          </div>
 
-        <Link href="/pacientes" className="text-label-md text-on-surface-variant hover:text-on-surface lg:hidden">
-          Volver a la lista
-        </Link>
+          {summary && (
+            <>
+              {weekDays.length > 0 && (
+                <section aria-label="Cumplimiento semanal" className="flex flex-col gap-gutter-md">
+                  <h2 className="text-title-lg text-on-surface">Cumplimiento semanal</h2>
+                  <WeeklyCompliance days={weekDays} />
+                </section>
+              )}
+              <section aria-label="Sensaciones recientes" className="flex flex-col gap-gutter-md">
+                <h2 className="text-title-lg text-on-surface">Sensaciones recientes</h2>
+                <RecentSensations rows={recent} />
+              </section>
+            </>
+          )}
+        </div>
       </div>
     </div>
   );

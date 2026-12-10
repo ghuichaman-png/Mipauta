@@ -2,16 +2,18 @@ import { MaterialIcons } from '@expo/vector-icons';
 import { formatDays, formatDose, itemsForDate, treatmentWeek, type Sensation } from '@app/shared';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useRef, useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StatusBar } from 'expo-status-bar';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { EvaScale } from '../../src/components/EvaScale';
 import { HoldTimer } from '../../src/components/HoldTimer';
 import { MediaPlayer } from '../../src/components/MediaPlayer';
 import { PatientGate } from '../../src/components/PatientGate';
 import { SeriesCounter } from '../../src/components/SeriesCounter';
-import { Button, Card, Screen, Text } from '../../src/components/ui';
+import { Button, Screen, Text } from '../../src/components/ui';
+import { doseParts } from '../../src/lib/dose';
 import { usePatient } from '../../src/lib/patientData';
 import type { Snapshot } from '../../src/lib/queries';
-import { colors, radius, spacing } from '../../src/theme';
+import { fonts, radius, spacing, TOUCH, useTheme } from '../../src/theme';
 
 export default function Detalle() {
   const { itemId } = useLocalSearchParams<{ itemId: string }>();
@@ -20,6 +22,7 @@ export default function Detalle() {
 
 function DetalleContent({ snap, itemId }: { snap: Snapshot; itemId: string }) {
   const router = useRouter();
+  const { c } = useTheme();
   const { save } = usePatient();
   const item = snap.items.find((i) => i.id === itemId);
   const existing = snap.completions.find((c) => c.plan_item_id === itemId && c.session_date === snap.today);
@@ -32,7 +35,7 @@ function DetalleContent({ snap, itemId }: { snap: Snapshot; itemId: string }) {
   if (!item) {
     return (
       <Screen>
-        <Text variant="titleLg">No encontramos este ejercicio</Text>
+        <Text variant="displaySm">No encontramos este ejercicio</Text>
         <Button label="Volver" onPress={() => router.back()} />
       </Screen>
     );
@@ -68,78 +71,82 @@ function DetalleContent({ snap, itemId }: { snap: Snapshot; itemId: string }) {
     }
   }
 
+  const dose = doseParts(item);
+  const serieLabel = item.sets ? `Serie ${Math.min(seriesDone + 1, item.sets)} de ${item.sets}` : undefined;
+  const ink = c.onSignal;
+
   return (
-    <Screen>
-      <View style={styles.nav}>
-        <Pressable accessibilityRole="button" accessibilityLabel="Volver a Mi rutina" onPress={() => router.back()} style={styles.back}>
-          <MaterialIcons name="arrow-back" size={20} color={colors.primary} />
-          <Text variant="labelLg" color={colors.primary}>Mi rutina</Text>
-        </Pressable>
-        <Text variant="labelMd" color={colors.onSurfaceVariant}>{`Ejercicio ${index} de ${list.length}`}</Text>
-      </View>
-
-      <View style={{ gap: spacing.xs }}>
-        <View style={styles.row}>
-          <View style={styles.tag}>
-            <Text variant="labelSm" color={colors.primary}>{`${snap.conditionLabel} · Sem. ${week}`}</Text>
+    <Screen scroll={false} padded={false} background={c.signal}>
+      <StatusBar style="dark" />
+      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+        <View style={styles.nav}>
+          <Pressable accessibilityRole="button" accessibilityLabel="Volver a Mi rutina" onPress={() => router.back()} style={styles.back}>
+            <MaterialIcons name="arrow-back" size={22} color={ink} />
+            <Text variant="labelLg" color={ink}>Volver</Text>
+          </Pressable>
+          <View style={[styles.pill, { backgroundColor: c.ink }]}>
+            <Text variant="labelSm" color={c.onInk}>{`Ejercicio ${index} de ${list.length}`}</Text>
           </View>
-          <Text variant="labelSm" color={colors.onSurfaceVariant}>{formatDays(item.schedule.days)}</Text>
         </View>
-        <Text variant="displayMobile">{item.exercise.title}</Text>
-        <Text variant="monoMd" color={colors.onSurfaceVariant}>{formatDose(item)}</Text>
-      </View>
 
-      <MediaPlayer exercise={item.exercise} />
+        <MediaPlayer exercise={item.exercise} label={serieLabel} />
 
-      {item.sets || item.hold_seconds ? (
-        <Card style={{ gap: spacing.md }}>
-          {item.sets ? <SeriesCounter sets={item.sets} done={seriesDone} onToggle={setSeriesDone} /> : null}
-          {item.hold_seconds ? <HoldTimer seconds={item.hold_seconds} /> : null}
-        </Card>
-      ) : null}
-
-      <Card style={{ gap: spacing.sm }}>
-        <Text variant="titleMd">{snap.trainer ? `Indicaciones de ${trainer}` : 'Indicaciones de tu tratante'}</Text>
-        {steps.map((s, i) => (
-          <Text key={i} variant="bodyMd" color={colors.onSurfaceVariant}>{`${i + 1}. ${s}`}</Text>
-        ))}
-        {item.exercise.description ? <Text variant="bodyMd" color={colors.onSurfaceVariant}>{item.exercise.description}</Text> : null}
-        {item.notes ? <Text variant="bodyMd" color={colors.onSurface}>{item.notes}</Text> : null}
-        <View style={styles.warn}>
-          <MaterialIcons name="info" size={18} color={colors.onWarningContainer} />
-          <Text variant="bodyMd" color={colors.onWarningContainer} style={{ flex: 1 }}>Detente si el dolor supera EVA 5</Text>
+        <View style={{ gap: 4 }}>
+          <Text variant="labelSm" color={ink}>
+            {[`${snap.conditionLabel} · Sem. ${week}`, formatDays(item.schedule.days)].join(' · ')}
+          </Text>
+          <Text variant="displayMd" color={ink}>{item.exercise.title}</Text>
         </View>
-      </Card>
 
-      <Card style={{ gap: spacing.md }}>
-        <Text variant="titleMd">Registrar sensación</Text>
-        <EvaScale value={pain} onChange={setPain} disabled={saving || !scheduledToday} />
-        {!scheduledToday ? (
-          <Text variant="bodyMd" color={colors.onSurfaceVariant}>Este ejercicio no está programado para hoy.</Text>
+        <View style={styles.dose}>
+          <Text variant="displayHuge" color={ink} accessibilityLabel={`Dosis: ${formatDose(item)}`}>{dose.big}</Text>
+          {dose.small ? <Text variant="labelMd" color={ink} style={{ paddingBottom: 14, flexShrink: 1 }}>{dose.small}</Text> : null}
+        </View>
+
+        {item.sets ? <SeriesCounter sets={item.sets} done={seriesDone} onToggle={setSeriesDone} /> : null}
+        {item.hold_seconds ? <HoldTimer seconds={item.hold_seconds} /> : null}
+
+        {steps.length > 0 || item.exercise.description || item.notes ? (
+          <View style={[styles.notes, { borderTopColor: c.ink }]}>
+            <Text variant="labelLg" color={ink}>{snap.trainer ? `Indicaciones de ${trainer}` : 'Indicaciones de tu tratante'}</Text>
+            {steps.map((st, i) => (
+              <Text key={i} variant="bodyMd" color={ink}>{`${i + 1}. ${st}`}</Text>
+            ))}
+            {item.exercise.description ? <Text variant="bodyMd" color={ink}>{item.exercise.description}</Text> : null}
+            {item.notes ? <Text variant="bodyMd" color={ink} style={{ fontFamily: fonts.bodySemi }}>{item.notes}</Text> : null}
+          </View>
         ) : null}
-        {error ? <Text variant="bodyMd" color={colors.error} accessibilityRole="alert">{error}</Text> : null}
+
+        <EvaScale value={pain} onChange={setPain} disabled={saving || !scheduledToday} outline={c.ink} />
+        <Text variant="labelMd" color={ink}>Detente si el dolor supera 5.</Text>
+        {!scheduledToday ? <Text variant="bodyMd" color={ink}>Este ejercicio no está programado para hoy.</Text> : null}
+        {error ? (
+          <View style={[styles.error, { backgroundColor: c.ink }]} accessibilityRole="alert">
+            <Text variant="bodyMd" color={c.onInk}>{error}</Text>
+          </View>
+        ) : null}
+      </ScrollView>
+
+      <View style={styles.footer}>
         <Button
-          label={existing?.status === 'hecho' ? 'Actualizar registro' : 'Completar ejercicio'}
+          kind="dark"
+          label={existing?.status === 'hecho' ? 'Actualizar registro' : 'Terminar ejercicio'}
           onPress={complete}
           loading={saving}
           disabled={!scheduledToday}
         />
-      </Card>
+      </View>
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
+  content: { padding: spacing.pageMargin, paddingBottom: spacing.lg, gap: spacing.md },
   nav: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  back: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 44 },
-  row: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  tag: { paddingHorizontal: 10, paddingVertical: 2, borderRadius: radius.full, backgroundColor: colors.surfaceLow },
-  warn: {
-    flexDirection: 'row',
-    gap: spacing.sm,
-    alignItems: 'flex-start',
-    backgroundColor: colors.warningContainer,
-    borderRadius: radius.sm,
-    padding: spacing.sm,
-  },
+  back: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: TOUCH, paddingRight: spacing.sm },
+  pill: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: radius.full },
+  dose: { flexDirection: 'row', alignItems: 'flex-end', gap: 12 },
+  notes: { gap: spacing.sm, borderTopWidth: 2, paddingTop: spacing.md },
+  error: { borderRadius: radius.md, padding: spacing.sm },
+  footer: { padding: 12 },
 });

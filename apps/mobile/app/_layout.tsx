@@ -1,13 +1,10 @@
 import {
-  FiraCode_500Medium,
-  FiraCode_600SemiBold,
-} from '@expo-google-fonts/fira-code';
-import {
-  InstrumentSans_400Regular,
-  InstrumentSans_500Medium,
-  InstrumentSans_600SemiBold,
-} from '@expo-google-fonts/instrument-sans';
-import { Manrope_600SemiBold, Manrope_700Bold } from '@expo-google-fonts/manrope';
+  Archivo_400Regular,
+  Archivo_500Medium,
+  Archivo_600SemiBold,
+  Archivo_800ExtraBold,
+} from '@expo-google-fonts/archivo';
+import { BigShouldersDisplay_900Black } from '@expo-google-fonts/big-shoulders-display';
 import { useFonts } from 'expo-font';
 import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
@@ -17,21 +14,20 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AppStateProvider, useAppState } from '../src/lib/appState';
 import { PatientDataProvider } from '../src/lib/patientData';
 import { configureNotifications } from '../src/lib/reminders';
-import { colors } from '../src/theme';
+import { useTheme } from '../src/theme';
 
 SplashScreen.preventAutoHideAsync().catch(() => undefined);
 configureNotifications();
 
 function Gate() {
   const { phase } = useAppState();
+  const { c } = useTheme();
   const [fontsLoaded] = useFonts({
-    Manrope_600SemiBold,
-    Manrope_700Bold,
-    InstrumentSans_400Regular,
-    InstrumentSans_500Medium,
-    InstrumentSans_600SemiBold,
-    FiraCode_500Medium,
-    FiraCode_600SemiBold,
+    BigShouldersDisplay_900Black,
+    Archivo_400Regular,
+    Archivo_500Medium,
+    Archivo_600SemiBold,
+    Archivo_800ExtraBold,
   });
   const ready = fontsLoaded && phase !== 'loading';
 
@@ -43,7 +39,7 @@ function Gate() {
 
   return (
     <PatientDataProvider enabled={phase === 'ready'}>
-      <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.background } }}>
+      <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: c.bg } }}>
         <Stack.Protected guard={phase === 'unlinked'}>
           <Stack.Screen name="vincular" />
         </Stack.Protected>
@@ -63,10 +59,11 @@ function Gate() {
 }
 
 export default function RootLayout() {
+  const { isDark } = useTheme();
   return (
     <SafeAreaProvider>
       <AppStateProvider>
-        <StatusBar style="dark" />
+        <StatusBar style={isDark ? 'light' : 'dark'} />
         <Gate />
       </AppStateProvider>
     </SafeAreaProvider>
