@@ -42,3 +42,12 @@ describe('parseVideoLink', () => {
     }
   });
 });
+
+import { videoThumbnail } from './media';
+describe('videoThumbnail', () => {
+  it('YouTube da su miniatura; Drive y basura, null', () => {
+    expect(videoThumbnail('https://youtu.be/abc123XYZ_-')).toBe('https://i.ytimg.com/vi/abc123XYZ_-/hqdefault.jpg');
+    expect(videoThumbnail('https://drive.google.com/file/d/1AbC_dEf-123/view')).toBeNull();
+    expect(videoThumbnail('nada')).toBeNull();
+  });
+});

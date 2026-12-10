@@ -1,0 +1,675 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MiPauta: sistema Entrenamiento</title>
+<meta name="claude:search" content="Sistema de diseño interactivo de MiPauta, app de ejercicios de rehabilitación en casa, en la dirección Entrenamiento. Permite cambiar en vivo entre tres paletas (Señal, Cobalto, Magenta) y tres pares tipográficos, y ver colores, tipografía, ilustraciones de ejercicios, componentes y pantallas del paciente y del panel clínico.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@700;900&family=Archivo:wght@400;500;600;800&family=Barlow+Condensed:wght@600;800&family=Barlow:wght@400;500;600;800&family=Unbounded:wght@600;800&family=Onest:wght@400;500;600;800&display=swap" rel="stylesheet">
+<style>
+/*
+VOICE: libro de marca de un producto deportivo serio; seguro, directo, sin adornos.
+IDEA: la pizarra de sesión de un equipo: franjas, marcador, siluetas con flecha de movimiento.
+PICTURE: el teléfono "Sesión de hoy" en el primer pantallazo; las siluetas con su trayectoria.
+COLOUR and TYPE: tres paletas y tres pares tipográficos intercambiables en vivo vía variables.
+LAYOUT: barra de control fija; bandas alternas oscuras y claras; contenido a 1240 px.
+*/
+:root{color-scheme:light}
+/* ---------- palettes ---------- */
+[data-pal=senal]{--p:#FF5B1F;--p-ink:#131B34;--p-soft:#FFE3D6;--ink:#131B34;--ink2:#1E2A4E;--ink3:#34426E;--go:#1FC07A;--go-fg:#0A7F4C;--go-soft:#D3F5E4;--sur:#F3F5F9;--sur2:#E6EAF2;--line:#D6DCE7;--mute:#5B6581;--on-dark:#B4BDD4;--hot:#E3262F;--hot-soft:#FDE0E1;--warn:#F2B21B}
+[data-pal=cobalto]{--p:#2F4DFF;--p-ink:#FFFFFF;--p-soft:#E1E6FF;--ink:#0D1431;--ink2:#18224F;--ink3:#2C3A75;--go:#22C99A;--go-fg:#0A7F60;--go-soft:#D2F5EA;--sur:#F2F4FB;--sur2:#E3E7F6;--line:#D3D9EE;--mute:#596285;--on-dark:#AEB6D6;--hot:#F2443A;--hot-soft:#FDE1DF;--warn:#F4B419}
+[data-pal=magenta]{--p:#E0245E;--p-ink:#FFFFFF;--p-soft:#FCE0E9;--ink:#1B1026;--ink2:#2B1C3D;--ink3:#45325C;--go:#17BE9C;--go-fg:#087C66;--go-soft:#D0F3EA;--sur:#F7F3F6;--sur2:#EEE5EC;--line:#E0D4DD;--mute:#6C5F74;--on-dark:#C2B5CC;--hot:#F06A12;--hot-soft:#FDE6D6;--warn:#F2B21B}
+/* ---------- type pairs ---------- */
+[data-type=hombros]{--fd:'Big Shoulders Display',Impact,sans-serif;--fd-w:900;--fd-ls:.005em;--fd-lh:.84;--k:1;--ft:'Archivo',system-ui,sans-serif}
+[data-type=barlow]{--fd:'Barlow Condensed','Arial Narrow',sans-serif;--fd-w:800;--fd-ls:-.012em;--fd-lh:.86;--k:.93;--ft:'Barlow',system-ui,sans-serif}
+[data-type=unbounded]{--fd:'Unbounded',system-ui,sans-serif;--fd-w:800;--fd-ls:-.035em;--fd-lh:.95;--k:.6;--ft:'Onest',system-ui,sans-serif}
+
+*{box-sizing:border-box;margin:0;padding:0;min-width:0}
+body{font:16px/1.55 var(--ft);background:var(--sur);color:var(--ink);overflow-x:clip;transition:background .3s}
+.d{font-family:var(--fd);font-weight:var(--fd-w);letter-spacing:var(--fd-ls);line-height:var(--fd-lh);font-variant-numeric:tabular-nums}
+.in{max-width:1240px;margin:0 auto}
+.band{padding:clamp(40px,6vw,88px) max(5vw,16px)}
+.dark{background:var(--ink);color:#fff}
+.sec-t{font-size:calc(var(--k)*64px)}
+.sec-l{max-width:62ch;margin-top:14px;font-size:17px;color:var(--mute)}
+.dark .sec-l{color:var(--on-dark)}
+
+/* control bar */
+.ctl{position:sticky;top:0;z-index:20;background:color-mix(in srgb,var(--ink) 94%,transparent);backdrop-filter:blur(10px);color:#fff;padding:10px max(5vw,16px)}
+.ctl .in{display:flex;gap:18px 28px;align-items:center;flex-wrap:wrap}
+.ctl .brand{font-size:calc(var(--k)*30px);margin-right:auto}
+.ctl .grp{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.ctl .grp > span{font-size:13px;color:var(--on-dark);margin-right:4px}
+.ctl button{font:600 14px var(--ft);color:#fff;background:transparent;border:1.5px solid var(--ink3);border-radius:999px;padding:8px 14px;cursor:pointer;min-height:40px;display:flex;gap:8px;align-items:center}
+.ctl button[aria-pressed=true]{background:#fff;color:var(--ink);border-color:#fff}
+.ctl button i{width:14px;height:14px;border-radius:50%;display:inline-block}
+button:focus-visible,.ctl button:focus-visible{outline:3px solid var(--warn);outline-offset:2px}
+
+/* hero */
+.hero .in{display:grid;grid-template-columns:minmax(0,1.15fr) 340px;gap:48px;align-items:center}
+.hero h1{font-size:calc(var(--k)*176px);color:#fff}
+.hero h1 b{color:var(--p);font-weight:inherit}
+.hero .tag{font-size:calc(var(--k)*44px);margin-top:18px;color:#fff}
+.hero p{max-width:52ch;margin-top:18px;color:var(--on-dark);font-size:17px}
+.hero .facts{display:flex;gap:36px;margin-top:30px;flex-wrap:wrap}
+.hero .facts b{display:block;font-size:calc(var(--k)*48px);color:var(--p)}
+.hero .facts span{font-size:14px;color:var(--on-dark)}
+@media(max-width:900px){.hero .in{grid-template-columns:1fr}.hero .phone{margin:0 auto}}
+
+/* phones */
+.phone{width:340px;height:720px;border-radius:46px;overflow:hidden;position:relative;background:#fff;color:var(--ink);border:10px solid #05070e;box-shadow:0 30px 60px -20px rgba(0,0,0,.45);flex-shrink:0}
+.notch{position:absolute;top:8px;left:50%;transform:translateX(-50%);width:96px;height:26px;border-radius:14px;background:#05070e;z-index:5}
+.sb{height:44px;display:flex;justify-content:space-between;align-items:center;padding:0 24px;font-size:13px;font-weight:600}
+.tb{position:absolute;left:10px;right:10px;bottom:10px;display:flex;justify-content:space-around;padding:10px 6px;font-size:12px;font-weight:600;border-radius:20px;background:var(--ink);color:var(--on-dark)}
+.tb span{display:flex;flex-direction:column;align-items:center;gap:5px}
+.tb span::before{content:'';width:24px;height:4px;border-radius:2px;background:transparent}
+.tb .on{color:#fff}.tb .on::before{background:var(--p)}
+/* hoy */
+.sbw{background:var(--ink);color:#fff}
+.hh{background:var(--ink);color:#fff;padding:0 20px 18px;display:flex;justify-content:space-between;align-items:flex-end}
+.hh small{font-size:14px;color:var(--on-dark);display:block;margin-bottom:6px}
+.hh h3{font-size:calc(var(--k)*50px)}
+.hh .cnt{text-align:right}
+.hh .cnt b{font-size:calc(var(--k)*64px);color:var(--p)}
+.hh .cnt span{display:block;font-size:13px;color:var(--on-dark);margin-top:4px}
+.strip{display:grid;grid-template-columns:minmax(0,1fr) 104px;align-items:center;padding-left:20px;height:100px;position:relative;overflow:hidden;border-bottom:2px solid #fff}
+.strip .k{font-size:calc(var(--k)*56px)}
+.strip b{display:block;font-size:16px;line-height:1.15;font-weight:600;margin-top:6px}
+.strip span{font-size:13px}
+.strip .fig{display:grid;place-items:center;height:100%}
+.strip.done{background:var(--ink2);color:var(--on-dark)}
+.strip.done .k{color:var(--go)}
+.strip.now{background:var(--p);color:var(--p-ink);height:136px}
+.strip.now .k{font-size:calc(var(--k)*78px)}
+.strip.todo{background:var(--sur);color:var(--ink)}
+.stamp{position:absolute;right:100px;top:14px;font-size:12px;font-weight:800;color:var(--go);border:2px solid var(--go);border-radius:6px;padding:1px 7px;transform:rotate(-5deg)}
+/* ejercicio */
+.exo{background:var(--p);color:var(--p-ink);height:100%;position:relative}
+.exo .top{display:flex;justify-content:space-between;padding:0 18px;font-size:14px;font-weight:600}
+.exo .top .v{background:var(--ink);color:#fff;border-radius:999px;padding:6px 12px}
+.exo .fig{display:grid;place-items:center;margin-top:4px}
+.exo h3{font-size:calc(var(--k)*44px);padding:0 20px}
+.exo .dose{display:flex;align-items:flex-end;gap:12px;padding:0 20px;margin-top:4px}
+.exo .dose .d{font-size:calc(var(--k)*124px)}
+.exo .dose small{font-size:14px;font-weight:600;line-height:1.25;padding-bottom:12px}
+.sets{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;padding:10px 20px 0}
+.sets span{height:52px;border-radius:12px;border:2px solid currentColor;display:grid;place-items:center;font-weight:800;font-size:14px}
+.sets span.on{background:var(--ink);border-color:var(--ink);color:#fff}
+.eva{padding:12px 20px 0}
+.eva h4{font-size:14px;font-weight:800}
+.scale{display:grid;grid-template-columns:repeat(11,1fr);gap:3px;margin-top:6px}
+.scale span{height:38px;border-radius:8px;display:grid;place-items:center;font-size:14px;font-weight:800;color:#fff;font-variant-numeric:tabular-nums}
+.scale span.sel{outline:3px solid var(--ink);outline-offset:2px}
+.exo .scale span{opacity:.95}
+.cta{position:absolute;left:12px;right:12px;bottom:12px;background:var(--ink);color:#fff;border-radius:18px;padding:17px;text-align:center;font-weight:800;font-size:17px}
+/* progreso */
+.pro{background:var(--ink);color:#fff;height:100%;padding:0 20px}
+.pro small{font-size:14px;color:var(--on-dark)}
+.pro h3{font-size:calc(var(--k)*50px);margin-top:4px}
+.pro .pct{font-size:calc(var(--k)*200px);color:var(--go);margin-top:14px;display:flex;align-items:flex-start}
+.pro .pct sup{font-size:.32em;margin-top:.2em}
+.pro .dl{font-size:15px;font-weight:600;margin-top:8px}
+.pro .dl b{color:var(--go)}
+.board{display:grid;grid-template-columns:repeat(14,1fr);gap:3px;margin-top:20px;align-items:end;height:84px}
+.board i{display:block;border-radius:3px;background:var(--go)}
+.board i.m{background:var(--ink3)}
+.board-l{display:flex;justify-content:space-between;font-size:12px;color:var(--on-dark);margin-top:6px}
+.pro .two{display:grid;grid-template-columns:1fr 1fr;margin-top:16px;border-top:2px solid var(--ink3)}
+.pro .two div{padding-top:12px}
+.pro .two b{font-size:calc(var(--k)*56px);display:block}
+.pro .two span{font-size:13px;color:var(--on-dark)}
+/* pin */
+.pin{background:var(--ink);color:#fff;height:100%;padding:0 24px;text-align:center}
+.pin .logo{font-size:calc(var(--k)*40px);margin-top:46px}
+.pin .logo b{color:var(--p);font-weight:inherit}
+.pin p{color:var(--on-dark);margin-top:10px}
+.dots{display:flex;gap:14px;justify-content:center;margin-top:28px}
+.dots i{width:18px;height:18px;border-radius:50%;border:2.5px solid var(--on-dark)}
+.dots i.f{background:var(--p);border-color:var(--p)}
+.keys{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:34px}
+.keys span{height:62px;border-radius:18px;background:var(--ink2);display:grid;place-items:center;font-size:calc(var(--k)*36px)}
+.keys span.g{background:transparent;font-family:var(--ft);font-size:14px;font-weight:600;color:var(--on-dark)}
+
+/* color section */
+.pal-main{display:grid;grid-template-columns:2fr 1fr 1fr;grid-template-rows:200px 120px;gap:8px;margin-top:36px}
+.sw{border-radius:18px;padding:16px 18px;display:flex;flex-direction:column;justify-content:space-between;font-size:14px}
+.sw b{font-size:calc(var(--k)*34px);font-family:var(--fd);font-weight:var(--fd-w);letter-spacing:var(--fd-ls);line-height:1}
+.sw code{font:600 13px var(--ft);opacity:.85}
+.sw .ct{font-size:12px;opacity:.85}
+.pal-main .s1{grid-row:span 2}
+.ramp{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px;margin-top:8px}
+.ramp div{height:84px;border-radius:14px;padding:10px 12px;font-size:12px;display:flex;flex-direction:column;justify-content:flex-end}
+.ramp b{font-size:13px}
+.choices{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px;margin-top:40px}
+.choice{border-radius:20px;overflow:hidden;cursor:pointer;border:2px solid transparent;text-align:left;background:#fff;font:inherit;color:inherit;padding:0}
+.choice[aria-pressed=true]{border-color:var(--ink);box-shadow:0 0 0 2px var(--ink)}
+.choice .vis{height:150px;display:grid;grid-template-columns:2fr 1fr;}
+.choice .vis div{display:flex;align-items:flex-end;padding:12px 14px;font-size:44px;color:#fff;font-family:'Big Shoulders Display',Impact;font-weight:900;line-height:.85}
+.choice .txt{padding:14px 16px 16px}
+.choice .txt b{font-size:17px}
+.choice .txt p{font-size:14px;color:var(--mute);margin-top:4px;line-height:1.45}
+
+/* type section */
+.spec{margin-top:36px;display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:40px}
+.ts{border-top:2px solid var(--ink);padding:14px 0 18px;display:grid;grid-template-columns:120px minmax(0,1fr);gap:16px;align-items:baseline}
+.ts small{font-size:13px;color:var(--mute);line-height:1.35}
+.ts small b{display:block;color:var(--ink);font-size:14px}
+.glyphs{font-size:calc(var(--k)*92px);word-break:break-all}
+.tchoice .vis{height:150px;background:var(--ink);color:#fff;padding:16px;display:flex;flex-direction:column;justify-content:flex-end}
+
+/* illustration */
+.figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:12px;margin-top:36px}
+.figc{border-radius:20px;overflow:hidden}
+.figc .art{height:210px;display:grid;place-items:center}
+.figc .cap{padding:12px 16px 16px;font-size:14px}
+.figc .cap b{display:block;font-size:16px}
+.rules{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px 32px;margin-top:28px;font-size:15px}
+.rules b{display:block}
+
+/* media */
+.media{display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:16px;margin-top:36px}
+.mc{background:#fff;border-radius:20px;overflow:hidden;color:var(--ink)}
+.mc .lab{padding:12px 16px 16px;font-size:14px;color:var(--mute)}
+.mc .lab b{display:block;color:var(--ink);font-size:16px}
+.ph svg{display:block;width:100%;height:auto}
+.mstrip{display:grid;grid-template-columns:minmax(0,1fr) 150px;height:136px;position:relative;overflow:hidden}
+.mstrip .t{padding:16px 0 0 20px}
+.mstrip .k{font-size:calc(var(--k)*78px)}
+.mstrip b{display:block;font-size:16px;font-weight:600;margin-top:6px}
+.mstrip .ph{height:136px;position:relative}
+.mstrip .ph svg{height:136px;width:182px;position:absolute;right:0}
+.mstrip .ph::before{content:'';position:absolute;inset:0;z-index:1;background:linear-gradient(90deg,var(--sbg) 0%,transparent 45%)}
+.mstrip.now{background:var(--p);color:var(--p-ink);--sbg:var(--p)}
+.mstrip.done{background:var(--ink2);color:var(--on-dark);--sbg:var(--ink2);height:100px}
+.mstrip.done .k{color:var(--go);font-size:calc(var(--k)*56px)}
+.mstrip.done .ph,.mstrip.done .ph svg{height:100px}
+.vidbox{position:relative}
+.vidbox .ctl2{position:absolute;left:0;right:0;bottom:0;padding:44px 14px 12px;background:linear-gradient(transparent,rgba(19,27,52,.85));color:#fff;display:flex;align-items:center;gap:12px;font-size:13px;font-weight:600}
+.vidbox .pl{width:46px;height:46px;border-radius:50%;background:var(--p);display:grid;place-items:center;flex-shrink:0}
+.vidbox .bar{flex:1;height:5px;border-radius:3px;background:rgba(255,255,255,.3);position:relative}
+.vidbox .bar i{position:absolute;left:0;top:0;bottom:0;width:38%;background:var(--p);border-radius:3px}
+.vidbox .pill{position:absolute;left:12px;top:12px;background:var(--ink);color:#fff;border-radius:999px;padding:5px 12px;font-size:13px;font-weight:800}
+.libc{display:grid;grid-template-columns:150px minmax(0,1fr);align-items:stretch}
+.libc .ph svg{height:100%;width:100%;object-fit:cover}
+.libc .tx{padding:14px 16px}
+.libc .tx .d{font-size:calc(var(--k)*34px)}
+.frame{aspect-ratio:4/3;background:var(--sur);display:grid;place-items:center;color:var(--ink)}
+
+/* components */
+.comp{display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:16px;margin-top:36px}
+.cbox{background:#fff;border-radius:20px;padding:22px}
+.cbox h4{font-size:13px;color:var(--mute);font-weight:600;margin-bottom:14px}
+.cbox .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.btn{font:800 16px var(--ft);border-radius:14px;padding:0 20px;height:52px;display:inline-flex;align-items:center;border:0}
+.btn.pri{background:var(--ink);color:#fff}.btn.acc{background:var(--p);color:var(--p-ink)}.btn.sec{background:transparent;color:var(--ink);box-shadow:inset 0 0 0 2px var(--ink)}.btn.sm{height:40px;font-size:14px;padding:0 14px;border-radius:10px}.btn.dan{background:var(--hot-soft);color:var(--hot)}
+.fld{display:flex;flex-direction:column;gap:6px;font-size:14px;font-weight:600}
+.fld .box{height:52px;border-radius:12px;background:var(--sur);padding:0 14px;display:flex;align-items:center;font-weight:400;color:var(--mute);font-size:16px;box-shadow:inset 0 0 0 1.5px var(--line)}
+.fld .box.f{box-shadow:inset 0 0 0 2.5px var(--ink);color:var(--ink);background:#fff}
+.fld .hint{font-weight:400;font-size:13px;color:var(--mute)}
+.fld .box.err{box-shadow:inset 0 0 0 2.5px var(--hot)}
+.fld .hint.err{color:var(--hot)}
+.chip{border-radius:999px;padding:7px 14px;font-size:14px;font-weight:600;background:var(--sur);box-shadow:inset 0 0 0 1.5px var(--line)}
+.chip.on{background:var(--ink);color:#fff;box-shadow:none}
+.bdg{border-radius:7px;padding:3px 9px;font-size:13px;font-weight:800;white-space:nowrap}
+.bdg.go{background:var(--go-soft);color:#0b5a3a}.bdg.p{background:var(--p);color:var(--p-ink)}.bdg.hot{background:var(--hot);color:#fff}.bdg.w{background:#FFF1C9;color:#6b4c00}.bdg.n{background:var(--sur2);color:var(--mute)}
+.toast{background:var(--ink);color:#fff;border-radius:16px;padding:14px 16px;display:flex;gap:12px;align-items:center;font-size:15px}
+.toast i{width:30px;height:30px;border-radius:50%;background:var(--go);display:grid;place-items:center;flex-shrink:0}
+.banner{border-radius:14px;padding:14px 16px;display:flex;gap:14px;align-items:center;font-size:15px;background:var(--hot-soft);box-shadow:inset 5px 0 0 var(--hot)}
+.banner .d{font-size:calc(var(--k)*40px);color:var(--hot)}
+.empty{border-radius:16px;border:2px dashed var(--line);padding:22px;text-align:center}
+.empty .d{font-size:calc(var(--k)*40px)}
+.empty p{font-size:14px;color:var(--mute);margin:6px 0 12px}
+.kpi{border-top:3px solid var(--ink);padding-top:10px}
+.kpi .d{font-size:calc(var(--k)*72px)}
+.kpi small{font-size:13px;color:var(--mute);display:block;margin-top:4px}
+.kpi em{font-style:normal;font-size:13px;font-weight:800;color:#0b5a3a;background:var(--go-soft);padding:2px 7px;border-radius:6px;margin-left:6px}
+.tokens{display:flex;gap:16px;flex-wrap:wrap;align-items:flex-end}
+.tokens div{text-align:center;font-size:12px;color:var(--mute)}
+.tokens i{display:block;background:var(--p);margin:0 auto 6px}
+
+/* desk */
+.desk{background:#fff;border-radius:20px;overflow:hidden;margin-top:28px;color:var(--ink);box-shadow:0 30px 60px -30px rgba(0,0,0,.35)}
+.nav{display:flex;align-items:center;gap:4px;padding:0 26px;background:var(--ink);color:var(--on-dark);font-size:15px;font-weight:600;flex-wrap:wrap}
+.nav .brand{font-size:calc(var(--k)*32px);color:#fff;margin-right:24px;padding:12px 0}
+.nav .brand b{color:var(--p);font-weight:inherit}
+.nav a{padding:18px 14px}
+.nav a.on{color:#fff;box-shadow:inset 0 -4px 0 var(--p)}
+.nav em{font-style:normal;background:var(--hot);color:#fff;border-radius:6px;padding:0 6px;font-size:12px;margin-left:5px;font-weight:800}
+.nav .me{margin-left:auto;display:flex;gap:10px;align-items:center;font-size:14px}
+.nav .me i{width:32px;height:32px;border-radius:50%;background:var(--ink3);display:grid;place-items:center;font-style:normal;color:#fff;font-size:13px}
+.fh{background:var(--p);color:var(--p-ink);padding:26px 30px;display:flex;justify-content:space-between;align-items:flex-end;flex-wrap:wrap;gap:16px}
+.fh h3{font-size:calc(var(--k)*96px)}
+.fh .meta{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.fh .meta span{background:color-mix(in srgb,var(--ink) 14%,transparent);border-radius:8px;padding:4px 10px;font-size:14px;font-weight:600}
+.fh .act{display:flex;gap:8px}
+.fm{padding:26px 30px 32px}
+.kp{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:24px}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:36px;margin-top:30px}
+.two h4{font-size:15px;font-weight:800;margin-bottom:12px;display:flex;justify-content:space-between}
+.two h4 span{font-weight:500;color:var(--mute);font-size:13px}
+.wk{display:grid;grid-template-columns:repeat(14,1fr);gap:4px;align-items:end;height:130px}
+.wk .c{display:flex;flex-direction:column;gap:3px}
+.wk i{display:block;height:24px;border-radius:4px;background:var(--ink)}
+.wk i.m{background:transparent;box-shadow:inset 0 0 0 2px var(--line)}
+.wk i.e{background:var(--go)}
+.wkl{display:grid;grid-template-columns:repeat(14,1fr);gap:4px;font-size:11px;color:var(--mute);text-align:center;margin-top:6px}
+.pl .pi{display:grid;grid-template-columns:76px 82px minmax(0,1fr) 60px;gap:14px;align-items:center;padding:8px 0;border-bottom:1.5px solid var(--sur2)}
+.pl .pi .d{font-size:calc(var(--k)*36px)}
+.pl .th{height:56px;border-radius:10px;background:var(--sur);display:grid;place-items:center}
+.pl .pi b{font-size:calc(var(--k)*34px)}
+.painf{position:relative;height:130px}
+.painf svg{position:absolute;inset:0;width:100%;height:100%}
+.lr{display:grid;grid-template-columns:120px minmax(0,1fr) 100px 200px 80px 170px;gap:14px;align-items:center;padding:12px 0;border-bottom:1.5px solid var(--sur2);font-size:15px}
+.lr.h{font-size:13px;color:var(--mute);border-bottom:3px solid var(--ink);padding:8px 0}
+.lr .n{font-size:calc(var(--k)*42px)}
+.lr .code{font-weight:800}
+.lr.hot{background:linear-gradient(90deg,var(--hot-soft),#fff 60%)}
+.spark{display:flex;gap:2px;height:28px;align-items:flex-end}
+.spark i{flex:1;background:var(--ink);border-radius:2px;display:block}
+.spark i.m{background:var(--sur2);height:5px!important}
+.scroll{overflow-x:auto}
+.scroll > div{min-width:860px}
+
+/* voice + motion */
+.vm{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:36px;margin-top:36px}
+.say{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px;font-size:15px}
+.say div{border-radius:12px;padding:12px 14px;font-weight:600}
+.say .y{background:var(--go-soft);color:#08331F}.say .n{background:var(--ink2);color:var(--on-dark);text-decoration:line-through;text-decoration-color:var(--hot);text-decoration-thickness:2px;font-weight:500}
+
+/* ---------- modo claro (pantallas del producto) ---------- */
+[data-theme=light] .phone{background:#fff}
+[data-theme=light] .sbw,[data-theme=light] .hh{background:#fff;color:var(--ink)}
+[data-theme=light] .hh small,[data-theme=light] .hh .cnt span{color:var(--mute)}
+[data-theme=light] .strip{border-bottom-color:#fff}
+[data-theme=light] .strip.done{background:var(--sur);color:var(--mute)}
+[data-theme=light] .strip.done .k{color:var(--go-fg)}
+[data-theme=light] .strip.done .fig{color:var(--line)}
+[data-theme=light] .stamp{color:var(--go-fg);border-color:var(--go-fg)}
+[data-theme=light] .strip.todo{background:#fff;color:var(--ink);box-shadow:inset 0 2px 0 var(--sur2)}
+[data-theme=light] .tb{background:#fff;color:var(--mute);box-shadow:0 0 0 1.5px var(--line),0 10px 24px -10px rgba(0,0,0,.25)}
+[data-theme=light] .tb .on{color:var(--ink)}
+[data-theme=light] .pro,[data-theme=light] .pin{background:#fff;color:var(--ink)}
+[data-theme=light] .pro small,[data-theme=light] .pro .two span,[data-theme=light] .board-l,[data-theme=light] .pin p,[data-theme=light] .keys span.g{color:var(--mute)}
+[data-theme=light] .pro .pct,[data-theme=light] .pro .dl b{color:var(--go-fg)}
+[data-theme=light] .board i.m{background:var(--sur2)}
+[data-theme=light] .pro .two{border-color:var(--sur2)}
+[data-theme=light] .keys span{background:var(--sur)}
+[data-theme=light] .dots i{border-color:var(--line)}
+[data-theme=light] .nav{background:#fff;color:var(--mute);box-shadow:inset 0 -1.5px 0 var(--line)}
+[data-theme=light] .nav .brand,[data-theme=light] .nav a.on{color:var(--ink)}
+[data-theme=light] .nav .me i{background:var(--sur2);color:var(--ink)}
+/* ---------- modo oscuro (pantallas del producto) ---------- */
+[data-theme=dark] .phone{background:var(--ink)}
+[data-theme=dark] .strip{border-bottom-color:var(--ink)}
+[data-theme=dark] .strip.todo{background:var(--ink3);color:#fff}
+[data-theme=dark] .strip.done .fig{color:var(--ink3)}
+[data-theme=dark] .desk{background:var(--ink2);color:#fff;--mute:var(--on-dark);--sur:var(--ink3);--sur2:var(--ink3);--line:var(--ink3)}
+[data-theme=dark] .desk .kpi{border-top-color:var(--on-dark)}
+[data-theme=dark] .desk .wk i:not(.m):not(.e),[data-theme=dark] .desk .spark i:not(.m){background:var(--on-dark)}
+[data-theme=dark] .desk .lr.h{border-bottom-color:var(--on-dark)}
+[data-theme=dark] .desk .lr.hot{background:linear-gradient(90deg,color-mix(in srgb,var(--hot) 25%,transparent),transparent 60%)}
+[data-theme=dark] .desk .btn.pri,[data-theme=dark] .desk .chip.on{background:#fff;color:var(--ink)}
+[data-theme=dark] .desk .bdg.n{color:#fff}
+[data-theme=dark] .desk .painf,[data-theme=dark] .desk .pl .th{color:#fff}
+[data-theme=dark] .nav{background:var(--ink)}
+.strip .fig,.pl .th{color:var(--ink)}
+.painf{color:var(--ink)}
+.motion{display:flex;flex-direction:column;gap:12px;margin-top:10px}
+.motion div{display:grid;grid-template-columns:120px 1fr;gap:12px;font-size:15px;border-top:1.5px solid var(--ink3);padding-top:10px}
+.motion b{color:var(--p)}
+.demo{margin-top:18px;display:flex;gap:6px}
+.demo button{flex:1;height:56px;border-radius:12px;border:2px solid var(--on-dark);background:transparent;color:#fff;font:800 14px var(--ft);cursor:pointer;transition:background .18s,border-color .18s,transform .18s}
+.demo button.on{background:var(--go);border-color:var(--go);color:var(--ink);transform:scale(1.04)}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+@media(max-width:700px){.pal-main{grid-template-columns:1fr 1fr;grid-template-rows:160px 110px 110px}.pal-main .s1{grid-column:span 2;grid-row:auto}.spec{grid-template-columns:1fr}.kp{grid-template-columns:1fr 1fr}.two{grid-template-columns:1fr}.hero h1{font-size:calc(var(--k)*110px)}}
+</style>
+</head>
+<body data-pal="senal" data-type="hombros" data-theme="light">
+
+<div class="ctl">
+  <div class="in">
+    <span class="brand d">Mi<span style="color:var(--p)">Pauta</span></span>
+    <div class="grp" id="palBtns"><span>Paleta</span>
+      <button data-pal="senal" aria-pressed="true"><i style="background:#FF5B1F"></i>Señal</button>
+      <button data-pal="cobalto" aria-pressed="false"><i style="background:#2F4DFF"></i>Cobalto</button>
+      <button data-pal="magenta" aria-pressed="false"><i style="background:#E0245E"></i>Magenta</button>
+    </div>
+    <div class="grp" id="typeBtns"><span>Letra</span>
+      <button data-type="hombros" aria-pressed="true">Big Shoulders</button>
+      <button data-type="barlow" aria-pressed="false">Barlow</button>
+      <button data-type="unbounded" aria-pressed="false">Unbounded</button>
+    </div>
+    <div class="grp"><span>Modo</span>
+      <button data-theme="light" aria-pressed="true">Claro</button>
+      <button data-theme="dark" aria-pressed="false">Oscuro</button>
+    </div>
+  </div>
+</div>
+
+<!-- HERO -->
+<section class="band dark hero">
+  <div class="in">
+    <div>
+      <h1 class="d">Mi<b>Pauta</b></h1>
+      <div class="tag d">Tu pauta, serie a serie.</div>
+      <p>Sistema visual de la dirección Entrenamiento. La rehabilitación se presenta como un plan de entrenamiento: la dosis es el dato más grande, cada serie se marca con el pulgar y el avance se lee como un marcador. Cambia la paleta y la letra arriba; todo el documento se actualiza.</p>
+      <div class="facts">
+        <div><b class="d">3</b><span>colores de trabajo</span></div>
+        <div><b class="d">2</b><span>familias tipográficas</span></div>
+        <div><b class="d">4,5:1</b><span>contraste mínimo en texto</span></div>
+      </div>
+    </div>
+    <div class="phone" id="phHoy"></div>
+  </div>
+</section>
+
+<!-- COLOR -->
+<section class="band">
+  <div class="in">
+    <h2 class="d sec-t">Color</h2>
+    <p class="sec-l">Tres colores hacen todo el trabajo: el de señal marca lo que toca hacer ahora, la tinta da peso y fondo, y el verde aparece solo cuando algo se cumplió. Ningún color se usa como decoración.</p>
+    <div class="pal-main" id="palMain"></div>
+    <div class="ramp" id="ramp"></div>
+    <div class="choices" id="palChoices"></div>
+  </div>
+</section>
+
+<!-- TYPE -->
+<section class="band" style="background:#fff">
+  <div class="in">
+    <h2 class="d sec-t">Tipografía</h2>
+    <p class="sec-l">Una letra de marcador para cifras y títulos, siempre con números tabulares para que las series no bailen; una letra de texto sobria y muy legible para todo lo demás. Nada bajo 13 px; el paciente lee a 16 px o más.</p>
+    <div class="spec">
+      <div id="tscale"></div>
+      <div>
+        <div class="glyphs d">3×12 0123456789 %</div>
+        <p style="margin-top:18px;font-size:17px;max-width:40ch">Sube lento hasta alinear rodilla, cadera y hombro. Aguanta tres segundos arriba y baja contando hasta tres.</p>
+        <p style="margin-top:10px;font-size:14px;color:var(--mute)" id="typeNote"></p>
+      </div>
+    </div>
+    <div class="choices" id="typeChoices"></div>
+  </div>
+</section>
+
+<!-- ILLUSTRATION -->
+<section class="band dark">
+  <div class="in">
+    <h2 class="d sec-t">Ilustración</h2>
+    <p class="sec-l">Siluetas de trazo grueso, sin rostro ni ropa, con una flecha que muestra la trayectoria del movimiento. Se leen a 40 px en una franja y a 300 px en la pantalla del ejercicio. Sin edad, género ni cuerpo idealizado: cualquier paciente se reconoce.</p>
+    <div class="figs" id="figs"></div>
+    <div class="rules">
+      <div><b>Trazo</b>Tronco a 11, extremidades a 8 sobre 120 de ancho. Puntas y uniones redondas.</div>
+      <div><b>Trayectoria</b>Una sola flecha punteada por ejercicio, en el color de señal, hacia donde se mueve el cuerpo.</div>
+      <div><b>Apoyo</b>Suelo y pared en tinta al 30 %, para que se entienda dónde se apoya el cuerpo.</div>
+    </div>
+  </div>
+</section>
+
+<!-- MEDIA -->
+<section class="band">
+  <div class="in">
+    <h2 class="d sec-t">Fotos y videos</h2>
+    <p class="sec-l">Las fotos y videos los sube el equipo: cada uno con otra luz, otro fondo y otra cámara. Para que se vean parte de la app y no pegados encima, pasan siempre por el mismo tratamiento: el mismo recorte, el mismo color de marca y los mismos controles.</p>
+    <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+      <filter id="duo" color-interpolation-filters="sRGB"><feColorMatrix type="matrix" values=".33 .33 .33 0 0 .33 .33 .33 0 0 .33 .33 .33 0 0 0 0 0 1 0"/><feComponentTransfer><feFuncR type="table" tableValues=".075 1"/><feFuncG type="table" tableValues=".106 .36"/><feFuncB type="table" tableValues=".204 .12"/></feComponentTransfer></filter>
+      <filter id="duoInk" color-interpolation-filters="sRGB"><feColorMatrix type="matrix" values=".33 .33 .33 0 0 .33 .33 .33 0 0 .33 .33 .33 0 0 0 0 0 1 0"/><feComponentTransfer><feFuncR type="table" tableValues=".075 .70"/><feFuncG type="table" tableValues=".106 .74"/><feFuncB type="table" tableValues=".204 .83"/></feComponentTransfer></filter>
+    </svg>
+    <div class="media" id="media"></div>
+    <div class="rules" style="margin-top:28px">
+      <div><b>1. Mismo recorte</b>Toda foto o video se muestra en 4:3, centrado en el cuerpo. El equipo elige el encuadre al subirla, con una vista previa del recorte.</div>
+      <div><b>2. Duotono en listas</b>En las franjas y en la biblioteca la imagen se tiñe de tinta y señal (naranja en "ahora", tinta en "hecho"). Así diez fotos distintas se ven como una sola serie.</div>
+      <div><b>3. Color natural al entrenar</b>En la pantalla del ejercicio la foto o el video recupera su color real, porque ahí importa ver bien la postura. Los controles son de la app, no del reproductor.</div>
+      <div><b>4. Sin foto, silueta</b>Si el ejercicio no tiene imagen, o el enlace no trae miniatura (Drive), aparece la silueta de su región en el mismo marco.</div>
+    </div>
+  </div>
+</section>
+
+<!-- COMPONENTS -->
+<section class="band">
+  <div class="in">
+    <h2 class="d sec-t">Componentes</h2>
+    <p class="sec-l">Piezas con las que se arma la app del paciente y el panel del equipo. Áreas táctiles de 52 px en la app y 40 px en el panel; esquinas de 10 a 20 px según el tamaño de la pieza.</p>
+    <div class="comp">
+      <div class="cbox"><h4>Botones</h4><div class="row"><span class="btn pri">Completar ejercicio</span><span class="btn acc">Empezar sesión</span></div><div class="row" style="margin-top:10px"><span class="btn sec">Ver video</span><span class="btn sm pri">Editar pauta</span><span class="btn sm dan">Desvincular</span></div></div>
+      <div class="cbox"><h4>Campos</h4><div style="display:grid;gap:12px"><label class="fld">Correo<span class="box f">kine@centro.cl</span></label><label class="fld">Contraseña<span class="box err">••••••</span><span class="hint err">Debe tener al menos 10 caracteres.</span></label></div></div>
+      <div class="cbox"><h4>Series y dolor</h4><div class="sets" style="padding:0;color:var(--ink)"><span class="on">Serie 1</span><span class="on">Serie 2</span><span>Serie 3</span></div><div class="scale" id="scaleC" style="margin-top:14px"></div><div style="display:flex;justify-content:space-between;font-size:12px;color:var(--mute);margin-top:6px"><span>Sin dolor</span><span>Máximo</span></div></div>
+      <div class="cbox"><h4>Estados</h4><div class="row"><span class="bdg go">Hecho</span><span class="bdg p">Ahora</span><span class="bdg n">Pendiente</span><span class="bdg w">Sin registro 3 días</span><span class="bdg hot">Dolor alto</span></div><div class="row" style="margin-top:14px"><span class="chip on">Todos</span><span class="chip">Con alerta</span><span class="chip">Rodilla</span><span class="chip">Hombro</span></div></div>
+      <div class="cbox"><h4>Cifras</h4><div style="display:grid;grid-template-columns:1fr 1fr;gap:18px"><div class="kpi"><div class="d">82%</div><small>adherencia, 14 días<em>+6</em></small></div><div class="kpi"><div class="d">3,1</div><small>dolor promedio, era 5,0</small></div></div></div>
+      <div class="cbox"><h4>Avisos</h4><div style="display:grid;gap:10px"><div class="toast"><i><svg width="16" height="16" viewBox="0 0 16 16"><path d="M3 8.5l3 3 7-7" stroke="currentColor" stroke-width="2.6" fill="none" stroke-linecap="round" style="color:var(--ink)"/></svg></i>Puente glúteo completado. Te quedan 2.</div><div class="banner"><span class="d">!</span><div><b>TRX-0157 marcó dolor 8</b><br><span style="color:var(--mute);font-size:14px">Hombro, hoy 09:12. Revisa la pauta.</span></div></div></div></div>
+      <div class="cbox"><h4>Vacío</h4><div class="empty"><div class="d">Sin pauta vigente</div><p>Este paciente aún no tiene ejercicios asignados.</p><span class="btn sm pri">Crear pauta</span></div></div>
+      <div class="cbox"><h4>Espaciado y esquinas</h4><div class="tokens" id="tokens"></div><div class="tokens" style="margin-top:16px" id="radii"></div></div>
+    </div>
+  </div>
+</section>
+
+<!-- SCREENS -->
+<section class="band dark">
+  <div class="in">
+    <h2 class="d sec-t">Pantallas del paciente</h2>
+    <p class="sec-l">Usa Claro u Oscuro en la barra superior: la app sigue el modo del teléfono del paciente. Ejercicio, progreso y desbloqueo con PIN. La pantalla del ejercicio se llena del color de señal: es el único momento en que la app pide acción.</p>
+    <div style="display:flex;gap:28px;flex-wrap:wrap;margin-top:36px;justify-content:center">
+      <div class="phone" id="phEx"></div>
+      <div class="phone" id="phPro"></div>
+      <div class="phone" id="phPin"></div>
+    </div>
+  </div>
+</section>
+
+<section class="band">
+  <div class="in">
+    <h2 class="d sec-t">Panel del equipo</h2>
+    <p class="sec-l">Mismo lenguaje, más denso. La ficha abre con el código en grande sobre el color de señal; la lista ordena primero a quien necesita atención.</p>
+    <div class="desk">
+      <div class="nav"><span class="brand d">Mi<b>Pauta</b></span><a class="on">Pacientes</a><a>Alertas<em>3</em></a><a>Biblioteca</a><a>Equipo</a><a>Reportes</a><span class="me"><i>KV</i>Kinesiología</span></div>
+      <div class="fh">
+        <div><h3 class="d">TRX-0142</h3><div class="meta"><span>Rodilla, post LCA</span><span>Semana 6 de 12</span><span>Celular vinculado</span></div></div>
+        <div class="act"><span class="btn sm sec" style="color:var(--p-ink);box-shadow:inset 0 0 0 2px currentColor">Nuevo QR</span><span class="btn sm pri">Editar pauta</span></div>
+      </div>
+      <div class="fm">
+        <div class="kp">
+          <div class="kpi"><div class="d">82%</div><small>adherencia, 14 días<em>+6</em></small></div>
+          <div class="kpi"><div class="d">5</div><small>días seguidos</small></div>
+          <div class="kpi"><div class="d">3,1</div><small>dolor promedio, era 5,0</small></div>
+          <div class="kpi"><div class="d">08:40</div><small>último registro, hoy</small></div>
+        </div>
+        <div class="two">
+          <div>
+            <h4>Ejercicios hechos por día <span>14 días</span></h4>
+            <div class="wk" id="wk"></div>
+            <div class="wkl" id="wkl"></div>
+            <h4 style="margin-top:24px">Dolor por sesión <span>alerta en 7</span></h4>
+            <div class="painf"><svg id="pain" preserveAspectRatio="none"></svg></div>
+          </div>
+          <div class="pl" id="plan"><h4>Pauta vigente <span>cumplimiento</span></h4></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="desk">
+      <div class="nav"><span class="brand d">Mi<b>Pauta</b></span><a class="on">Pacientes</a><a>Alertas<em>3</em></a><a>Biblioteca</a><a>Equipo</a><a>Reportes</a><span class="me"><i>KV</i>Kinesiología</span></div>
+      <div class="fm">
+        <div style="display:flex;justify-content:space-between;align-items:flex-end;flex-wrap:wrap;gap:14px"><div><h3 class="d" style="font-size:calc(var(--k)*72px)">Mis pacientes</h3><div style="color:var(--mute);margin-top:8px">12 activos. Primero los que necesitan atención.</div></div><span class="btn pri">Nuevo paciente</span></div>
+        <div class="row" style="display:flex;gap:8px;margin-top:18px;flex-wrap:wrap"><span class="chip on">Todos</span><span class="chip">Con alerta</span><span class="chip">Sin registro 3+ días</span><span class="chip">Rodilla</span><span class="chip">Hombro</span></div>
+        <div class="scroll" style="margin-top:12px"><div><div class="lr h"><span>Código</span><span>Condición</span><span>Adherencia</span><span>Últimos 14 días</span><span>EVA</span><span>Estado</span></div><div id="rows"></div></div></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="band dark">
+  <div class="in">
+    <h2 class="d sec-t">Voz y movimiento</h2>
+    <div class="vm">
+      <div>
+        <p class="sec-l" style="margin-top:0">Habla como un buen entrenador: corto, en segunda persona, celebra lo cumplido y nunca reta.</p>
+        <div class="say"><div class="y">Llevas 5 días seguidos.</div><div class="n">No has fallado en 5 días.</div><div class="y">Te quedan 2 ejercicios.</div><div class="n">Ejercicios pendientes: 2.</div><div class="y">Detente si el dolor supera 5.</div><div class="n">Advertencia: dolor excesivo.</div></div>
+      </div>
+      <div>
+        <p class="sec-l" style="margin-top:0">El movimiento responde al pulgar y confirma lo que cambió. Nada se mueve solo.</p>
+        <div class="motion">
+          <div><b>Marcar serie</b>El bloque se llena y crece un 4 % durante 180 ms.</div>
+          <div><b>Terminar</b>La franja baja a "Hecho" y la siguiente se agranda, 260 ms.</div>
+          <div><b>Día completo</b>El contador de la cabecera pasa a verde. Es el único festejo.</div>
+        </div>
+        <div class="demo" id="demo"><button>Serie 1</button><button>Serie 2</button><button>Serie 3</button></div>
+        <p style="font-size:13px;color:var(--on-dark);margin-top:8px">Toca las series para probarlo.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<script>
+{
+  // ---------- figures ----------
+  const POSES = {
+    squat:   { wall: 18, head: [28, 12], torso: [[28,22],[28,52]], limbs: [[[28,52],[58,52],[58,83],[69,83]], [[28,27],[34,41],[46,47]]], mv: 'M44 40 L44 22', mvd: 'down' },
+    slr:     { head: [13, 71], torso: [[23,75],[58,77]], limbs: [[[58,77],[78,60],[91,82],[101,82]], [[58,77],[103,53],[109,48]], [[25,77],[46,81]]], mv: 'M104 70 Q112 58 106 42' },
+    bridge:  { head: [12, 74], torso: [[22,77],[58,56]], limbs: [[[58,56],[83,47],[90,82],[100,82]], [[24,78],[46,82]]], mv: 'M56 78 Q50 66 56 40' },
+    balance: { head: [60, 9], torso: [[60,18],[60,52]], limbs: [[[60,52],[60,68],[60,83],[70,83]], [[60,52],[77,57],[75,73]], [[60,24],[42,35]], [[60,24],[78,35]]], mv: 'M38 60 Q28 52 38 44' },
+  };
+  const pts = l => l.map(p => p.join(',')).join(' ');
+  window.fig = (name, w, col, arrow) => {
+    const p = POSES[name], h = Math.round(w * 90 / 120), ink = col || 'var(--ink)';
+    let s = `<svg width="${w}" height="${h}" viewBox="0 0 120 90" aria-hidden="true" style="overflow:visible">`;
+    if (p.wall) s += `<rect x="${p.wall - 5}" y="0" width="5" height="86" rx="1" fill="${ink}" opacity=".28"/>`;
+    s += `<rect x="0" y="86" width="120" height="3.5" rx="1.7" fill="${ink}" opacity=".28"/>`;
+    p.limbs.forEach(l => s += `<polyline points="${pts(l)}" fill="none" stroke="${ink}" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>`);
+    s += `<polyline points="${pts(p.torso)}" fill="none" stroke="${ink}" stroke-width="11.5" stroke-linecap="round"/>`;
+    s += `<circle cx="${p.head[0]}" cy="${p.head[1]}" r="8.5" fill="${ink}"/>`;
+    if (arrow) { const ac = arrow === true ? 'var(--p)' : arrow; s += `<defs><marker id="ah${name}${w}" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="4" markerHeight="4" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10z" fill="${ac}"/></marker></defs><path d="${p.mv}" fill="none" stroke="${ac}" stroke-width="2.6" stroke-dasharray="4 3.5" stroke-linecap="round" marker-end="url(#ah${name}${w})"/>`; }
+    return s + '</svg>';
+  };
+  const SB = `<div class="notch"></div><div class="sb"><span>9:41</span><span>●●● 82%</span></div>`;
+
+  // ---------- phones ----------
+  document.getElementById('phHoy').innerHTML = `<div class="sbw">${SB}</div>
+    <div class="hh"><div><small>Martes 9 de diciembre</small><h3 class="d">Sesión<br>de hoy</h3></div><div class="cnt"><b class="d">2/4</b><span>ejercicios</span></div></div>
+    <div class="strip done"><div><div class="k d">3×12</div><b>Sentadilla en la pared</b></div><div class="fig">${fig('squat', 86, 'currentColor')}</div><span class="stamp">Hecho</span></div>
+    <div class="strip done"><div><div class="k d">3×15</div><b>Elevación de pierna recta</b></div><div class="fig">${fig('slr', 88, 'currentColor')}</div><span class="stamp">Hecho</span></div>
+    <div class="strip now"><div><div class="k d">3×10</div><b>Puente glúteo</b><span>Ahora, video de 1:20</span></div><div class="fig">${fig('bridge', 96, 'var(--ink)', 'var(--ink)')}</div></div>
+    <div class="strip todo"><div><div class="k d">3×30s</div><b>Equilibrio en un pie</b></div><div class="fig">${fig('balance', 86, 'currentColor')}</div></div>
+    <div class="tb"><span class="on">Mi rutina</span><span>Mi pauta</span><span>Mi progreso</span></div>`;
+  document.getElementById('phEx').innerHTML = `<div class="exo">${SB}<div class="top"><span>Volver</span><span class="v">Ver video</span></div>
+    <div class="fig">${fig('bridge', 270, 'var(--ink)', 'var(--ink)')}</div>
+    <h3 class="d">Puente glúteo</h3>
+    <div class="dose"><span class="d">3×10</span><small>45 s de<br>descanso</small></div>
+    <div class="sets"><span class="on">Serie 1</span><span class="on">Serie 2</span><span>Serie 3</span></div>
+    <div class="eva"><h4>¿Cuánto dolor sentiste?</h4><div class="scale" id="scaleE"></div></div>
+    <div style="padding:8px 20px 0;font-size:13px;font-weight:600">Detente si el dolor supera 5.</div>
+    <div class="cta">Terminar ejercicio</div></div>`;
+  const B = [1,1,1,1,.5,1,1,1,1,0,.5,1,1,.5];
+  document.getElementById('phPro').innerHTML = `<div class="pro">${SB}<small>Últimos 14 días</small><h3 class="d">Mi progreso</h3>
+    <div class="pct d">82<sup>%</sup></div><div class="dl"><b>+6 puntos</b> desde la semana pasada.</div>
+    <div class="board">${B.map(v => `<i class="${v ? '' : 'm'}" style="height:${v ? v * 84 : 10}px"></i>`).join('')}</div><div class="board-l"><span>26 nov</span><span>hoy</span></div>
+    <div class="two"><div><b class="d">5</b><span>días seguidos</span></div><div><b class="d" style="color:var(--p)">3,1</b><span>dolor promedio, era 5,0</span></div></div>
+    <div class="tb"><span>Mi rutina</span><span>Mi pauta</span><span class="on">Mi progreso</span></div></div>`;
+  document.getElementById('phPin').innerHTML = `<div class="pin">${SB}<div class="logo d">Mi<b>Pauta</b></div><p>Ingresa tu PIN para ver tu pauta</p>
+    <div class="dots"><i class="f"></i><i class="f"></i><i></i><i></i></div>
+    <div class="keys">${[1,2,3,4,5,6,7,8,9].map(n => `<span class="d">${n}</span>`).join('')}<span class="g">Olvidé mi PIN</span><span class="d">0</span><span class="g">Borrar</span></div></div>`;
+
+  // ---------- EVA scales ----------
+  const evaBg = i => i <= 5 ? `color-mix(in oklch, var(--warn) ${i * 20}%, var(--go))` : `color-mix(in oklch, var(--hot) ${(i - 5) * 20}%, var(--warn))`;
+  ['scaleE', 'scaleC'].forEach(id => document.getElementById(id).innerHTML = Array.from({ length: 11 }, (_, i) => `<span class="${i === 3 ? 'sel' : ''}" style="background:${evaBg(i)}">${i}</span>`).join(''));
+
+  // ---------- palettes ----------
+  const PALS = {
+    senal:   { n: 'Señal', d: 'Naranja de chaleco de entrenador sobre azul marino. La más deportiva y reconocible; el naranja lleva texto oscuro para cumplir contraste.', p: '#FF5B1F', ink: '#131B34', go: '#1FC07A' },
+    cobalto: { n: 'Cobalto', d: 'Azul eléctrico sobre tinta casi negra. Más tecnológica y clínica, la más segura para un centro de salud; el azul admite texto blanco.', p: '#2F4DFF', ink: '#0D1431', go: '#22C99A' },
+    magenta: { n: 'Magenta', d: 'Magenta intenso sobre ciruela profundo. La más audaz y la que más se distingue de otras apps de salud; naranja para las alertas.', p: '#E0245E', ink: '#1B1026', go: '#17BE9C' },
+  };
+  const TYPES = {
+    hombros:   { n: 'Big Shoulders + Archivo', f: "'Big Shoulders Display'", w: 900, d: 'Condensada como un marcador de estadio. La más deportiva; cifras enormes en poco ancho.', note: 'Big Shoulders Display 900 para cifras y títulos; Archivo 400 a 800 para texto. Ambas gratuitas (Google Fonts), con números tabulares.' },
+    barlow:    { n: 'Barlow Condensed + Barlow', f: "'Barlow Condensed'", w: 800, d: 'Inspirada en señalética de carretera. Una sola familia, muy legible y sobria; la más fácil de mantener.', note: 'Barlow Condensed 800 para cifras y títulos; Barlow 400 a 800 para texto. Misma familia: perfecta coherencia entre panel y app.' },
+    unbounded: { n: 'Unbounded + Onest', f: "'Unbounded'", w: 800, d: 'Ancha y geométrica, de equipamiento deportivo actual. La más moderna; ocupa más espacio.', note: 'Unbounded 800 para cifras y títulos; Onest 400 a 800 para texto. Las cifras ocupan más ancho, por eso se usan más pequeñas.' },
+  };
+  const hexL = h => { const c = h.match(/\w\w/g).map(x => parseInt(x, 16) / 255).map(v => v <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4); return .2126 * c[0] + .7152 * c[1] + .0722 * c[2]; };
+  const cr = (a, b) => { const x = hexL(a), y = hexL(b); return ((Math.max(x, y) + .05) / (Math.min(x, y) + .05)).toFixed(1).replace('.', ','); };
+  const css = v => getComputedStyle(document.body).getPropertyValue(v).trim();
+
+  function renderColor() {
+    const p = css('--p'), pi = css('--p-ink'), ink = css('--ink'), go = css('--go');
+    document.getElementById('palMain').innerHTML = `
+      <div class="sw s1" style="background:${p};color:${pi}"><span>Señal. Lo que toca hacer ahora.</span><div><b>${PALS[document.body.dataset.pal].n}</b><br><code>${p}</code> <span class="ct">texto ${pi === '#FFFFFF' ? 'blanco' : 'tinta'} ${cr(p, pi)}:1</span></div></div>
+      <div class="sw" style="background:${ink};color:#fff"><span>Tinta. Peso y fondo.</span><div><code>${ink}</code> <span class="ct">blanco ${cr(ink, '#FFFFFF')}:1</span></div></div>
+      <div class="sw" style="background:${go};color:${ink}"><span>Hecho. Solo al cumplir.</span><div><code>${go}</code> <span class="ct">tinta ${cr(go, ink)}:1</span></div></div>
+      <div class="sw" style="background:${css('--hot')};color:#fff"><span>Alerta de dolor</span><code>${css('--hot')}</code></div>
+      <div class="sw" style="background:${css('--warn')};color:${ink}"><span>Aviso</span><code>${css('--warn')}</code></div>`;
+    document.getElementById('ramp').innerHTML = [['--ink2', 'Tinta 2', '#fff'], ['--ink3', 'Tinta 3', '#fff'], ['--mute', 'Texto suave', '#fff'], ['--line', 'Línea', ink], ['--sur2', 'Superficie 2', ink], ['--sur', 'Superficie', ink], ['--p-soft', 'Señal suave', ink], ['--go-soft', 'Hecho suave', ink]]
+      .map(([v, n, c]) => `<div style="background:var(${v});color:${c};${v === '--sur' ? 'box-shadow:inset 0 0 0 1.5px var(--line)' : ''}"><b>${n}</b>${css(v)}</div>`).join('');
+  }
+  document.getElementById('palChoices').innerHTML = Object.entries(PALS).map(([k, v]) => `<button class="choice" data-pal="${k}" aria-pressed="false"><div class="vis"><div style="background:${v.p}">3×12</div><div style="background:${v.ink};flex-direction:column;align-items:stretch;justify-content:flex-end;gap:6px"><i style="display:block;height:30%;border-radius:6px;background:${v.go}"></i></div></div><div class="txt"><b>${v.n}</b><p>${v.d}</p></div></button>`).join('');
+  document.getElementById('typeChoices').innerHTML = Object.entries(TYPES).map(([k, v]) => `<button class="choice tchoice" data-type="${k}" aria-pressed="false"><div class="vis"><span style="font-family:${v.f};font-weight:${v.w};font-size:${k === 'unbounded' ? 40 : 64}px;line-height:.9">3×12 Sesión</span></div><div class="txt"><b>${v.n}</b><p>${v.d}</p></div></button>`).join('');
+
+  function renderType() {
+    const t = TYPES[document.body.dataset.type];
+    document.getElementById('typeNote').textContent = t.note;
+    const S = [['Marcador', 'cifra principal', 160, 'd', '82%'], ['Título 1', 'pantalla', 64, 'd', 'Sesión de hoy'], ['Título 2', 'sección', 40, 'd', 'Mi progreso'], ['Dosis', 'en franjas', 56, 'd', '3×12'], ['Texto', '17 px, 1,5', 0, 'b', 'Sube lento y aguanta tres segundos arriba.'], ['Apoyo', '14 px', 0, 's', 'Último registro hoy, 08:40'], ['Mínimo', '13 px', 0, 'm', 'Detente si el dolor supera 5.']];
+    document.getElementById('tscale').innerHTML = S.map(([n, u, px, k, ex]) => `<div class="ts"><small><b>${n}</b>${u}${px ? `<br>${Math.round(px * parseFloat(css('--k')))} px` : ''}</small><div ${k === 'd' ? `class="d" style="font-size:calc(var(--k)*${px}px)"` : k === 'b' ? 'style="font-size:17px"' : k === 's' ? 'style="font-size:14px;color:var(--mute)"' : 'style="font-size:13px;font-weight:600"'}>${ex}</div></div>`).join('');
+  }
+
+  // figs gallery
+  const FN = [['squat', 'Sentadilla en la pared', 'Espalda apoyada, rodillas a 90°.'], ['slr', 'Elevación de pierna recta', 'Rodilla extendida, sube hasta 30°.'], ['bridge', 'Puente glúteo', 'Cadera arriba hasta alinear rodilla y hombro.'], ['balance', 'Equilibrio en un pie', 'Rodilla de apoyo suelta, mirada al frente.']];
+  document.getElementById('figs').innerHTML = FN.map(([k, n, d], i) => `<div class="figc" style="background:${i === 2 ? 'var(--p)' : i % 2 ? 'var(--ink2)' : '#fff'};color:${i === 2 ? 'var(--p-ink)' : i % 2 ? '#fff' : 'var(--ink)'}"><div class="art">${fig(k, 220, i === 2 || i % 2 === 0 ? 'var(--ink)' : '#fff', i === 2 ? 'var(--ink)' : true)}</div><div class="cap"><b>${n}</b>${d}</div></div>`).join('');
+
+  // ---------- media demo ----------
+  const photo = (filter, w = 160, h = 120, id = Math.random().toString(36).slice(2)) => `<svg viewBox="0 0 160 120" preserveAspectRatio="xMidYMid slice" width="${w}" height="${h}" aria-hidden="true"><defs><linearGradient id="wl${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#E4DCCF"/><stop offset="1" stop-color="#BDB3A4"/></linearGradient><linearGradient id="fl${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#A9825E"/><stop offset="1" stop-color="#7E5B3E"/></linearGradient><radialGradient id="lt${id}" cx=".25" cy=".2" r=".6"><stop offset="0" stop-color="#fff" stop-opacity=".55"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient><filter id="gr${id}"><feTurbulence baseFrequency=".9" numOctaves="2" seed="4"/><feColorMatrix values="0 0 0 0 .5 0 0 0 0 .5 0 0 0 0 .5 0 0 0 .18 0"/><feComposite in2="SourceGraphic" operator="in"/></filter><filter id="bl${id}"><feGaussianBlur stdDeviation=".5"/></filter></defs>
+    <g ${filter ? `filter="url(#${filter})"` : ''}><rect width="160" height="80" fill="url(#wl${id})"/><rect x="18" y="8" width="38" height="46" fill="#F3EEE6" opacity=".8"/><rect y="78" width="160" height="42" fill="url(#fl${id})"/><path d="M14 104 L138 104 L150 92 L26 92z" fill="#3C6EA5"/><rect width="160" height="120" fill="url(#lt${id})"/>
+    <g filter="url(#bl${id})" stroke-linecap="round" stroke-linejoin="round" fill="none"><polyline points="40,98 78,80" stroke="#7F8794" stroke-width="13"/><polyline points="78,80 106,72 114,99 124,99" stroke="#2B2E36" stroke-width="10"/><polyline points="44,99 70,102" stroke="#C49373" stroke-width="5"/><circle cx="30" cy="96" r="8" fill="#C49373" stroke="none"/><path d="M24 92 q6 -7 13 -1" stroke="#3a2a20" stroke-width="4"/></g></g>
+    <rect width="160" height="120" filter="url(#gr${id})" opacity=".6"/></svg>`;
+  document.getElementById('media').innerHTML = `
+    <div class="mc"><div class="ph">${photo('', '100%', 'auto')}</div><div class="lab"><b>Foto tal como la sube el equipo</b>Otra luz, otro fondo. Puesta así sobre la app, se nota pegada.</div></div>
+    <div class="mc"><div class="mstrip now"><div class="t"><div class="k d">3×10</div><b>Puente glúteo</b></div><div class="ph">${photo('duo', 182, 136)}</div></div><div class="mstrip done"><div class="t" style="padding-top:10px"><div class="k d">3×12</div><b>Sentadilla en la pared</b></div><div class="ph">${photo('duoInk', 182, 100)}</div></div><div class="lab"><b>En la sesión de hoy: duotono</b>La foto se tiñe del color de su franja y se funde con ella por la izquierda.</div></div>
+    <div class="mc"><div class="vidbox ph">${photo('', '100%', 'auto')}<span class="pill">Serie 2 de 3</span><div class="ctl2"><span class="pl"><svg width="16" height="16" viewBox="0 0 16 16"><rect x="3" y="2" width="3.5" height="12" rx="1" fill="#131B34"/><rect x="9.5" y="2" width="3.5" height="12" rx="1" fill="#131B34"/></svg></span><span class="bar"><i></i></span><span>0:31 / 1:20</span></div></div><div class="lab"><b>Al entrenar: color real, controles de la app</b>Botón, barra y tiempo en los colores de MiPauta, con la serie en curso encima. El video se ve dentro de la pantalla, sin salir a YouTube.</div></div>
+    <div class="mc"><div class="libc"><div class="ph">${photo('duo', 150, 112)}</div><div class="tx"><div class="d">Puente glúteo</div><div style="font-size:14px;color:var(--mute);margin-top:6px">Cadera, video de 1:20</div><span class="bdg n" style="display:inline-block;margin-top:10px">Video propio</span></div></div><div class="libc" style="border-top:1.5px solid var(--sur2)"><div class="frame">${fig('balance', 120, 'var(--ink)', true)}</div><div class="tx"><div class="d">Equilibrio en un pie</div><div style="font-size:14px;color:var(--mute);margin-top:6px">Tobillo, enlace de Drive</div><span class="bdg n" style="display:inline-block;margin-top:10px">Sin miniatura: silueta</span></div></div><div class="lab"><b>En la biblioteca del panel</b>Mismo duotono; si no hay imagen, la silueta de la región en el mismo marco.</div></div>`;
+
+  // tokens
+  document.getElementById('tokens').innerHTML = [4, 8, 12, 16, 24, 32, 48].map(n => `<div><i style="width:${n}px;height:${n}px;border-radius:2px"></i>${n}</div>`).join('');
+  document.getElementById('radii').innerHTML = [[6, 'insignia'], [10, 'botón chico'], [14, 'botón'], [20, 'tarjeta'], [46, 'teléfono']].map(([r, n]) => `<div><i style="width:52px;height:40px;border-radius:${Math.min(r, 20)}px;background:var(--ink)"></i>${r} ${n}</div>`).join('');
+
+  // panel
+  const W = [4,4,4,4,2,4,4,4,4,0,2,4,4,2], D = ['L','M','M','J','V','S','D','L','M','M','J','V','S','D'];
+  document.getElementById('wk').innerHTML = W.map((v, i) => `<div class="c">${[0,1,2,3].map(j => `<i class="${j < 4 - v ? 'm' : (i === 13 ? 'e' : '')}"></i>`).join('')}</div>`).join('');
+  document.getElementById('wkl').innerHTML = D.map(d => `<span>${d}</span>`).join('');
+  const PLAN = [['squat', 'Sentadilla en la pared', '3×12', .93], ['slr', 'Elevación de pierna recta', '3×15', .93], ['bridge', 'Puente glúteo', '3×10', .71], ['balance', 'Equilibrio en un pie', '3×30s', .71]];
+  document.getElementById('plan').innerHTML += PLAN.map(x => `<div class="pi"><div class="th">${fig(x[0], 62, 'currentColor')}</div><span class="d">${x[2]}</span><span>${x[1]}</span><b class="d" style="text-align:right;${x[3] < .8 ? 'color:var(--p)' : ''}">${Math.round(x[3] * 100)}%</b></div>`).join('');
+  const P = [
+    { c: 'TRX-0157', d: 'Hombro, manguito rotador', a: .36, eva: 7.5, st: ['hot', 'Dolor alto'], sp: [1,1,.5,0,0,0,0,0,0,0,0,0,0,0] },
+    { c: 'TRX-0133', d: 'Tobillo, esguince grado II', a: .48, eva: 4.0, st: ['w', 'Sin registro 3 días'], sp: [1,1,1,.5,1,.5,0,1,.5,0,1,0,0,0] },
+    { c: 'TRX-0142', d: 'Rodilla, post LCA', a: .82, eva: 3.1, st: ['go', 'Al día'], sp: B },
+    { c: 'TRX-0128', d: 'Columna lumbar', a: .93, eva: 2.0, st: ['go', 'Al día'], sp: [1,1,1,1,1,1,.5,1,1,1,1,1,1,1] },
+  ];
+  const fmt = n => n.toFixed(1).replace('.', ',');
+  document.getElementById('rows').innerHTML = P.map(p => `<div class="lr ${p.st[0] === 'hot' ? 'hot' : ''}"><span class="code">${p.c}</span><span>${p.d}</span><span class="n d" style="${p.a < .5 ? 'color:var(--hot)' : ''}">${Math.round(p.a * 100)}%</span><span class="spark">${p.sp.map(v => `<i class="${v ? '' : 'm'}" style="height:${Math.max(v * 28, 5)}px"></i>`).join('')}</span><span class="d" style="font-size:calc(var(--k)*34px);${p.eva >= 7 ? 'color:var(--hot)' : ''}">${fmt(p.eva)}</span><span><span class="bdg ${p.st[0]}">${p.st[1]}</span></span></div>`).join('');
+
+  const pain = document.getElementById('pain'), PV = [6,6,5,6,5,5,4,4,4,3,3,3,2,2];
+  const drawPain = () => { const w = pain.clientWidth, h = pain.clientHeight; if (!w) return; const x = i => 6 + i * (w - 12) / 13, y = v => h - 8 - v / 10 * (h - 16);
+    pain.setAttribute('viewBox', `0 0 ${w} ${h}`);
+    pain.innerHTML = `<line x1="0" x2="${w}" y1="${y(7)}" y2="${y(7)}" stroke="var(--hot)" stroke-dasharray="5 5"/><text x="${w - 2}" y="${y(7) - 6}" text-anchor="end" font-size="12" fill="var(--hot)" font-weight="700">7</text><line x1="0" x2="${w}" y1="${h - 1}" y2="${h - 1}" stroke="var(--line)"/><polyline points="${PV.map((v, i) => x(i) + ',' + y(v)).join(' ')}" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round"/>${PV.map((v, i) => `<circle cx="${x(i)}" cy="${y(v)}" r="${i === 13 ? 6 : 3.5}" fill="${i === 13 ? 'var(--p)' : 'currentColor'}"/>`).join('')}`; };
+  const roPain = new ResizeObserver(drawPain); roPain.observe(pain);
+
+  // demo
+  document.querySelectorAll('#demo button').forEach(b => b.addEventListener('click', () => b.classList.toggle('on')));
+
+  // ---------- switching ----------
+  function sync() {
+    const { pal, type, theme } = document.body.dataset;
+    document.querySelectorAll('button[data-theme]').forEach(b => b.setAttribute('aria-pressed', b.dataset.theme === theme));
+    document.querySelectorAll('[data-pal]:not(body)').forEach(b => b.setAttribute('aria-pressed', b.dataset.pal === pal));
+    document.querySelectorAll('[data-type]:not(body)').forEach(b => b.setAttribute('aria-pressed', b.dataset.type === type));
+    renderColor(); renderType();
+  }
+  document.addEventListener('click', e => {
+    const b = e.target.closest('button[data-pal],button[data-type],button[data-theme]'); if (!b) return;
+    if (b.dataset.pal) document.body.dataset.pal = b.dataset.pal; else if (b.dataset.type) document.body.dataset.type = b.dataset.type; else document.body.dataset.theme = b.dataset.theme;
+    try { localStorage.setItem('mp-sys', JSON.stringify(document.body.dataset)); } catch (err) {}
+    sync();
+  });
+  try { const s = JSON.parse(localStorage.getItem('mp-sys') || '{}'); if (PALS[s.pal]) document.body.dataset.pal = s.pal; if (TYPES[s.type]) document.body.dataset.type = s.type; if (s.theme === 'dark' || s.theme === 'light') document.body.dataset.theme = s.theme; } catch (err) {}
+  sync();
+  document.fonts && document.fonts.ready.then(renderType);
+}
+</script>
+</body>
+</html>

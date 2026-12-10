@@ -40,3 +40,11 @@ export function parseVideoLink(input: string): VideoLink | null {
   }
   return null;
 }
+
+/** Miniatura oficial de un video de YouTube (Drive no ofrece una pública): null si no hay. */
+export function videoThumbnail(input: string): string | null {
+  const link = parseVideoLink(input);
+  if (!link || link.provider !== 'youtube') return null;
+  const id = link.embedUrl.split('/').pop();
+  return `https://i.ytimg.com/vi/${id}/hqdefault.jpg`;
+}
