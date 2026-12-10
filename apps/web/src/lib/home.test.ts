@@ -1,6 +1,6 @@
 import type { ClinicalAlert, PatientClinicalInput } from '@app/shared';
 import { describe, expect, it } from 'vitest';
-import { buildHomeSummary } from './home';
+import { buildHomeSummary, regionFromCondition } from './home';
 
 const TODAY = '2026-12-10'; // jueves
 const DAILY = { kind: 'weekdays' as const, days: [0, 1, 2, 3, 4, 5, 6] as const };
@@ -38,6 +38,9 @@ describe('buildHomeSummary', () => {
     expect(s.unlinked).toBe(1);
     expect(s.ratePct).not.toBeNull();
     expect(s.openAlerts).toBe(0);
+    expect(s.unlinkedIds).toEqual(['b']);
+    expect(s.groupDays).toHaveLength(14);
+    expect(s.groupDays.at(-1)).toEqual({ date: TODAY, scheduled: 2, done: 1 });
   });
 
   it('ordena dolor > sin registro > adherencia baja y omite a quienes están al día', () => {
@@ -59,6 +62,16 @@ describe('buildHomeSummary', () => {
 
   it('respeta el límite de filas', () => {
     const many = Array.from({ length: 9 }, (_, i) => patient(`l${i}`, []));
-    expect(buildHomeSummary(many, [], TODAY, 4).attention).toHaveLength(4);
+    const s = buildHomeSummary(many, [], TODAY, 4);
+    expect(s.attention).toHaveLength(4);
+    expect(s.attentionTotal).toBe(9);
+  });
+});
+
+describe('regionFromCondition', () => {
+  it('toma la región antes del guion', () => {
+    expect(regionFromCondition('Rodilla – post LCA')).toBe('Rodilla');
+    expect(regionFromCondition('Muñeca/Mano - fractura')).toBe('Muñeca/Mano');
+    expect(regionFromCondition('Esguince')).toBe('Esguince');
   });
 });
