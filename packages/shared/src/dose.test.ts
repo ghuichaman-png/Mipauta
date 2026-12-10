@@ -8,6 +8,9 @@ describe('doseParts', () => {
   it('series por segundos', () => {
     expect(doseParts({ sets: 3, duration_seconds: 30 })).toEqual({ big: '3×30s', small: null });
   });
+  it('isométrico: series por segundos sostenidos, sin pausa aparte', () => {
+    expect(doseParts({ sets: 3, hold_seconds: 30 })).toEqual({ big: '3×30s', small: null });
+  });
   it('casos parciales', () => {
     expect(doseParts({ sets: 1 }).big).toBe('1 serie');
     expect(doseParts({ reps: 12 }).big).toBe('12 reps');

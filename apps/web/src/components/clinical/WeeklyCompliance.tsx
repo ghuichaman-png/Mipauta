@@ -2,39 +2,61 @@ import { Icon } from '@/components/ui';
 
 export type DayState = 'hecho' | 'hoy' | 'programado' | 'omitido' | 'parcial' | 'descanso';
 
-const STATES: Record<DayState, { label: string; icon: string; cls: string }> = {
-  hecho: { label: 'Completado', icon: 'check_circle', cls: 'border-success bg-success-container text-on-success-container' },
-  hoy: { label: 'Hoy', icon: 'today', cls: 'border-signal bg-signal text-on-signal' },
-  programado: { label: 'Programado', icon: 'schedule', cls: 'border-outline-variant bg-surface-container-lowest text-on-surface-variant' },
-  omitido: { label: 'Omitido', icon: 'cancel', cls: 'border-error bg-error-container text-on-error-container' },
-  parcial: { label: 'Parcial', icon: 'timelapse', cls: 'border-warning bg-warning-container text-on-warning-container' },
-  descanso: { label: 'Descanso', icon: 'bedtime', cls: 'border-transparent bg-surface-container text-on-surface-variant' },
+/**
+ * Cada estado tiene forma propia, no solo color: lleno (hecho), medio lleno (parcial),
+ * borde rojo con cruz (omitido), borde punteado (programado), plano (descanso) y señal (hoy).
+ */
+const STATES: Record<DayState, { label: string; icon: string; box: string; foot: string }> = {
+  hecho: { label: 'Hecho', icon: 'check', box: 'bg-strong text-background', foot: '' },
+  parcial: {
+    label: 'Parcial',
+    icon: 'timelapse',
+    box: 'border-2 border-strong text-on-surface',
+    foot: 'bg-strong text-background',
+  },
+  omitido: { label: 'Omitido', icon: 'close', box: 'border-2 border-error text-error-ink', foot: '' },
+  hoy: { label: 'Hoy', icon: 'today', box: 'bg-signal text-on-signal', foot: '' },
+  programado: {
+    label: 'Programado',
+    icon: 'schedule',
+    box: 'border-2 border-dashed border-outline-variant text-on-surface-variant',
+    foot: '',
+  },
+  descanso: { label: 'Descanso', icon: 'bedtime', box: 'bg-surface-container text-on-surface-variant', foot: '' },
 };
 
-const LEGEND: DayState[] = ['hecho', 'hoy', 'programado', 'parcial', 'omitido', 'descanso'];
+const LEGEND: DayState[] = ['hecho', 'parcial', 'omitido', 'hoy', 'programado', 'descanso'];
 const DAY_NAMES = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
 
-/** Semana L–D: cada día lleva ícono y etiqueta (el color nunca es la única señal). */
+/** Semana L–D como marcador: cifra del día grande y el estado escrito abajo. */
 export function WeeklyCompliance({ days }: { days: { date: string; state: DayState }[] }) {
   return (
     <div className="flex flex-col gap-gutter-md">
-      <ul className="grid grid-cols-7 gap-gutter-sm">
+      <ul className="grid grid-cols-7 gap-1.5 sm:gap-gutter-sm">
         {days.map((d, i) => {
           const s = STATES[d.state];
           return (
-            <li key={d.date} className={`flex flex-col items-center gap-1 rounded-btn-sm border-2 px-1 py-gutter-sm ${s.cls}`}>
-              <span className="text-label-md">{DAY_NAMES[i]}</span>
-              <span className="font-mono text-label-sm">{d.date.slice(8)}</span>
-              <Icon name={s.icon} size={20} />
-              <span className="text-label-sm">{s.label}</span>
+            <li
+              key={d.date}
+              className={`flex min-h-[112px] flex-col overflow-hidden rounded-btn-sm ${s.box}`}
+              aria-label={`${DAY_NAMES[i]} ${Number(d.date.slice(8))}: ${s.label}`}
+            >
+              <div className="flex flex-1 flex-col justify-between px-2 pt-2 sm:px-2.5">
+                <span className="text-label-sm font-extrabold uppercase tracking-wide">{DAY_NAMES[i]}</span>
+                <span className="font-display text-[34px] leading-none tabular-nums sm:text-[40px]">{Number(d.date.slice(8))}</span>
+              </div>
+              <div className={`flex items-center gap-1 px-2 py-1.5 sm:px-2.5 ${s.foot}`}>
+                <Icon name={s.icon} size={16} />
+                <span className="truncate text-label-sm font-semibold max-sm:sr-only">{s.label}</span>
+              </div>
             </li>
           );
         })}
       </ul>
       <ul aria-label="Leyenda" className="flex flex-wrap gap-x-gutter-md gap-y-gutter-xs text-label-sm text-on-surface-variant">
         {LEGEND.map((k) => (
-          <li key={k} className="flex items-center gap-1">
-            <Icon name={STATES[k].icon} size={14} />
+          <li key={k} className="flex items-center gap-1.5">
+            <span aria-hidden className={`inline-block h-3.5 w-3.5 rounded-[3px] ${STATES[k].box} ${k === 'parcial' ? 'border-[1.5px]' : ''}`} />
             {STATES[k].label}
           </li>
         ))}
