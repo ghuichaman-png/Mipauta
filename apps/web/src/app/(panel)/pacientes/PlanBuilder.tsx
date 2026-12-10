@@ -1,6 +1,6 @@
 'use client';
 
-import { formatDays, formatDose, type Weekday } from '@app/shared';
+import { doseParts, formatDays, formatDose, type Weekday } from '@app/shared';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { Badge, Button, Card, Chip, Icon, Input, MediaThumb, Textarea } from '@/components/ui';
@@ -43,6 +43,7 @@ interface Draft {
 const EMPTY: Draft = { exerciseId: null, sets: '', reps: '', duration: '', hold: '', days: [1, 3, 5], notes: '' };
 
 const toNum = (s: string) => (s.trim() === '' ? undefined : Number(s));
+
 
 export function PlanBuilder({
   planId,
@@ -168,7 +169,12 @@ export function PlanBuilder({
                 region={ex?.body_region}
                 className="rounded-btn-sm"
               />
-              <span className="font-display text-[36px] leading-none text-on-surface max-sm:hidden">{formatDose(item)}</span>
+              <span className="flex flex-col gap-1 max-sm:hidden" aria-label={formatDose(item)}>
+                <span className="font-display text-[36px] leading-none tabular-nums text-on-surface">{doseParts(item).big}</span>
+                {doseParts(item).small && (
+                  <span className="text-label-sm font-normal text-on-surface-variant">{doseParts(item).small}</span>
+                )}
+              </span>
               <div className="flex min-w-0 flex-col gap-gutter-xs">
                 <span className="flex flex-wrap items-center gap-gutter-sm">
                   <span className="text-title-md text-on-surface">{ex?.title ?? 'Ejercicio'}</span>
@@ -178,7 +184,12 @@ export function PlanBuilder({
                     </Badge>
                   )}
                 </span>
-                <span className="font-display text-[28px] leading-none text-on-surface sm:hidden">{formatDose(item)}</span>
+                <span className="font-display text-[28px] leading-none tabular-nums text-on-surface sm:hidden" aria-label={formatDose(item)}>
+                  {doseParts(item).big}
+                  {doseParts(item).small && (
+                    <span className="ml-2 font-body text-label-sm font-normal text-on-surface-variant">{doseParts(item).small}</span>
+                  )}
+                </span>
                 <span className="text-label-md font-normal text-on-surface-variant">{formatDays(item.schedule.days)}</span>
                 {item.notes && <span className="text-label-sm font-normal text-on-surface-variant">{item.notes}</span>}
               </div>

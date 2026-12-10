@@ -80,5 +80,10 @@ describe('supabaseEnvProblems', () => {
   it('detecta URL mal escrita', () => {
     expect(supabaseEnvProblems('pbiugo.supabase.co', JWT_OK)).toHaveLength(1);
     expect(supabaseEnvProblems(`${URL_OK}/`, JWT_OK)).toHaveLength(1);
+    expect(supabaseEnvProblems("http://evil.com", JWT_OK)).toHaveLength(1);
+  });
+  it("acepta Supabase local", () => {
+    expect(supabaseEnvProblems("http://127.0.0.1:54321", JWT_OK)).toEqual([]);
+    expect(supabaseEnvProblems("http://localhost:54321", JWT_OK)).toEqual([]);
   });
 });

@@ -1,11 +1,11 @@
-import { formatDose } from '@app/shared';
+import { doseParts } from '@app/shared';
 import Link from 'next/link';
 import { Badge, MediaThumb } from '@/components/ui';
 import type { ExerciseRow } from '@/lib/db';
 
 export function ExerciseCard({ exercise: e, thumbUrl }: { exercise: ExerciseRow; thumbUrl?: string | null }) {
   const zone = [e.body_region, e.phase_label].filter(Boolean).join(' · ');
-  const dose = formatDose({ sets: e.default_sets, reps: e.default_reps, hold_seconds: e.hold_seconds });
+  const dose = doseParts({ sets: e.default_sets, reps: e.default_reps, hold_seconds: e.hold_seconds });
   return (
     <Link
       href={`/biblioteca/${e.id}`}
@@ -16,7 +16,10 @@ export function ExerciseCard({ exercise: e, thumbUrl }: { exercise: ExerciseRow;
         <div className="flex flex-col gap-gutter-sm">
           <div className="flex items-center justify-between gap-gutter-sm">
             {zone && <Badge tone="neutral">{zone}</Badge>}
-            <span className="font-display text-[34px] leading-none text-on-surface">{dose}</span>
+            <span className="flex flex-col items-end gap-1 text-right">
+              <span className="font-display text-[34px] leading-none tabular-nums text-on-surface">{dose.big}</span>
+              {dose.small && <span className="text-label-sm font-normal text-on-surface-variant">{dose.small}</span>}
+            </span>
           </div>
           <h2 className="text-title-md text-on-surface">{e.title}</h2>
           {e.description && <p className="line-clamp-2 text-body-md text-on-surface-variant">{e.description}</p>}

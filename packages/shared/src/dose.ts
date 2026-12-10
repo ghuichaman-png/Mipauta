@@ -1,4 +1,4 @@
-import { formatDose } from '@app/shared';
+import { formatDose } from './week';
 
 type DoseInput = {
   sets?: number | null;

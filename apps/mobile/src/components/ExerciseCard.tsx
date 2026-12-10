@@ -1,7 +1,7 @@
 import { SENSATIONS, type Sensation } from '@app/shared';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
-import { doseParts } from '../lib/dose';
+import { doseParts } from '@app/shared';
 import type { CompletionRow, ItemRow } from '../lib/queries';
 import { fonts, spacing, useTheme } from '../theme';
 import { EvaScale } from './EvaScale';

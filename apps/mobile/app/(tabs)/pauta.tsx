@@ -5,7 +5,7 @@ import { useEffect, useState } from 'react';
 import { Alert, Pressable, StyleSheet, Switch, View } from 'react-native';
 import { MediaThumb } from '../../src/components/MediaThumb';
 import { Button, Card, Screen, Text } from '../../src/components/ui';
-import { doseParts } from '../../src/lib/dose';
+import { doseParts } from '@app/shared';
 import { useAppState } from '../../src/lib/appState';
 import { formatLongDate } from '../../src/lib/dates';
 import { usePatient } from '../../src/lib/patientData';

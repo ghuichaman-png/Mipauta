@@ -10,7 +10,7 @@ import { MediaPlayer } from '../../src/components/MediaPlayer';
 import { PatientGate } from '../../src/components/PatientGate';
 import { SeriesCounter } from '../../src/components/SeriesCounter';
 import { Button, Screen, Text } from '../../src/components/ui';
-import { doseParts } from '../../src/lib/dose';
+import { doseParts } from '@app/shared';
 import { usePatient } from '../../src/lib/patientData';
 import type { Snapshot } from '../../src/lib/queries';
 import { fonts, radius, spacing, TOUCH, useTheme } from '../../src/theme';

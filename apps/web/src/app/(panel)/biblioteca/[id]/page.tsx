@@ -1,4 +1,4 @@
-import { formatDose } from '@app/shared';
+import { doseParts } from '@app/shared';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { MediaPreview } from '@/components/MediaPreview';
@@ -33,6 +33,7 @@ export default async function ExerciseDetailPage({ params, searchParams }: { par
     signedUrl = s?.signedUrl ?? null;
   }
 
+  const dose = doseParts({ sets: e.default_sets, reps: e.default_reps, hold_seconds: e.hold_seconds });
   const zone = [e.body_region, e.phase_label].filter(Boolean).join(' · ');
   const editing = canEdit && !!editar;
 
@@ -50,8 +51,9 @@ export default async function ExerciseDetailPage({ params, searchParams }: { par
             {!e.active && <Badge tone="warning">Desactivado</Badge>}
           </div>
           <h1 className="font-headline text-headline-lg max-sm:text-[40px] text-on-surface">{e.title}</h1>
-          <p className="font-display text-display-md text-on-surface">
-            {formatDose({ sets: e.default_sets, reps: e.default_reps, hold_seconds: e.hold_seconds })}
+          <p className="flex items-baseline gap-gutter-md">
+            <span className="font-display text-display-md tabular-nums text-on-surface">{dose.big}</span>
+            {dose.small && <span className="text-body-lg text-on-surface-variant">{dose.small}</span>}
           </p>
         </div>
         {canEdit && !editing && (
