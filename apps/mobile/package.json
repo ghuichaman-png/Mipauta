@@ -10,7 +10,7 @@
     "test": "vitest run",
     "typecheck": "tsc -p tsconfig.json",
     "icons": "node scripts/generate-icons.mjs",
-    "build:preview": "eas build -p android --profile preview"
+    "build:preview": "npx eas-cli@28.3.0 build -p android --profile preview"
   },
   "dependencies": {
     "@app/shared": "*",

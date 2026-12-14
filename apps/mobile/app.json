@@ -24,7 +24,7 @@
       "versionCode": 1,
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
-        "backgroundColor": "#0037B0"
+        "backgroundColor": "#FF5B1F"
       },
       "permissions": [
         "android.permission.CAMERA",
@@ -40,7 +40,7 @@
           "image": "./assets/splash-icon.png",
           "imageWidth": 200,
           "resizeMode": "contain",
-          "backgroundColor": "#FFFFFF"
+          "backgroundColor": "#FF5B1F"
         }
       ],
       "expo-secure-store",
@@ -56,7 +56,7 @@
         "expo-notifications",
         {
           "icon": "./assets/notification-icon.png",
-          "color": "#0037B0"
+          "color": "#FF5B1F"
         }
       ]
     ],
