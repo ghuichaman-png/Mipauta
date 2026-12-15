@@ -44,7 +44,7 @@ Nunca compartas ni subas a GitHub las claves (`SUPABASE_SERVICE_ROLE_KEY`, archi
 ## 5. Piloto
 - **Instalar el APK**: abre el enlace de descarga en el celular Android, descarga el archivo y permite "instalar apps de origen desconocido" para el navegador cuando lo pida.
 - **Actualizar**: genera un nuevo APK con `npm run build:preview` y reinstálalo encima (la versión se incrementa en EAS; los datos y la vinculación se conservan).
-- Los QR emitidos antes del cambio de nombre (`kinepulso://`) siguen siendo válidos hasta su vencimiento (7 días), siempre que la Edge Function `canjear-qr` actualizada esté desplegada.
+- Desde el 2026-12-15 la Edge Function `canjear-qr` solo acepta QR `mipauta://`; los QR antiguos `kinepulso://` ya vencieron (duraban 7 días).
 
 ## 6. Antes de las tiendas públicas (pendiente)
 - Cuentas de Google Play y Apple Developer (a nombre de persona jurídica, por tratarse de salud).
