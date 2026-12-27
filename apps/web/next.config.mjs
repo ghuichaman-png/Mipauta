@@ -11,7 +11,11 @@ const nextConfig = {
   transpilePackages: ['@app/shared'],
   poweredByHeader: false,
   async headers() {
-    return [{ source: '/:path*', headers: securityHeaders }];
+    return [
+      { source: '/:path*', headers: securityHeaders },
+      // Modo cámara: la página usa la cámara del celular, solo en el propio dominio.
+      { source: '/tecnica/:path*', headers: [{ key: 'Permissions-Policy', value: 'camera=(self), microphone=(), geolocation=()' }] },
+    ];
   },
 };
 

@@ -15,6 +15,7 @@ export interface ExerciseRow {
   default_reps: number | null;
   hold_seconds: number | null;
   execution_hint: string | null;
+  camera_key: string | null;
   instructions: string[] | null;
   active: boolean;
 }

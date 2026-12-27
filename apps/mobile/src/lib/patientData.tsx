@@ -66,10 +66,12 @@ export function PatientDataProvider({ enabled, children }: { enabled: boolean; c
     const row = await saveCompletion({ ...input, sessionDate: cur.snapshot.today });
     setState((s) => {
       if (s.status !== 'ready') return s;
-      const others = s.snapshot.completions.filter(
-        (c: CompletionRow) => !(c.plan_item_id === row.plan_item_id && c.session_date === row.session_date),
-      );
-      return { status: 'ready', snapshot: { ...s.snapshot, completions: [...others, row] } };
+      const same = (c: CompletionRow) => c.plan_item_id === row.plan_item_id && c.session_date === row.session_date;
+      const prev = s.snapshot.completions.find(same);
+      const others = s.snapshot.completions.filter((c: CompletionRow) => !same(c));
+      // Conserva las series de cámara ya guardadas cuando este guardado no las trae.
+      const merged = { ...row, camera_metrics: row.camera_metrics ?? prev?.camera_metrics ?? null };
+      return { status: 'ready', snapshot: { ...s.snapshot, completions: [...others, merged] } };
     });
   }, []);
 

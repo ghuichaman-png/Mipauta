@@ -1,6 +1,6 @@
 'use client';
 
-import { BODY_REGIONS } from '@app/shared';
+import { BODY_REGIONS, CAMERA_KEYS, CAMERA_LABELS } from '@app/shared';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState, type ChangeEvent, type FormEvent } from 'react';
@@ -97,6 +97,19 @@ export function ExerciseForm({ exercise, cancelHref }: { exercise?: ExerciseRow;
         <Input label="Pausa (segundos)" name="hold_seconds" type="number" min={0} max={300} className="font-mono" defaultValue={exercise?.hold_seconds ?? ''} error={errors.hold_seconds} />
       </div>
       <Input label="Indicación de ejecución" name="execution_hint" maxLength={80} placeholder="Pausa 3s arriba" defaultValue={exercise?.execution_hint ?? ''} error={errors.execution_hint} />
+      <Select
+        label="Revisión de técnica con cámara"
+        name="camera_key"
+        defaultValue={exercise?.camera_key ?? ''}
+        error={errors.camera_key}
+      >
+        <option value="">Sin cámara</option>
+        {CAMERA_KEYS.map((k) => (
+          <option key={k} value={k}>
+            {CAMERA_LABELS[k]}
+          </option>
+        ))}
+      </Select>
       <Textarea
         label="Pasos de ejecución"
         name="instructions"

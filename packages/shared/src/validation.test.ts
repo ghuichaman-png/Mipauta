@@ -5,6 +5,11 @@ const UUID = '3f2b8c1e-5a4d-4e6f-8a9b-0c1d2e3f4a5b';
 const okExercise = { title: 'Sentadilla asistida', body_region: 'Rodilla', media_type: 'image' as const };
 
 describe('exerciseInput', () => {
+  it('modo cámara: acepta solo los ejercicios conocidos o vacío', () => {
+    expect(exerciseInput.safeParse({ ...okExercise, camera_key: 'curl' }).success).toBe(true);
+    expect(exerciseInput.safeParse({ ...okExercise, camera_key: undefined }).success).toBe(true);
+    expect(exerciseInput.safeParse({ ...okExercise, camera_key: 'otro' }).success).toBe(false);
+  });
   it('acepta lo mínimo y los defaults', () => {
     expect(exerciseInput.safeParse(okExercise).success).toBe(true);
     expect(

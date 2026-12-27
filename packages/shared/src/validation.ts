@@ -6,6 +6,16 @@ export const BODY_REGIONS = ['Rodilla', 'Hombro', 'Lumbar', 'Cervical', 'Cadera'
 
 const optInt = (min: number, max: number) => z.number().int().min(min).max(max).nullish();
 
+/** Ejercicios que el modo cámara (técnica en vivo) sabe seguir. */
+export const CAMERA_KEYS = ['sentadilla', 'sentarsePararse', 'curl', 'abduccion'] as const;
+export type CameraKey = (typeof CAMERA_KEYS)[number];
+export const CAMERA_LABELS: Record<CameraKey, string> = {
+  sentadilla: 'Sentadilla (de lado)',
+  sentarsePararse: 'Sentarse y pararse de una silla (de lado)',
+  curl: 'Curl de bíceps (de lado)',
+  abduccion: 'Elevación lateral de hombro (de frente)',
+};
+
 export const exerciseInput = z
   .object({
     title: z.string().trim().min(3).max(80),
@@ -19,6 +29,7 @@ export const exerciseInput = z
     instructions: z.array(z.string().trim().min(1).max(200)).max(10).nullish(),
     media_type: z.enum(['video_upload', 'video_link', 'image']),
     media_url: z.string().trim().nullish(),
+    camera_key: z.enum(CAMERA_KEYS).nullish(),
   })
   .superRefine((v, ctx) => {
     if (v.media_type === 'video_link' && (!v.media_url || !parseVideoLink(v.media_url))) {

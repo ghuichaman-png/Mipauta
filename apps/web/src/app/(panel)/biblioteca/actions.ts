@@ -38,6 +38,7 @@ export async function createExercise(formData: FormData): Promise<ExerciseResult
       instructions: v.instructions ?? null,
       media_type: v.media_type,
       media_url: v.media_type === 'video_link' ? v.media_url : null,
+      camera_key: v.camera_key ?? null,
       created_by: user.id,
     })
     .select('id')
@@ -70,6 +71,7 @@ export async function updateExercise(id: string, formData: FormData): Promise<Ex
     instructions: v.instructions ?? null,
     media_type: v.media_type,
     media_url: v.media_type === 'video_link' ? v.media_url : null,
+    camera_key: v.camera_key ?? null,
   };
   if (v.media_type === 'video_link') patch.storage_path = null;
 

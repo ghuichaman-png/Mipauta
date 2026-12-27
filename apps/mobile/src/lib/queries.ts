@@ -1,4 +1,4 @@
-import type { Completion, PlanItem, Sensation } from '@app/shared';
+import type { CameraKey, Completion, PlanItem, Sensation } from '@app/shared';
 import { addDays, todayCL } from './dates';
 import { ensureSession } from './device';
 import { supabase } from './supabase';
@@ -13,6 +13,7 @@ export type ExerciseRow = {
   storage_path: string | null;
   execution_hint: string | null;
   instructions: string[] | null;
+  camera_key: CameraKey | null;
 };
 
 export type ItemRow = PlanItem & {
@@ -34,7 +35,21 @@ export type CompletionRow = {
   pain: number | null;
   sensations: Sensation[] | null;
   note: string | null;
+  camera_metrics?: CameraMetrics | null;
 };
+
+/** Cifras de las series hechas con el modo cámara en un registro diario (sin video ni imágenes). */
+export type CameraSeries = {
+  fecha: string;
+  ejercicio: CameraKey;
+  lado: 'izq' | 'der';
+  resumen: { reps: number; scoreProm: number; idaProm: number; vueltaProm: number; perdidaSerie: number; validas: number };
+  reps: {
+    n: number; score: number; rangoPct: number; angMin: number; angMax: number;
+    ida: number; pausa: number; vuelta: number; velConc: number; perdidaVel: number; fallas: string[];
+  }[];
+};
+export type CameraMetrics = { series: CameraSeries[] };
 
 export type Snapshot = {
   today: string;
@@ -82,7 +97,7 @@ export async function loadSnapshot(): Promise<LoadResult> {
   const { data: items, error: iErr } = await supabase
     .from('plan_items')
     .select(
-      'id, plan_id, exercise_id, sets, reps, duration_seconds, hold_seconds, schedule, notes, position, exercise:exercises(id, title, description, body_region, media_type, media_url, storage_path, execution_hint, instructions)',
+      'id, plan_id, exercise_id, sets, reps, duration_seconds, hold_seconds, schedule, notes, position, exercise:exercises(id, title, description, body_region, media_type, media_url, storage_path, execution_hint, instructions, camera_key)',
     )
     .eq('plan_id', plan.id)
     .order('position', { ascending: true });
@@ -93,7 +108,7 @@ export async function loadSnapshot(): Promise<LoadResult> {
   if (itemRows.length > 0) {
     const { data, error: cErr } = await supabase
       .from('completions')
-      .select('plan_item_id, session_date, status, pain, sensations, note')
+      .select('plan_item_id, session_date, status, pain, sensations, note, camera_metrics')
       .in('plan_item_id', itemRows.map((i) => i.id))
       .gte('session_date', plan.start_date)
       .lte('session_date', plan.end_date);
@@ -121,6 +136,8 @@ export type SaveInput = {
   pain: number | null;
   sensations: Sensation[];
   note: string;
+  /** Solo se envía cuando cambia; si falta, el upsert no toca la columna. */
+  cameraMetrics?: CameraMetrics;
 };
 
 /** Un registro por ítem y día: upsert por (plan_item_id, session_date). */
@@ -134,6 +151,7 @@ export async function saveCompletion(input: SaveInput): Promise<CompletionRow> {
     sensations: input.sensations.length > 0 ? input.sensations : null,
     note: input.note.trim() ? input.note.trim().slice(0, 280) : null,
   };
+  if (input.cameraMetrics) row.camera_metrics = input.cameraMetrics;
   const { error } = await supabase
     .from('completions')
     .upsert({ ...row, updated_at: new Date().toISOString() }, { onConflict: 'plan_item_id,session_date' });

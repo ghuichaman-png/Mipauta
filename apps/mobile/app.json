@@ -12,7 +12,7 @@
       "supportsTablet": false,
       "bundleIdentifier": "cl.mipauta.paciente",
       "infoPlist": {
-        "NSCameraUsageDescription": "MiPauta usa la cámara solo para escanear el código QR que te entrega tu tratante."
+        "NSCameraUsageDescription": "MiPauta usa la cámara para escanear el código QR que te entrega tu tratante y, si tú lo eliges, para revisar tu técnica mientras haces un ejercicio. El video no se graba ni sale del celular."
       },
       "buildNumber": "1",
       "config": {
@@ -48,7 +48,7 @@
       [
         "expo-camera",
         {
-          "cameraPermission": "MiPauta usa la cámara solo para escanear el código QR que te entrega tu tratante.",
+          "cameraPermission": "MiPauta usa la cámara para escanear el código QR que te entrega tu tratante y, si tú lo eliges, para revisar tu técnica mientras haces un ejercicio. El video no se graba ni sale del celular.",
           "recordAudioAndroid": false
         }
       ],

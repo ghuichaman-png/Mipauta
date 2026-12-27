@@ -4,7 +4,8 @@
 export const PUBLIC_PATHS = ['/login', '/auth/confirm', '/definir-clave', '/privacidad'];
 
 export function isPublicPath(path: string): boolean {
-  return PUBLIC_PATHS.includes(path);
+  // /tecnica/: página estática del modo cámara que abre la app del paciente (no lee datos ni pide sesión).
+  return PUBLIC_PATHS.includes(path) || path.startsWith('/tecnica/');
 }
 
 /** Solo rutas internas: evita redirecciones abiertas a otros sitios. */

@@ -117,6 +117,14 @@ function DetalleContent({ snap, itemId }: { snap: Snapshot; itemId: string }) {
           </View>
         ) : null}
 
+        {item.exercise.camera_key ? (
+          <Button
+            kind="secondary"
+            label="Revisar mi técnica con la cámara"
+            onPress={() => router.push(`/tecnica/${item.id}`)}
+          />
+        ) : null}
+
         <EvaScale value={pain} onChange={setPain} disabled={saving || !scheduledToday} outline={c.ink} />
         <Text variant="labelMd" color={ink}>Detente si el dolor supera 5.</Text>
         {!scheduledToday ? <Text variant="bodyMd" color={ink}>Este ejercicio no está programado para hoy.</Text> : null}

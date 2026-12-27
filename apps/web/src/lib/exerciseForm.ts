@@ -28,5 +28,6 @@ export function parseExerciseForm(fd: FormData): unknown {
     instructions: instructions.length ? instructions : undefined,
     media_type: text(fd, 'media_type'),
     media_url: text(fd, 'media_url'),
+    camera_key: text(fd, 'camera_key'),
   };
 }

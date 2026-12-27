@@ -38,6 +38,8 @@ describe('isPublicPath', () => {
     expect(isPublicPath('/privacidad')).toBe(true);
     expect(isPublicPath('/pacientes')).toBe(false);
     expect(isPublicPath('/login-x')).toBe(false);
+    expect(isPublicPath('/tecnica/index.html')).toBe(true);
+    expect(isPublicPath('/tecnica')).toBe(false);
   });
 });
 

@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MiPauta · Técnica en vivo</title>
+<meta name="theme-color" content="#FF5B1F">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Ccircle cx=%2216%22 cy=%2216%22 r=%2216%22 fill=%22%23FF5B1F%22/%3E%3C/svg%3E">
+<style>
+:root{color-scheme:light dark;--sig:#FF5B1F;--ink:light-dark(#16130f,#f5f1ea);--bg:light-dark(#fff8f2,#14110d);--card:light-dark(#ffffff,#211c16);--mute:light-dark(#6d655b,#b3a99c);--ok:#14a05a;--bad:#e5262b;--line:light-dark(#eadfd3,#3a3229)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip}
+header{background:var(--sig);color:#16130f;padding:12px 16px;display:flex;align-items:center;justify-content:space-between;gap:12px}
+header h1{font-size:20px;margin:0;line-height:1.1}
+header small{display:block;font-size:13px;opacity:.8}
+main{max-width:720px;margin:0 auto;padding:12px 12px 40px;display:grid;gap:12px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+select,button,input{font:inherit;font-size:16px;min-height:44px;border-radius:12px;border:2px solid var(--line);background:var(--card);color:var(--ink);padding:6px 12px}
+button{cursor:pointer;font-weight:600}
+button.primary{background:#16130f;color:#fff;border-color:#16130f}
+button.go{background:var(--sig);border-color:var(--sig);color:#16130f}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid var(--sig);outline-offset:2px}
+#stage{position:relative;background:#000;border-radius:16px;overflow:hidden;aspect-ratio:3/4;width:100%}
+#stage canvas{width:100%;height:100%;display:block;object-fit:contain}
+#video{position:absolute;opacity:0;pointer-events:none;width:1px;height:1px}
+#hud{position:absolute;inset:0;pointer-events:none;display:flex;flex-direction:column;justify-content:space-between;padding:10px}
+.hudtop{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
+.big{font-size:64px;font-weight:800;line-height:1;color:#fff;text-shadow:0 2px 8px #000}
+.pill{background:rgba(0,0,0,.6);color:#fff;border-radius:999px;padding:6px 12px;font-size:15px;font-weight:600}
+.cue{align-self:center;background:var(--bad);color:#fff;font-size:22px;font-weight:800;border-radius:14px;padding:8px 16px;opacity:0;transition:opacity .2s}
+.cue.on{opacity:1}.cue.good{background:var(--ok)}
+.tempo{background:rgba(0,0,0,.6);border-radius:12px;padding:8px 10px;color:#fff;font-size:13px}
+.track{position:relative;height:14px;background:rgba(255,255,255,.2);border-radius:7px;margin-top:4px}
+.track i{position:absolute;top:-3px;width:20px;height:20px;border-radius:50%;margin-left:-10px;transition:left .05s linear}
+#you{background:var(--sig)}#ghost{background:transparent;border:3px dashed #fff}
+#overlay{position:absolute;inset:0;background:rgba(0,0,0,.72);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;text-align:center;padding:20px}
+#overlay .big{font-size:96px}
+.card{background:var(--card);border:2px solid var(--line);border-radius:16px;padding:14px}
+.card h2{font-size:18px;margin:0 0 8px}
+.muted{color:var(--mute);font-size:14px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px}
+.grid label{display:grid;gap:4px;font-size:14px;color:var(--mute)}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:10px}
+.stats div{background:var(--bg);border-radius:12px;padding:8px}
+.stats b{display:block;font-size:26px}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+th:first-child,td:first-child,td.f{text-align:left}
+td.f{white-space:normal;min-width:160px}
+.ok{color:var(--ok);font-weight:700}.bad{color:var(--bad);font-weight:700}
+details summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center}
+[hidden]{display:none!important}
+@media print{header,.noprint,#stage{display:none!important}body{background:#fff;color:#000}.card{border:0}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header>
+  <div><h1>Técnica en vivo</h1><small>MiPauta</small></div>
+  <button id="mute" class="noprint" aria-pressed="false">Voz: sí</button>
+</header>
+<main>
+  <section class="card noprint" id="setup">
+    <div class="row">
+      <select id="exercise" aria-label="Ejercicio"></select>
+      <select id="side" aria-label="Lado"><option value="auto">Lado: automático</option><option value="izq">Lado izquierdo</option><option value="der">Lado derecho</option></select>
+      <select id="cam" aria-label="Cámara"><option value="user">Cámara frontal</option><option value="environment">Cámara trasera</option></select>
+    </div>
+    <p class="muted" id="view"></p>
+    <div class="row">
+      <button id="start" class="go">Iniciar serie</button>
+      <button id="stop" class="primary" hidden>Terminar serie</button>
+      <label class="row muted"><input type="checkbox" id="metro" style="min-height:auto;width:22px;height:22px"> Tic de tempo</label>
+    </div>
+  </section>
+
+  <div id="stage">
+    <video id="video" playsinline muted></video>
+    <canvas id="canvas" width="720" height="960"></canvas>
+    <div id="hud">
+      <div class="hudtop">
+        <div><div class="big" id="count">0</div><span class="pill" id="phase">Listo</span></div>
+        <div style="display:grid;gap:6px;justify-items:end"><span class="pill" id="angle">–</span><span class="pill" id="fps">– cps</span></div>
+      </div>
+      <div class="cue" id="cue" role="status" aria-live="assertive"></div>
+      <div class="tempo" id="tempo">
+        <div id="tempoLabel">Guía de tempo</div>
+        <div class="track"><i id="ghost" style="left:0%"></i><i id="you" style="left:0%"></i></div>
+        <div class="muted" style="color:#ddd;font-size:12px;margin-top:4px">Punto naranjo: tú · círculo punteado: ritmo indicado</div>
+      </div>
+    </div>
+    <div id="overlay"><div id="ovText">Elige el ejercicio y toca Iniciar serie.</div><div class="muted" style="color:#ddd">El video no se graba ni sale del celular. Solo quedan las cifras de la serie.</div></div>
+  </div>
+
+  <section class="card" id="report" hidden>
+    <h2 id="repTitle">Resumen de la serie</h2>
+    <div class="stats" id="stats"></div>
+    <div class="scroll"><table id="table"></table></div>
+    <div class="row noprint" style="margin-top:10px">
+      <button id="copy">Copiar</button>
+      <button id="csv">Descargar CSV</button>
+      <button id="print">Guardar PDF</button>
+    </div>
+    <p class="muted">Velocidad = velocidad angular media de la fase concéntrica (°/s). Pérdida = cuánto cae frente a la repetición más rápida de la serie.</p>
+  </section>
+
+  <details class="card noprint" id="rulesBox">
+    <summary>Reglas del ejercicio (las defines tú)</summary>
+    <div class="grid" id="rules"></div>
+    <div class="row" style="margin-top:10px"><button id="reset">Volver a los valores de prueba</button></div>
+    <p class="muted">Los valores de partida son de prueba, no son criterios clínicos validados. Quedan guardados en este celular.</p>
+  </details>
+
+  <details class="card noprint">
+    <summary>Ajustes técnicos</summary>
+    <div class="row"><select id="model" aria-label="Modelo"><option value="lite">Modelo liviano (más rápido)</option><option value="full">Modelo completo (más preciso)</option></select></div>
+    <p class="muted">Pon el celular fijo, a la altura de la cintura y a unos 2 a 3 metros, con buena luz. Una sola cámara mide bien solo el movimiento que se ve de frente al lente.</p>
+  </details>
+</main>
+<script type="module" src="./app.js"></script>
+</body>
+</html>

@@ -477,6 +477,20 @@ describe('Fase 3: dispositivos de paciente', () => {
       await fdb.exec('reset role');
     }
   });
+  it('Técnica en vivo: D1 guarda solo un objeto de cifras acotado; camera_key solo acepta los ejercicios conocidos', async () => {
+    await asUser(fdb, D.one, `insert into completions(plan_item_id, session_date, status, camera_metrics) values ($1,'2026-12-09','hecho','{"series":[{"reps":[{"n":1,"score":90}]}]}')`, [ITEM.a]);
+    const saved = await asUser<{ m: { series: unknown[] } }>(fdb, D.one, `select camera_metrics as m from completions where plan_item_id = $1 and session_date = '2026-12-09'`, [ITEM.a]);
+    expect(saved.rows[0]!.m.series).toHaveLength(1);
+    await expect(
+      asUser(fdb, D.one, `update completions set camera_metrics = '[1,2]' where plan_item_id = $1 and session_date = '2026-12-09'`, [ITEM.a]),
+    ).rejects.toThrow();
+    await expect(
+      asUser(fdb, D.one, `update completions set camera_metrics = jsonb_build_object('x', (select string_agg(md5(g::text), '') from generate_series(1, 2000) g)) where plan_item_id = $1`, [ITEM.a]),
+    ).rejects.toThrow();
+    await asUser(fdb, U.kineA, `update exercises set camera_key = 'sentadilla' where id = $1`, [EX]);
+    await expect(asUser(fdb, U.kineA, `update exercises set camera_key = 'otro' where id = $1`, [EX])).rejects.toThrow();
+    expect((await asUser<{ k: string }>(fdb, D.one, 'select camera_key as k from exercises')).rows).toEqual([{ k: 'sentadilla' }]);
+  });
 });
 
 describe('Fase 4: alert_reviews', () => {

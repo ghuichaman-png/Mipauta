@@ -52,6 +52,7 @@ function Gate() {
         <Stack.Protected guard={phase === 'ready'}>
           <Stack.Screen name="(tabs)" />
           <Stack.Screen name="ejercicio/[itemId]" />
+          <Stack.Screen name="tecnica/[itemId]" />
         </Stack.Protected>
       </Stack>
     </PatientDataProvider>
