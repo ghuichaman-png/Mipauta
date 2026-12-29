@@ -14,6 +14,10 @@ El paciente abre un ejercicio marcado con cámara y toca **Revisar mi técnica c
 - `apps/mobile`: pantalla `app/tecnica/[itemId].tsx`, botón en `app/ejercicio/[itemId].tsx`, `expo-speech`,
   texto del permiso de cámara actualizado.
 
+## Parámetros que manda la app
+`ejercicio`, `reps` (meta: al llegar avisa y cierra la serie), `series` y `serie` (número actual), `top` y `bottom`
+(márgenes en px, porque la app dibuja "Volver" sobre la cámara). Sin ellos la página funciona sin meta.
+
 ## Orden para publicar (importa)
 1. Aplicar la migración 0008 en Supabase **antes** de publicar el panel: el panel nuevo escribe `camera_key`.
 2. Publicar el panel (push a `main` → Vercel).

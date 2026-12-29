@@ -114,7 +114,8 @@ export function visibleEnough(landmarks, ex, s, min = 0.5) {
 // Revisa si el cuerpo que el ejercicio necesita se ve en la imagen. Es tolerante a propósito:
 // solo bloquea si falta un punto o la persona se ve muy chica; el centrado es solo una sugerencia.
 // landmarks normalizados (0-1). Devuelve { ok, msg, hint, box, parts } (parts: cada punto y si se ve).
-export function framing(landmarks, ex, s) {
+// view: franja horizontal de la imagen que se ve en pantalla (0-1), para sugerir el centrado.
+export function framing(landmarks, ex, s, view = { x0: 0, x1: 1 }) {
   const names = new Set();
   for (const m of [ex.principal, ...ex.limites.map((l) => l.medida)])
     for (const seg of MEASURE_SEGMENTS[m]) seg.forEach((n) => names.add(n));
@@ -135,14 +136,25 @@ export function framing(landmarks, ex, s) {
   }
   if (box.y1 - box.y0 < 0.22) return { ok: false, msg: 'Te veo muy lejos', hint: 'Acércate un paso', box, parts };
   const cx = (box.x0 + box.x1) / 2;
-  const hint = cx < 0.15 || cx > 0.85 ? 'Si puedes, ponte más al centro' : '';
+  const margin = 0.15 * (view.x1 - view.x0);
+  const hint = cx < view.x0 + margin || cx > view.x1 - margin ? 'Si puedes, ponte más al centro' : '';
   return { ok: true, msg: 'Te veo bien', hint, box, parts };
+}
+
+// Peso del suavizado según el tiempo entre cuadros: 0.5 a 30 cuadros/s, y hasta 0.7 en celulares lentos,
+// para que el ángulo no se atrase más en unos teléfonos que en otros.
+export const smoothingFor = (dt) => (dt > 0 ? Math.min(0.7, Math.max(0.3, 1 - 0.5 ** (dt * 30))) : 0.5);
+
+// Franja horizontal visible cuando la imagen (vw × vh) llena la pantalla (sw × sh) recortando lo que sobra.
+export function visibleRange(vw, vh, sw, sh) {
+  const w = Math.min(1, (sw / sh) / (vw / vh));
+  return { x0: (1 - w) / 2, x1: (1 + w) / 2 };
 }
 
 // Suavizado exponencial simple
 export class Ema {
   constructor(alpha = 0.45) { this.a = alpha; this.v = null; }
-  push(x) { if (!Number.isFinite(x)) return this.v; this.v = this.v == null ? x : this.v + this.a * (x - this.v); return this.v; }
+  push(x, a = this.a) { if (!Number.isFinite(x)) return this.v; this.v = this.v == null ? x : this.v + a * (x - this.v); return this.v; }
   reset() { this.v = null; }
 }
 

@@ -6,6 +6,7 @@ import * as Speech from 'expo-speech';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { WebView, type WebViewMessageEvent } from 'react-native-webview';
 import { PatientGate } from '../../src/components/PatientGate';
 import { Button, Screen, Text } from '../../src/components/ui';
@@ -54,12 +55,21 @@ function TecnicaContent({ snap, itemId }: { snap: Snapshot; itemId: string }) {
   const [permission, requestPermission] = useCameraPermissions();
   const [status, setStatus] = useState<string | null>(null);
   const saving = useRef(false);
+  const insets = useSafeAreaInsets();
   const item = snap.items.find((i) => i.id === itemId);
   const key = item?.exercise.camera_key ?? null;
   const scheduledToday = itemsForDate(snap.items, snap.today).some((i) => i.id === itemId);
   const existing = snap.completions.find((x) => x.plan_item_id === itemId && x.session_date === snap.today);
 
   useEffect(() => () => { Speech.stop(); }, []);
+
+  // Fija al abrir: si cambiara al guardar una serie, la página se recargaría en medio de la sesión.
+  const [uri] = useState(() => {
+    const q = [`ejercicio=${encodeURIComponent(key ?? '')}`, 'app=1', `top=${Math.round(insets.top)}`, `bottom=${Math.round(insets.bottom)}`];
+    if (item?.reps) q.push(`reps=${item.reps}`);
+    if (item?.sets) q.push(`series=${item.sets}`, `serie=${(existing?.camera_metrics?.series.length ?? 0) + 1}`);
+    return `${WEB_URL}/tecnica/index.html?${q.join('&')}`;
+  });
 
   if (!item || !key || !(CAMERA_KEYS as readonly string[]).includes(key)) {
     return (
@@ -116,22 +126,11 @@ function TecnicaContent({ snap, itemId }: { snap: Snapshot; itemId: string }) {
     }
   }
 
-  const uri = `${WEB_URL}/tecnica/index.html?ejercicio=${encodeURIComponent(key)}&app=1`;
+  const notice = status ?? (scheduledToday ? null : 'No está programado para hoy: puedes practicar, pero no se guarda.');
 
   return (
-    <Screen scroll={false} padded={false}>
-      <StatusBar style="auto" />
-      <View style={styles.nav}>
-        <Pressable accessibilityRole="button" accessibilityLabel="Volver al ejercicio" onPress={() => router.back()} style={styles.back}>
-          <MaterialIcons name="arrow-back" size={22} color={c.text} />
-          <Text variant="labelLg">Volver</Text>
-        </Pressable>
-        <Text variant="labelMd" numberOfLines={1} style={{ flexShrink: 1 }}>{item.exercise.title}</Text>
-      </View>
-      {!scheduledToday ? (
-        <Text variant="bodyMd" style={styles.note}>Este ejercicio no está programado para hoy: puedes practicar, pero la serie no se guarda.</Text>
-      ) : null}
-      {status ? <Text variant="bodyMd" style={styles.note} accessibilityRole="alert">{status}</Text> : null}
+    <View style={styles.root}>
+      <StatusBar style="light" />
       <WebView
         source={{ uri }}
         originWhitelist={[`${WEB_URL}/*`]}
@@ -141,14 +140,29 @@ function TecnicaContent({ snap, itemId }: { snap: Snapshot; itemId: string }) {
         allowsInlineMediaPlayback
         mediaPlaybackRequiresUserAction={false}
         setSupportMultipleWindows={false}
-        style={{ flex: 1 }}
+        textZoom={100} // el tamaño de letra del celular desarmaba los controles sobre la cámara
+        style={styles.web}
       />
-    </Screen>
+      <View style={[styles.nav, { top: insets.top + 6 }]} pointerEvents="box-none">
+        <Pressable accessibilityRole="button" accessibilityLabel="Volver al ejercicio" onPress={() => router.back()} style={styles.back}>
+          <MaterialIcons name="arrow-back" size={22} color="#FFFFFF" />
+          <Text variant="labelLg" color="#FFFFFF">Volver</Text>
+        </Pressable>
+        {notice ? (
+          <View style={styles.notice} pointerEvents="none">
+            <Text variant="labelSm" color="#FFFFFF" numberOfLines={2} accessibilityRole="alert">{notice}</Text>
+          </View>
+        ) : null}
+      </View>
+    </View>
   );
 }
 
+const GLASS = 'rgba(10,8,6,0.6)';
 const styles = StyleSheet.create({
-  nav: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingHorizontal: spacing.pageMargin, minHeight: TOUCH },
-  back: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: TOUCH, paddingRight: spacing.sm },
-  note: { paddingHorizontal: spacing.pageMargin, paddingBottom: spacing.sm },
+  root: { flex: 1, backgroundColor: '#000000' },
+  web: { flex: 1, backgroundColor: '#000000' },
+  nav: { position: 'absolute', left: 12, right: 12, flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  back: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: TOUCH, paddingHorizontal: 14, borderRadius: TOUCH / 2, backgroundColor: GLASS },
+  notice: { flexShrink: 1, borderRadius: 14, paddingHorizontal: 12, paddingVertical: 8, backgroundColor: GLASS },
 });

@@ -12,12 +12,12 @@
 html,body{margin:0;height:100%;background:#000;color:var(--txt);font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow:hidden;-webkit-tap-highlight-color:transparent}
 button,select,input{font:inherit;color:inherit}
 #stage{position:fixed;inset:0;background:#000}
-#canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+#canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 #video{position:absolute;opacity:0;pointer-events:none;width:1px;height:1px}
 .hud{position:absolute;left:0;right:0;display:flex;gap:10px;padding:12px;pointer-events:none}
 .hud>*{pointer-events:auto}
-#top{top:0;padding-top:max(12px,env(safe-area-inset-top));justify-content:space-between;align-items:flex-start;background:linear-gradient(#000a,#0000)}
-#bottom{bottom:0;padding-bottom:max(16px,env(safe-area-inset-bottom));flex-direction:column;align-items:stretch;background:linear-gradient(#0000,#000c)}
+#top{top:0;padding-top:var(--top,max(12px,env(safe-area-inset-top)));justify-content:space-between;align-items:flex-start;background:linear-gradient(#000a,#0000)}
+#bottom{bottom:0;padding-bottom:var(--bottom,max(16px,env(safe-area-inset-bottom)));flex-direction:column;align-items:stretch;background:linear-gradient(#0000,#000c)}
 .glass{background:var(--glass);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-radius:16px}
 .ibtn{width:48px;height:48px;border:0;border-radius:50%;display:grid;place-items:center;background:var(--glass);backdrop-filter:blur(10px);cursor:pointer}
 .ibtn svg{width:24px;height:24px;fill:none;stroke:#fff;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
@@ -25,9 +25,10 @@ button,select,input{font:inherit;color:inherit}
 .pillbtn{border:0;border-radius:999px;padding:0 16px;min-height:48px;font-weight:700;cursor:pointer;display:flex;align-items:center;gap:6px}
 .left{display:flex;flex-direction:column;gap:8px;align-items:flex-start}
 .right{display:flex;gap:8px}
+#count small{font-size:.5em;opacity:.85}
 #count{font-size:72px;font-weight:800;line-height:.9;text-shadow:0 2px 10px #000;padding:0 4px}
 .chip{padding:6px 12px;border-radius:999px;font-size:14px;font-weight:600}
-#cue{position:absolute;left:50%;top:38%;transform:translate(-50%,-50%);max-width:88%;text-align:center;font-size:26px;font-weight:800;padding:12px 20px;border-radius:18px;background:var(--bad);opacity:0;transition:opacity .2s;pointer-events:none}
+#cue{position:absolute;left:50%;top:38%;transform:translate(-50%,-50%);max-width:88%;text-align:center;font-size:26px;font-weight:800;padding:12px 20px;border-radius:18px;color:#fff;background:var(--bad);opacity:0;transition:opacity .2s;pointer-events:none}
 #cue small{display:block;font-size:16px;font-weight:600;opacity:.92;margin-top:4px}
 #cue.on{opacity:1}#cue.good{background:#0e8a52}#cue.info{background:var(--glass)}
 .row{display:flex;align-items:center;gap:12px}
@@ -41,7 +42,7 @@ button,select,input{font:inherit;color:inherit}
 .meta{font-size:12px;color:var(--mute)}
 #intro{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:10px;text-align:center;padding:24px;background:#000b}
 #intro h1{margin:0;font-size:30px}#intro p{margin:0;color:#ddd;max-width:30em}
-.sheet{position:fixed;left:0;right:0;bottom:0;max-height:88%;overflow:auto;background:var(--sheet);border-radius:22px 22px 0 0;padding:18px 16px max(20px,env(safe-area-inset-bottom));transform:translateY(105%);transition:transform .25s;box-shadow:0 -10px 40px #0008}
+.sheet{position:fixed;left:0;right:0;bottom:0;max-height:88%;overflow:auto;background:var(--sheet);border-radius:22px 22px 0 0;padding:18px 16px var(--bottom,max(20px,env(safe-area-inset-bottom)));transform:translateY(105%);transition:transform .25s;box-shadow:0 -10px 40px #0008}
 .sheet.open{transform:none}
 .sheet h2{margin:0 0 12px;font-size:20px}
 .grab{width:44px;height:5px;border-radius:3px;background:#fff4;margin:-6px auto 12px}
@@ -75,6 +76,7 @@ th:first-child,td:first-child,td.f{text-align:left}td.f{white-space:normal;min-w
   <div class="hud" id="top">
     <div class="left">
       <div id="count" aria-live="polite">0</div>
+      <span class="chip glass" id="serie" hidden></span>
       <span class="chip glass" id="phase">Listo</span>
     </div>
     <div class="left" style="align-items:flex-end">

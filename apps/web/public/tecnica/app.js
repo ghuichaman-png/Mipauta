@@ -2,7 +2,7 @@
 import { PoseLandmarker, FilesetResolver } from 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.3.0/vision_bundle.mjs';
 const WASM = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.3.0/wasm';
 const MODEL = (w) => `https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_${w}/float16/1/pose_landmarker_${w}.task`;
-import { EXERCISES, MEASURES, MEASURE_LABEL, MEASURE_SEGMENTS, LM, RepTracker, Ema, pickSide, framing, visibleEnough, phaseName } from './coach.js';
+import { EXERCISES, MEASURES, MEASURE_LABEL, MEASURE_SEGMENTS, LM, RepTracker, Ema, pickSide, framing, visibleEnough, visibleRange, smoothingFor, phaseName } from './coach.js';
 
 {
   const $ = (id) => document.getElementById(id);
@@ -10,18 +10,35 @@ import { EXERCISES, MEASURES, MEASURE_LABEL, MEASURE_SEGMENTS, LM, RepTracker, E
   const RN = window.ReactNativeWebView; // presente cuando corre dentro de la app MiPauta
   const params = new URLSearchParams(location.search);
 
+  // ---------- Dosis programada y márgenes que manda la app ----------
+  const intParam = (k, max) => { const n = parseInt(params.get(k) ?? '', 10); return n > 0 && n <= max ? n : 0; };
+  const target = intParam('reps', 100); // 0 = sin meta
+  const totalSeries = intParam('series', 50);
+  let serie = intParam('serie', 99) || 1;
+  // La app dibuja "Volver" sobre la cámara: los controles empiezan debajo.
+  if (params.has('top')) document.documentElement.style.setProperty('--top', `${intParam('top', 200) + 60}px`);
+  if (params.has('bottom')) document.documentElement.style.setProperty('--bottom', `${intParam('bottom', 200) + 16}px`);
+  const serieText = () => (totalSeries && serie <= totalSeries ? `Serie ${serie} de ${totalSeries}` : `Serie ${serie}`);
+  function showCount(n) {
+    $('count').textContent = String(n);
+    if (target) { const s = document.createElement('small'); s.textContent = `/${target}`; $('count').append(s); }
+    $('serie').hidden = !totalSeries; $('serie').textContent = serieText();
+  }
+
   // ---------- Preferencias y reglas (guardadas en este dispositivo) ----------
-  const KEY = 'mipauta-coach-reglas-v1', PREF = 'mipauta-coach-pref-v1';
+  const KEY = 'mipauta-coach-reglas-v1', PREF = 'mipauta-coach-pref-v2';
   const clone = (o) => JSON.parse(JSON.stringify(o));
   const load = (k) => { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch { return null; } };
   const store = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
   let rules = clone(EXERCISES);
   const savedRules = load(KEY);
   if (savedRules) for (const k in savedRules) if (rules[k]) rules[k] = { ...rules[k], ...savedRules[k] };
-  const pref = { ejercicio: 'sentadilla', lado: 'auto', voz: 'correcciones', cam: 'environment', metro: false, modelo: 'lite', ...(load(PREF) || {}) };
+  const pref = { ejercicio: 'sentadilla', lado: 'auto', voz: 'todo', cam: 'environment', metro: false, modelo: 'lite', ...(load(PREF) || {}) };
   if (EXERCISES[params.get('ejercicio')]) pref.ejercicio = params.get('ejercicio');
   const savePref = () => store(PREF, pref);
   const ex = () => rules[pref.ejercicio];
+
+  let lastReport = null;
 
   // ---------- Hoja de ajustes ----------
   const VOICES = [['todo', 'Conteo y correcciones'], ['correcciones', 'Solo correcciones'], ['no', 'Sin voz']];
@@ -141,24 +158,41 @@ import { EXERCISES, MEASURES, MEASURE_LABEL, MEASURE_SEGMENTS, LM, RepTracker, E
   }
   let stream = null;
   async function openCamera() {
-    stream?.getTracks().forEach((t) => t.stop());
-    stream = await navigator.mediaDevices.getUserMedia({
-      audio: false, video: { facingMode: pref.cam, width: { ideal: 720 }, height: { ideal: 1280 }, frameRate: { ideal: 30 } },
-    });
-    video.srcObject = stream;
-    await video.play();
-    canvas.width = video.videoWidth || 720; canvas.height = video.videoHeight || 1280;
+    const vertical = innerHeight >= innerWidth;
+    const open = async (swap) => {
+      stream?.getTracks().forEach((t) => t.stop());
+      const [w, h] = vertical !== swap ? [720, 1280] : [1280, 720];
+      stream = await navigator.mediaDevices.getUserMedia({
+        audio: false, video: { facingMode: pref.cam, width: { ideal: w }, height: { ideal: h }, frameRate: { ideal: 30 } },
+      });
+      video.srcObject = stream;
+      await video.play();
+      return (video.videoHeight >= video.videoWidth) === vertical;
+    };
+    // Según el celular, pedir 720 × 1280 entrega la imagen de pie o acostada. Si no calza con la pantalla,
+    // se pide al revés y se recuerda lo que funcionó en este dispositivo.
+    if (!(await open(!!pref.swap))) {
+      const ok = await open(!pref.swap).catch(() => null);
+      if (ok) { pref.swap = !pref.swap; savePref(); }
+      else if (ok === null) await open(!!pref.swap);
+    }
+    fitCanvas();
+  }
+  function fitCanvas() {
+    const w = video.videoWidth || 720, h = video.videoHeight || 1280;
+    if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
   }
   $('flip').onclick = async () => { pref.cam = pref.cam === 'user' ? 'environment' : 'user'; savePref(); try { await openCamera(); } catch {} };
 
   // ---------- Estados: idle (vista previa), framing (esperando encuadre), running (serie) ----------
+  let finishTimer, lastT = 0;
   let state = 'idle', tracker = null, sideNow = 'izq', wakeLock = null;
   const smooth = {};
   let frames = 0, fpsT = performance.now(), lastVideoTime = -1, lastTick = 0, phaseStart = 0, lastPhase = 'reposo';
   let okSince = 0, lostSince = 0, lastFrameMsg = '', loopOn = false, framingStart = 0;
 
   async function boot() {
-    renderVoice(); onExercise();
+    renderVoice(); onExercise(); showCount(0);
     $('introText').textContent = 'Preparando la cámara…';
     try {
       await openCamera();
@@ -179,27 +213,34 @@ import { EXERCISES, MEASURES, MEASURE_LABEL, MEASURE_SEGMENTS, LM, RepTracker, E
     openSheet('report', false); openSheet('setSheet', false);
     try { wakeLock = await navigator.wakeLock?.request('screen'); } catch {}
     tracker = new RepTracker(ex());
-    $('count').textContent = '0';
+    clearTimeout(finishTimer); showCount(0);
     state = 'framing'; okSince = 0; lastFrameMsg = '';
     $('go').textContent = 'Terminar'; $('go').classList.add('stop');
     $('exName').hidden = true;
     cue('Ponte en posición', 'info', 0, `${ex().vista}. Celular a la altura de la cadera, a 2 o 3 metros`);
     framingStart = performance.now() / 1000;
-    say(`${ex().nombre}. Ponte en posición`, { always: true });
+    say(`${ex().nombre}${target ? `, ${target} repeticiones` : ''}. Ponte en posición`, { always: true });
   }
 
   function stop() {
+    clearTimeout(finishTimer);
     state = 'idle'; $('force').hidden = true; $('exName').hidden = false;
     try { wakeLock?.release(); } catch {}
     $('go').textContent = 'Iniciar'; $('go').classList.remove('stop');
     $('phase').textContent = 'Listo'; hideCue();
     showReport();
   }
-  $('go').onclick = () => (state === 'idle' ? start() : stop());
+  $('go').onclick = () => {
+    if (state !== 'idle') return stop();
+    nextSerie(); start();
+  };
+  // Una serie con repeticiones ya cerrada hace avanzar el número al empezar otra.
+  function nextSerie() { if (lastReport) { serie++; lastReport = null; } }
 
   function loop() {
     if (stream && landmarker && video.readyState >= 2 && video.currentTime !== lastVideoTime) {
       lastVideoTime = video.currentTime;
+      fitCanvas(); // algunos celulares cambian el tamaño de la imagen después de abrir la cámara
       const now = performance.now();
       const lms = landmarker.detectForVideo(video, now).landmarks?.[0];
       frames++;
@@ -215,14 +256,15 @@ import { EXERCISES, MEASURES, MEASURE_LABEL, MEASURE_SEGMENTS, LM, RepTracker, E
     const e = ex();
     if (!lms) { onFrame({ ok: false, msg: 'No te veo', hint: 'Ponte frente a la cámara', box: null }, t, false); drawFrame(null); return; }
     sideNow = pref.lado === 'auto' ? pickSide(lms, e) : pref.lado;
-    const fr = framing(lms, e, sideNow);
+    const fr = framing(lms, e, sideNow, visibleRange(canvas.width, canvas.height, innerWidth, innerHeight));
     const trackable = visibleEnough(lms, e, sideNow, 0.35); // basta con ver la articulación principal
     const pts = toPx(lms);
     onFrame(fr, t, trackable);
-    const m = {};
+    const m = {}, alpha = smoothingFor(lastT ? t - lastT : 0);
+    lastT = t;
     for (const k of new Set([e.principal, ...e.limites.map((l) => l.medida)])) {
       smooth[k] ??= new Ema(0.5);
-      m[k] = smooth[k].push(MEASURES[k](pts, sideNow));
+      m[k] = smooth[k].push(MEASURES[k](pts, sideNow), alpha);
     }
     if (Number.isFinite(m[e.principal])) $('angle').textContent = `${MEASURE_LABEL[e.principal]} ${Math.round(m[e.principal])}°`;
     let live = {};
@@ -253,7 +295,7 @@ import { EXERCISES, MEASURES, MEASURE_LABEL, MEASURE_SEGMENTS, LM, RepTracker, E
   }
   $('force').onclick = () => { if (state === 'framing') beginSet(); };
   function onFrame(fr, t, trackable) {
-    if (state === 'idle') return;
+    if (state === 'idle' || state === 'done') return;
     if (state === 'framing') {
       if (fr.ok) {
         okSince ||= t;
@@ -280,12 +322,24 @@ import { EXERCISES, MEASURES, MEASURE_LABEL, MEASURE_SEGMENTS, LM, RepTracker, E
 
   const NUM = ['cero', 'una', 'dos', 'tres', 'cuatro', 'cinco', 'seis', 'siete', 'ocho', 'nueve', 'diez', 'once', 'doce', 'trece', 'catorce', 'quince'];
   function onRep(rep) {
-    $('count').textContent = String(rep.n);
+    showCount(rep.n);
+    if (target && rep.n >= target) return finishSet(rep);
     const first = rep.fallas[0];
     const n = NUM[rep.n] ?? String(rep.n);
     if (first) { cue(first.aviso, 'bad', 2400, first.detalle); say(pref.voz === 'todo' ? `${n}. ${first.aviso}` : first.aviso, { always: pref.voz === 'todo', gap: 8000 }); }
     else { cue(`Bien · ${rep.score}`, 'good', 900); if (pref.voz === 'todo') say(n, { always: true }); else tick(1320, 0.05); }
     RN?.postMessage(JSON.stringify({ tipo: 'rep', ejercicio: pref.ejercicio, rep }));
+  }
+
+  // Llegó a la meta: avisa, deja de contar y cierra la serie sola.
+  function finishSet(rep) {
+    state = 'done';
+    RN?.postMessage(JSON.stringify({ tipo: 'rep', ejercicio: pref.ejercicio, rep }));
+    const last = totalSeries && serie >= totalSeries;
+    tick(1320, 0.25);
+    cue(`¡Listo! ${rep.n} de ${target}`, 'good', 0, last ? 'Terminaste todas las series' : totalSeries ? `${serieText()} completa` : 'Serie completa');
+    say(last ? 'Listo, terminaste todas las series' : 'Listo, serie completa. Descansa', { always: true });
+    finishTimer = setTimeout(stop, 2500);
   }
 
   // ---------- Dibujo ----------
@@ -341,20 +395,20 @@ import { EXERCISES, MEASURES, MEASURE_LABEL, MEASURE_SEGMENTS, LM, RepTracker, E
   }
 
   // ---------- Reporte ----------
-  let lastReport = null;
   function showReport() {
     const e = ex(), reps = tracker?.reps ?? [], s = tracker?.summary();
-    $('repTitle').textContent = `${e.nombre} · ${new Date().toLocaleString('es-CL', { dateStyle: 'short', timeStyle: 'short' })}`;
+    $('repTitle').textContent = `${totalSeries ? `${serieText()} · ` : ''}${e.nombre} · ${new Date().toLocaleString('es-CL', { dateStyle: 'short', timeStyle: 'short' })}`;
     openSheet('report', true);
     if (!s) { $('stats').innerHTML = ''; $('table').innerHTML = '<tr><td>No se contaron repeticiones.</td></tr>'; lastReport = null; return; }
     const exc = e.ida === 'excentrica';
     $('stats').innerHTML = [
-      ['Repeticiones', s.reps], ['Puntaje medio', s.scoreProm], ['Rango completo', `${s.validas}/${s.reps}`],
+      ['Repeticiones', target ? `${s.reps}/${target}` : s.reps], ['Puntaje medio', s.scoreProm], ['Rango completo', `${s.validas}/${s.reps}`],
       [`${exc ? 'Bajada' : 'Subida'} media`, `${s.idaProm} s`], [`${exc ? 'Subida' : 'Bajada'} media`, `${s.vueltaProm} s`], ['Pérdida de velocidad', `${s.perdidaSerie}%`],
     ].map(([k, v]) => `<div><span class="meta">${k}</span><b>${v}</b></div>`).join('');
     const head = ['Rep', 'Puntaje', 'Rango', 'Áng. mín–máx', exc ? 'Bajada' : 'Subida', 'Pausa', exc ? 'Subida' : 'Bajada', 'Vel. °/s', 'Pérdida', 'Correcciones'];
     $('table').innerHTML = `<thead><tr>${head.map((h) => `<th>${h}</th>`).join('')}</tr></thead><tbody>${reps.map((r) => `<tr><td>${r.n}</td><td class="${r.score >= 80 ? 'good' : 'badt'}">${r.score}</td><td>${r.rangoPct}%</td><td>${r.angMin}–${r.angMax}°</td><td>${r.ida} s</td><td>${r.pausa} s</td><td>${r.vuelta} s</td><td>${r.velConc}</td><td>${r.perdidaVel}%</td><td class="f">${r.fallas.map((f) => (f.detalle ? `${f.aviso} (${f.detalle})` : f.aviso)).join(', ') || '—'}</td></tr>`).join('')}</tbody>`;
     lastReport = { ejercicio: pref.ejercicio, nombre: e.nombre, fecha: new Date().toISOString(), lado: sideNow, resumen: s, reps, reglas: e };
+    $('again').textContent = !totalSeries ? 'Nueva serie' : serie < totalSeries ? `Empezar serie ${serie + 1}` : 'Hacer otra serie';
     RN?.postMessage(JSON.stringify({ tipo: 'serie', ...lastReport }));
   }
   function toCsv() {
@@ -376,7 +430,7 @@ import { EXERCISES, MEASURES, MEASURE_LABEL, MEASURE_SEGMENTS, LM, RepTracker, E
     a.download = `serie-${lastReport.ejercicio}-${lastReport.fecha.slice(0, 10)}.csv`; a.click();
   };
   $('print').onclick = () => window.print();
-  $('again').onclick = () => { openSheet('report', false); start(); };
+  $('again').onclick = () => { openSheet('report', false); nextSerie(); start(); };
 
   if (RN) for (const id of ['csv', 'print', 'exBox', 'rulesBox']) $(id).hidden = true;
   speechSynthesis?.getVoices?.();
