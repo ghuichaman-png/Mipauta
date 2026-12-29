@@ -1,4 +1,4 @@
-import { BODY_REGIONS } from '@app/shared';
+import { BODY_REGIONS, CAMERA_KEYS, CAMERA_PRESETS } from '@app/shared';
 import Link from 'next/link';
 import { Card, chipClasses, Icon, buttonClasses, Input } from '@/components/ui';
 import type { ExerciseRow } from '@/lib/db';
@@ -8,7 +8,7 @@ import { createClient } from '@/lib/supabase/server';
 import { ExerciseCard } from './ExerciseCard';
 import { ExerciseForm } from './ExerciseForm';
 
-type SearchParams = Promise<{ q?: string; zona?: string; nuevo?: string; inactivos?: string }>;
+type SearchParams = Promise<{ q?: string; zona?: string; nuevo?: string; inactivos?: string; camara?: string }>;
 
 function href(p: { q?: string; zona?: string; inactivos?: string }) {
   const sp = new URLSearchParams();
@@ -20,10 +20,11 @@ function href(p: { q?: string; zona?: string; inactivos?: string }) {
 }
 
 export default async function BibliotecaPage({ searchParams }: { searchParams: SearchParams }) {
-  const { q = '', zona = '', nuevo, inactivos } = await searchParams;
+  const { q = '', zona = '', nuevo, inactivos, camara } = await searchParams;
   const supabase = await createClient();
   const member = await getCurrentMember(supabase);
   const canCreate = member?.role !== 'jefatura';
+  const camera = CAMERA_KEYS.find((k) => k === camara);
 
   const { data } = await supabase.from('exercises').select('*').eq('active', !inactivos).order('title');
   const needle = q.trim().toLowerCase();
@@ -59,8 +60,25 @@ export default async function BibliotecaPage({ searchParams }: { searchParams: S
       {nuevo && canCreate && (
         <Card className="flex flex-col gap-gutter-md">
           <h2 className="text-title-lg text-on-surface">Crear ejercicio</h2>
-          <ExerciseForm cancelHref="/biblioteca" />
+          <ExerciseForm key={camera ?? 'nuevo'} camera={camera} cancelHref="/biblioteca" />
         </Card>
+      )}
+
+      {canCreate && !nuevo && !inactivos && (
+        <section aria-labelledby="con-camara" className="flex flex-col gap-gutter-sm rounded-lg border border-outline-variant p-gutter-md">
+          <h2 id="con-camara" className="flex items-center gap-gutter-sm text-title-md text-on-surface">
+            <Icon name="photo_camera" />
+            Crear un ejercicio con revisión por cámara
+          </h2>
+          <p className="text-body-md text-on-surface-variant">La app cuenta las repeticiones y avisa por voz. Elige el movimiento y completa la dosis.</p>
+          <div className="flex flex-wrap gap-gutter-sm">
+            {CAMERA_KEYS.map((k) => (
+              <Link key={k} href={`/biblioteca?nuevo=1&camara=${k}`} className={chipClasses(false)}>
+                {CAMERA_PRESETS[k].title}
+              </Link>
+            ))}
+          </div>
+        </section>
       )}
 
       <section aria-label="Filtros de biblioteca" className="flex flex-wrap items-center justify-between gap-gutter-md">

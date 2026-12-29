@@ -9,9 +9,10 @@ import { useFonts } from 'expo-font';
 import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
-import { useEffect } from 'react';
+import { useState } from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
-import { AppStateProvider, useAppState } from '../src/lib/appState';
+import { AnimatedSplash } from '../src/components/AnimatedSplash';
+import { AppStateProvider, useAppState, type Phase } from '../src/lib/appState';
 import { PatientDataProvider } from '../src/lib/patientData';
 import { configureNotifications } from '../src/lib/reminders';
 import { useTheme } from '../src/theme';
@@ -31,15 +32,20 @@ function Gate() {
   });
   const ready = fontsLoaded && phase !== 'loading';
 
-  useEffect(() => {
-    if (ready) SplashScreen.hideAsync().catch(() => undefined);
-  }, [ready]);
-
-  if (!ready) return null;
+  const [splash, setSplash] = useState(true);
 
   return (
+    <>
+      {ready ? <Routes phase={phase} background={c.bg} /> : null}
+      {splash ? <AnimatedSplash ready={ready} fontsLoaded={fontsLoaded} onDone={() => setSplash(false)} /> : null}
+    </>
+  );
+}
+
+function Routes({ phase, background }: { phase: Phase; background: string }) {
+  return (
     <PatientDataProvider enabled={phase === 'ready'}>
-      <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: c.bg } }}>
+      <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: background } }}>
         <Stack.Protected guard={phase === 'unlinked'}>
           <Stack.Screen name="vincular" />
         </Stack.Protected>

@@ -1,6 +1,6 @@
 'use client';
 
-import { BODY_REGIONS, CAMERA_KEYS, CAMERA_LABELS } from '@app/shared';
+import { BODY_REGIONS, CAMERA_KEYS, CAMERA_LABELS, CAMERA_PRESETS, type CameraKey } from '@app/shared';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState, type ChangeEvent, type FormEvent } from 'react';
@@ -18,9 +18,11 @@ const MEDIA_OPTIONS: { value: MediaType; label: string }[] = [
   { value: 'image', label: 'Imagen' },
 ];
 
-export function ExerciseForm({ exercise, cancelHref }: { exercise?: ExerciseRow; cancelHref: string }) {
+/** `camera` abre el formulario de creación ya preparado para un movimiento que la cámara sabe seguir. */
+export function ExerciseForm({ exercise, camera, cancelHref }: { exercise?: ExerciseRow; camera?: CameraKey; cancelHref: string }) {
+  const preset = camera ? CAMERA_PRESETS[camera] : undefined;
   const router = useRouter();
-  const [mediaType, setMediaType] = useState<MediaType>(exercise?.media_type ?? 'video_link');
+  const [mediaType, setMediaType] = useState<MediaType>(exercise?.media_type ?? (camera ? 'image' : 'video_link'));
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [pending, setPending] = useState(false);
   // Vista previa local del recorte 4:3 de la imagen elegida (no se sube hasta guardar).
@@ -79,8 +81,8 @@ export function ExerciseForm({ exercise, cancelHref }: { exercise?: ExerciseRow;
   return (
     <form onSubmit={onSubmit} className="flex flex-col gap-gutter-md">
       <div className="grid grid-cols-1 gap-gutter-md md:grid-cols-2">
-        <Input label="Nombre del ejercicio" name="title" required maxLength={80} defaultValue={exercise?.title} error={errors.title} />
-        <Select label="Zona corporal" name="body_region" required defaultValue={exercise?.body_region ?? ''} error={errors.body_region}>
+        <Input label="Nombre del ejercicio" name="title" required maxLength={80} defaultValue={exercise?.title ?? preset?.title} error={errors.title} />
+        <Select label="Zona corporal" name="body_region" required defaultValue={exercise?.body_region ?? preset?.body_region ?? ''} error={errors.body_region}>
           <option value="" disabled>
             Selecciona una zona
           </option>
@@ -100,7 +102,8 @@ export function ExerciseForm({ exercise, cancelHref }: { exercise?: ExerciseRow;
       <Select
         label="Revisión de técnica con cámara"
         name="camera_key"
-        defaultValue={exercise?.camera_key ?? ''}
+        defaultValue={exercise?.camera_key ?? camera ?? ''}
+        hint="La cámara cuenta repeticiones de estos 4 movimientos. No sirve para ejercicios isométricos (sostener una posición)."
         error={errors.camera_key}
       >
         <option value="">Sin cámara</option>

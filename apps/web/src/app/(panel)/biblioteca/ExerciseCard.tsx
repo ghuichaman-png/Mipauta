@@ -1,6 +1,6 @@
 import { doseParts } from '@app/shared';
 import Link from 'next/link';
-import { Badge, MediaThumb } from '@/components/ui';
+import { Badge, Icon, MediaThumb } from '@/components/ui';
 import type { ExerciseRow } from '@/lib/db';
 
 export function ExerciseCard({ exercise: e, thumbUrl }: { exercise: ExerciseRow; thumbUrl?: string | null }) {
@@ -22,6 +22,12 @@ export function ExerciseCard({ exercise: e, thumbUrl }: { exercise: ExerciseRow;
             </span>
           </div>
           <h2 className="text-title-md text-on-surface">{e.title}</h2>
+          {e.camera_key && (
+            <p className="flex items-center gap-1 text-label-sm text-on-surface">
+              <Icon name="photo_camera" size={16} />
+              Con cámara
+            </p>
+          )}
           {e.description && <p className="line-clamp-2 text-body-md text-on-surface-variant">{e.description}</p>}
         </div>
         {e.execution_hint && (

@@ -1,4 +1,4 @@
-import { doseParts } from '@app/shared';
+import { CAMERA_KEYS, CAMERA_LABELS, doseParts } from '@app/shared';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { MediaPreview } from '@/components/MediaPreview';
@@ -35,6 +35,7 @@ export default async function ExerciseDetailPage({ params, searchParams }: { par
 
   const dose = doseParts({ sets: e.default_sets, reps: e.default_reps, hold_seconds: e.hold_seconds });
   const zone = [e.body_region, e.phase_label].filter(Boolean).join(' · ');
+  const camera = CAMERA_KEYS.find((k) => k === e.camera_key);
   const editing = canEdit && !!editar;
 
   return (
@@ -75,6 +76,10 @@ export default async function ExerciseDetailPage({ params, searchParams }: { par
         <>
           <MediaPreview mediaType={e.media_type} mediaUrl={e.media_url} signedUrl={signedUrl} title={e.title} region={e.body_region} />
           {e.description && <p className="text-body-lg text-on-surface">{e.description}</p>}
+          <p className="flex items-center gap-gutter-sm text-body-md text-on-surface-variant">
+            <Icon name="photo_camera" size={18} />
+            {camera ? `Revisión con cámara: ${CAMERA_LABELS[camera]}` : 'Sin revisión con cámara. Se activa en Editar.'}
+          </p>
           {e.execution_hint && (
             <p className="flex items-center gap-gutter-sm text-body-md text-on-surface-variant">
               <Icon name="info" size={18} />

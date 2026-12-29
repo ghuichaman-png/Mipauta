@@ -118,7 +118,8 @@ export function MediaPlayer({ exercise, label }: { exercise: ThumbExercise; labe
       const host = new URL(link.embedUrl).host;
       body = (
         <WebView
-          source={{ uri: link.embedUrl }}
+          // YouTube exige saber qué sitio incrusta el video; sin Referer muestra un error en vez del reproductor.
+          source={{ uri: link.embedUrl, headers: { Referer: 'https://mipauta.vercel.app/' } }}
           originWhitelist={['https://*']}
           allowsFullscreenVideo
           javaScriptEnabled

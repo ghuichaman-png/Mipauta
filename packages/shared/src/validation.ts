@@ -16,6 +16,14 @@ export const CAMERA_LABELS: Record<CameraKey, string> = {
   abduccion: 'Elevación lateral de hombro (de frente)',
 };
 
+/** Datos iniciales al crear un ejercicio desde un movimiento con cámara; la dosis la define el tratante. */
+export const CAMERA_PRESETS: Record<CameraKey, { title: string; body_region: (typeof BODY_REGIONS)[number] }> = {
+  sentadilla: { title: 'Sentadilla', body_region: 'Rodilla' },
+  sentarsePararse: { title: 'Sentarse y pararse de una silla', body_region: 'Rodilla' },
+  curl: { title: 'Curl de bíceps', body_region: 'Codo' },
+  abduccion: { title: 'Elevación lateral de hombro', body_region: 'Hombro' },
+};
+
 export const exerciseInput = z
   .object({
     title: z.string().trim().min(3).max(80),
