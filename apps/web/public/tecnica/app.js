@@ -2,40 +2,57 @@
 import { PoseLandmarker, FilesetResolver } from 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.3.0/vision_bundle.mjs';
 const WASM = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.3.0/wasm';
 const MODEL = (w) => `https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_${w}/float16/1/pose_landmarker_${w}.task`;
-import { EXERCISES, MEASURES, MEASURE_LABEL, MEASURE_SEGMENTS, LM, RepTracker, Ema, pickSide, visibleEnough, phaseName } from './coach.js';
+import { EXERCISES, MEASURES, MEASURE_LABEL, MEASURE_SEGMENTS, LM, RepTracker, Ema, pickSide, framing, phaseName } from './coach.js';
 
 {
   const $ = (id) => document.getElementById(id);
   const video = $('video'), canvas = $('canvas'), ctx = canvas.getContext('2d');
   const RN = window.ReactNativeWebView; // presente cuando corre dentro de la app MiPauta
-
-  // ---------- Reglas editables (guardadas en este dispositivo) ----------
-  const KEY = 'mipauta-coach-reglas-v1';
-  const clone = (o) => JSON.parse(JSON.stringify(o));
-  let rules = clone(EXERCISES);
-  try { const s = JSON.parse(localStorage.getItem(KEY) || 'null'); if (s) for (const k in s) if (rules[k]) rules[k] = { ...rules[k], ...s[k] }; } catch {}
-  const saveRules = () => { try { localStorage.setItem(KEY, JSON.stringify(rules)); } catch {} };
-
-  for (const [k, ex] of Object.entries(EXERCISES)) $('exercise').add(new Option(ex.nombre, k));
   const params = new URLSearchParams(location.search);
-  if (params.get('ejercicio') && EXERCISES[params.get('ejercicio')]) $('exercise').value = params.get('ejercicio');
-  const ex = () => rules[$('exercise').value];
 
+  // ---------- Preferencias y reglas (guardadas en este dispositivo) ----------
+  const KEY = 'mipauta-coach-reglas-v1', PREF = 'mipauta-coach-pref-v1';
+  const clone = (o) => JSON.parse(JSON.stringify(o));
+  const load = (k) => { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch { return null; } };
+  const store = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
+  let rules = clone(EXERCISES);
+  const savedRules = load(KEY);
+  if (savedRules) for (const k in savedRules) if (rules[k]) rules[k] = { ...rules[k], ...savedRules[k] };
+  const pref = { ejercicio: 'sentadilla', lado: 'auto', voz: 'correcciones', cam: 'environment', metro: false, modelo: 'lite', ...(load(PREF) || {}) };
+  if (EXERCISES[params.get('ejercicio')]) pref.ejercicio = params.get('ejercicio');
+  const savePref = () => store(PREF, pref);
+  const ex = () => rules[pref.ejercicio];
+
+  // ---------- Hoja de ajustes ----------
+  const VOICES = [['todo', 'Conteo y correcciones'], ['correcciones', 'Solo correcciones'], ['no', 'Sin voz']];
+  const SIDES = [['auto', 'Automático'], ['izq', 'Izquierdo'], ['der', 'Derecho']];
+  function opts(el, list, current, onPick) {
+    el.innerHTML = list.map(([v, l]) => `<button class="opt" data-v="${v}" aria-pressed="${v === current}">${l}</button>`).join('');
+    el.onclick = (e) => { const b = e.target.closest('button'); if (b) onPick(b.dataset.v); };
+  }
+  function renderSettings() {
+    opts($('exOpts'), Object.entries(EXERCISES).map(([k, v]) => [k, v.nombre]), pref.ejercicio, (v) => { pref.ejercicio = v; savePref(); onExercise(); renderSettings(); });
+    opts($('sideOpts'), SIDES, pref.lado, (v) => { pref.lado = v; savePref(); renderSettings(); });
+    opts($('voiceOpts'), VOICES, pref.voz, (v) => { pref.voz = v; savePref(); renderSettings(); renderVoice(); });
+    $('metro').setAttribute('aria-pressed', String(pref.metro));
+    $('model').setAttribute('aria-pressed', String(pref.modelo === 'full'));
+    renderRules();
+  }
   function renderRules() {
-    const e = ex();
+    const e = ex(), L = MEASURE_LABEL[e.principal];
+    const exc = e.ida === 'excentrica';
     const f = [
-      ['reposo', `${MEASURE_LABEL[e.principal]}: ángulo de inicio (°)`],
-      ['meta', `${MEASURE_LABEL[e.principal]}: ángulo a alcanzar (°)`],
-    ].map(([k, l]) => `<label>${l}<input type="number" data-k="${k}" value="${e[k]}"></label>`);
-    f.push(`<label>Tiempo mínimo ${e.ida === 'excentrica' ? 'excéntrica' : 'concéntrica'} (s)<input type="number" step="0.1" data-t="ida" value="${e.tempo.ida}"></label>`);
-    f.push(`<label>Tiempo mínimo ${e.ida === 'excentrica' ? 'concéntrica' : 'excéntrica'} (s)<input type="number" step="0.1" data-t="vuelta" value="${e.tempo.vuelta}"></label>`);
+      `<label>${L}: ángulo de inicio (°)<input type="number" data-k="reposo" value="${e.reposo}"></label>`,
+      `<label>${L}: ángulo a alcanzar (°)<input type="number" data-k="meta" value="${e.meta}"></label>`,
+      `<label>Tiempo mínimo ${exc ? 'excéntrica' : 'concéntrica'} (s)<input type="number" step="0.1" data-t="ida" value="${e.tempo.ida}"></label>`,
+      `<label>Tiempo mínimo ${exc ? 'concéntrica' : 'excéntrica'} (s)<input type="number" step="0.1" data-t="vuelta" value="${e.tempo.vuelta}"></label>`,
+    ];
     e.limites.forEach((l, i) => {
       const kind = l.max != null ? 'max' : l.min != null ? 'min' : 'maxCambio';
       const txt = kind === 'max' ? 'máximo (°)' : kind === 'min' ? 'mínimo (°)' : 'cambio máximo desde el inicio (°)';
       f.push(`<label>${MEASURE_LABEL[l.medida]}: ${txt}<input type="number" data-l="${i}" data-kind="${kind}" value="${l[kind]}"></label>`);
     });
     $('rules').innerHTML = f.join('');
-    $('view').textContent = `Posición del celular: ${e.vista}.`;
   }
   $('rules').addEventListener('change', (ev) => {
     const el = ev.target, v = parseFloat(el.value), e = ex();
@@ -43,163 +60,209 @@ import { EXERCISES, MEASURES, MEASURE_LABEL, MEASURE_SEGMENTS, LM, RepTracker, E
     if (el.dataset.k) e[el.dataset.k] = v;
     else if (el.dataset.t) e.tempo[el.dataset.t] = v;
     else if (el.dataset.l) e.limites[+el.dataset.l][el.dataset.kind] = v;
-    saveRules();
+    store(KEY, rules);
   });
-  $('reset').addEventListener('click', () => { rules[$('exercise').value] = clone(EXERCISES[$('exercise').value]); saveRules(); renderRules(); });
-  $('exercise').addEventListener('change', renderRules);
-  renderRules();
+  $('reset').onclick = () => { rules[pref.ejercicio] = clone(EXERCISES[pref.ejercicio]); store(KEY, rules); renderRules(); };
+  $('metro').onclick = () => { pref.metro = !pref.metro; savePref(); renderSettings(); };
+  $('model').onclick = () => { pref.modelo = pref.modelo === 'full' ? 'lite' : 'full'; savePref(); renderSettings(); loadModel(); };
+  const openSheet = (id, on) => $(id).classList.toggle('open', on);
+  $('settings').onclick = () => { if (state !== 'idle') return; renderSettings(); openSheet('setSheet', true); };
+  $('exName').onclick = $('settings').onclick;
+  $('closeSet').onclick = () => openSheet('setSheet', false);
 
-  // ---------- Voz y sonido ----------
-  let voiceOn = true, lastSpoke = 0;
-  const esVoice = () => speechSynthesis?.getVoices?.().find((v) => /^es[-_](CL|419|US|MX)/i.test(v.lang)) || speechSynthesis?.getVoices?.().find((v) => /^es/i.test(v.lang));
-  function say(text, { force = false, gap = 2200 } = {}) {
-    if (!voiceOn) return;
+  function onExercise() {
+    const e = ex();
+    $('exName').textContent = `${e.nombre} · ${e.vista.toLowerCase()}`;
+    $('tempoLabel').textContent = `Ritmo: ${e.ida === 'excentrica' ? 'bajar' : 'subir'} ${e.tempo.ida} s · ${e.ida === 'excentrica' ? 'subir' : 'bajar'} ${e.tempo.vuelta} s`;
+    for (const k in smooth) delete smooth[k];
+  }
+
+  // ---------- Voz y sonido: sin repetir lo mismo ----------
+  const lastSaid = new Map();
+  function say(text, { always = false, gap = 10000 } = {}) {
+    if (pref.voz === 'no') return;
     const now = performance.now();
-    if (!force && now - lastSpoke < gap) return;
-    lastSpoke = now;
+    if (!always && now - (lastSaid.get(text) ?? -1e9) < gap) return;
+    lastSaid.set(text, now);
     if (RN) { RN.postMessage(JSON.stringify({ tipo: 'voz', texto: text })); return; }
     if (!('speechSynthesis' in window)) return;
     speechSynthesis.cancel();
     const u = new SpeechSynthesisUtterance(text);
-    u.lang = 'es-CL'; const v = esVoice(); if (v) u.voice = v; u.rate = 1.1;
+    u.lang = 'es-CL'; u.rate = 1.1;
+    const v = speechSynthesis.getVoices().find((x) => /^es[-_](CL|419|US|MX)/i.test(x.lang)) || speechSynthesis.getVoices().find((x) => /^es/i.test(x.lang));
+    if (v) u.voice = v;
     speechSynthesis.speak(u);
   }
-  $('mute').addEventListener('click', () => { voiceOn = !voiceOn; $('mute').textContent = `Voz: ${voiceOn ? 'sí' : 'no'}`; $('mute').setAttribute('aria-pressed', String(!voiceOn)); });
+  function renderVoice() {
+    $('voice').setAttribute('aria-label', `Voz: ${VOICES.find((v) => v[0] === pref.voz)[1]}`);
+    $('wave').toggleAttribute('hidden', pref.voz === 'no');
+    $('mutex').toggleAttribute('hidden', pref.voz !== 'no');
+    $('voice').style.opacity = pref.voz === 'correcciones' ? '0.85' : '1';
+  }
+  $('voice').onclick = () => {
+    const i = VOICES.findIndex((v) => v[0] === pref.voz);
+    pref.voz = VOICES[(i + 1) % VOICES.length][0]; savePref(); renderVoice();
+    cue(VOICES.find((v) => v[0] === pref.voz)[1], 'info');
+  };
   let audio;
-  function tick(freq = 880) {
+  function tick(freq = 880, dur = 0.06) {
     try {
       audio ??= new AudioContext();
       const o = audio.createOscillator(), g = audio.createGain();
       o.frequency.value = freq; g.gain.value = 0.15; o.connect(g); g.connect(audio.destination);
-      o.start(); o.stop(audio.currentTime + 0.06);
+      o.start(); o.stop(audio.currentTime + dur);
     } catch {}
   }
   let cueTimer;
-  function cue(text, good = false) {
-    const c = $('cue'); c.textContent = text; c.classList.toggle('good', good); c.classList.add('on');
-    clearTimeout(cueTimer); cueTimer = setTimeout(() => c.classList.remove('on'), 1600);
+  function cue(text, kind = 'bad', ms = 1600) {
+    const c = $('cue'); c.textContent = text;
+    c.classList.toggle('good', kind === 'good'); c.classList.toggle('info', kind === 'info'); c.classList.add('on');
+    clearTimeout(cueTimer); if (ms) cueTimer = setTimeout(() => c.classList.remove('on'), ms);
   }
+  const hideCue = () => { clearTimeout(cueTimer); $('cue').classList.remove('on'); };
 
-  // ---------- Modelo de pose ----------
-  let landmarker = null, loadedModel = null;
+  // ---------- Modelo y cámara ----------
+  let landmarker = null, loadedModel = null, loading = null;
   async function loadModel() {
-    const which = $('model').value;
+    const which = pref.modelo;
     if (landmarker && loadedModel === which) return;
-    $('ovText').textContent = 'Cargando el modelo de pose…';
-    const files = await FilesetResolver.forVisionTasks(WASM);
-    const opts = (delegate) => ({
-      baseOptions: { modelAssetPath: MODEL(which), delegate },
-      runningMode: 'VIDEO', numPoses: 1,
-      minPoseDetectionConfidence: 0.5, minPosePresenceConfidence: 0.5, minTrackingConfidence: 0.5,
-    });
-    try { landmarker = await PoseLandmarker.createFromOptions(files, opts('GPU')); }
-    catch { landmarker = await PoseLandmarker.createFromOptions(files, opts('CPU')); }
-    loadedModel = which;
+    loading = (async () => {
+      const files = await FilesetResolver.forVisionTasks(WASM);
+      const opts = (delegate) => ({
+        baseOptions: { modelAssetPath: MODEL(which), delegate },
+        runningMode: 'VIDEO', numPoses: 1, minPoseDetectionConfidence: 0.5, minPosePresenceConfidence: 0.5, minTrackingConfidence: 0.5,
+      });
+      try { landmarker = await PoseLandmarker.createFromOptions(files, opts('GPU')); }
+      catch { landmarker = await PoseLandmarker.createFromOptions(files, opts('CPU')); }
+      loadedModel = which;
+    })();
+    return loading;
   }
-
-  // ---------- Cámara ----------
   let stream = null;
   async function openCamera() {
     stream?.getTracks().forEach((t) => t.stop());
     stream = await navigator.mediaDevices.getUserMedia({
-      audio: false, video: { facingMode: $('cam').value, width: { ideal: 720 }, height: { ideal: 960 }, frameRate: { ideal: 30 } },
+      audio: false, video: { facingMode: pref.cam, width: { ideal: 720 }, height: { ideal: 1280 }, frameRate: { ideal: 30 } },
     });
     video.srcObject = stream;
     await video.play();
-    canvas.width = video.videoWidth || 720; canvas.height = video.videoHeight || 960;
-    $('stage').style.aspectRatio = `${canvas.width}/${canvas.height}`;
+    canvas.width = video.videoWidth || 720; canvas.height = video.videoHeight || 1280;
   }
+  $('flip').onclick = async () => { pref.cam = pref.cam === 'user' ? 'environment' : 'user'; savePref(); try { await openCamera(); } catch {} };
 
-  // ---------- Bucle en vivo ----------
-  let running = false, tracker = null, sideNow = 'izq', wakeLock = null, sessionStart = 0;
+  // ---------- Estados: idle (vista previa), framing (esperando encuadre), running (serie) ----------
+  let state = 'idle', tracker = null, sideNow = 'izq', wakeLock = null;
   const smooth = {};
   let frames = 0, fpsT = performance.now(), lastVideoTime = -1, lastTick = 0, phaseStart = 0, lastPhase = 'reposo';
+  let okSince = 0, lostSince = 0, lastFrameMsg = '', loopOn = false;
 
-  async function start() {
-    $('start').disabled = true;
+  async function boot() {
+    renderVoice(); onExercise();
+    $('introText').textContent = 'Preparando la cámara…';
     try {
       await openCamera();
+      $('introText').textContent = 'Cargando el seguimiento del cuerpo…';
       await loadModel();
+      $('intro').hidden = true;
+      if (!loopOn) { loopOn = true; requestAnimationFrame(loop); }
     } catch (e) {
-      $('ovText').textContent = e?.name === 'NotAllowedError' ? 'Sin permiso para usar la cámara. Actívalo en el navegador y vuelve a intentar.' : 'No pude abrir la cámara o cargar el modelo: ' + (e?.message || e);
-      $('start').disabled = false; return;
+      $('intro').hidden = false;
+      $('introText').textContent = e?.name === 'NotAllowedError'
+        ? 'Sin permiso para usar la cámara. Actívalo y toca Iniciar.'
+        : 'No pude abrir la cámara o el seguimiento. Toca Iniciar para reintentar.';
     }
+  }
+
+  async function start() {
+    if (!stream || !landmarker) { await boot(); if (!stream || !landmarker) return; }
+    openSheet('report', false); openSheet('setSheet', false);
     try { wakeLock = await navigator.wakeLock?.request('screen'); } catch {}
-    const e = ex();
-    tracker = new RepTracker(e);
-    for (const k in smooth) delete smooth[k];
-    $('count').textContent = '0'; $('report').hidden = true;
-    $('stage').scrollIntoView({ behavior: 'smooth', block: 'start' });
-    $('start').hidden = true; $('stop').hidden = false; $('start').disabled = false;
-    // cuenta regresiva para ponerse en posición
-    say(`${e.nombre}. Ponte en posición`, { force: true });
-    let previewing = true;
-    const preview = () => { if (!previewing) return; drawFrame(null); requestAnimationFrame(preview); };
-    preview();
-    for (let i = 5; i > 0; i--) { $('ovText').innerHTML = `<div class="big">${i}</div>Ponte en posición: ${e.vista.toLowerCase()}`; await new Promise((r) => setTimeout(r, 1000)); }
-    previewing = false;
-    $('overlay').hidden = true;
-    say('Comienza', { force: true });
-    running = true; sessionStart = performance.now();
-    requestAnimationFrame(loop);
+    tracker = new RepTracker(ex());
+    $('count').textContent = '0';
+    state = 'framing'; okSince = 0; lastFrameMsg = '';
+    $('go').textContent = 'Terminar'; $('go').classList.add('stop');
+    cue('Ponte en posición', 'info', 0);
+    say(`${ex().nombre}. Ponte en posición`, { always: true });
   }
 
   function stop() {
-    running = false;
-    stream?.getTracks().forEach((t) => t.stop()); stream = null;
+    state = 'idle';
     try { wakeLock?.release(); } catch {}
-    $('stop').hidden = true; $('start').hidden = false;
-    $('overlay').hidden = false; $('ovText').textContent = 'Serie terminada.';
+    $('go').textContent = 'Iniciar'; $('go').classList.remove('stop');
+    $('phase').textContent = 'Listo'; hideCue();
     showReport();
   }
-
-  function toPx(lms) { return lms.map((l) => ({ x: l.x * canvas.width, y: l.y * canvas.height, visibility: l.visibility ?? 1 })); }
+  $('go').onclick = () => (state === 'idle' ? start() : stop());
 
   function loop() {
-    if (!running) return;
-    if (video.currentTime !== lastVideoTime && video.readyState >= 2) {
+    if (stream && landmarker && video.readyState >= 2 && video.currentTime !== lastVideoTime) {
       lastVideoTime = video.currentTime;
       const now = performance.now();
-      const res = landmarker.detectForVideo(video, now);
-      const lms = res.landmarks?.[0];
+      const lms = landmarker.detectForVideo(video, now).landmarks?.[0];
       frames++;
       if (now - fpsT > 1000) { $('fps').textContent = `${Math.round(frames * 1000 / (now - fpsT))} cps`; frames = 0; fpsT = now; }
-      if (lms) process(lms, now / 1000); else { drawFrame(null); hint('No te veo. Aléjate un poco del celular'); }
+      process(lms, now / 1000);
     }
     requestAnimationFrame(loop);
   }
 
-  function hint(t) { cue(t); say(t, { gap: 4000 }); }
+  const toPx = (lms) => lms.map((l) => ({ x: l.x * canvas.width, y: l.y * canvas.height, visibility: l.visibility ?? 1 }));
 
   function process(lms, t) {
     const e = ex();
+    if (!lms) { onFrame({ ok: false, msg: 'No te veo. Ponte frente a la cámara', box: null }, t); drawFrame(null); return; }
+    sideNow = pref.lado === 'auto' ? pickSide(lms, e) : pref.lado;
+    const fr = framing(lms, e, sideNow);
     const pts = toPx(lms);
-    sideNow = $('side').value === 'auto' ? pickSide(lms, e) : $('side').value;
-    if (!visibleEnough(lms, e, sideNow)) { drawFrame(pts, {}); hint('No veo bien la articulación. Ajusta el celular'); return; }
+    onFrame(fr, t);
     const m = {};
     for (const k of new Set([e.principal, ...e.limites.map((l) => l.medida)])) {
       smooth[k] ??= new Ema(0.5);
       m[k] = smooth[k].push(MEASURES[k](pts, sideNow));
     }
-    const evs = tracker.feed(t, m);
-    const live = tracker.liveFaults(m);
-    for (const ev of evs) {
-      if (ev.tipo === 'limite') { cue(ev.limite.aviso); say(ev.limite.aviso, { gap: 1500 }); }
-      if (ev.tipo === 'giro' && !ev.alcanzado) { cue(e.msgRango); }
-      if (ev.tipo === 'rep') onRep(ev.rep);
+    if (Number.isFinite(m[e.principal])) $('angle').textContent = `${MEASURE_LABEL[e.principal]} ${Math.round(m[e.principal])}°`;
+    let live = {};
+    if (state === 'running' && fr.ok) {
+      const evs = tracker.feed(t, m);
+      live = tracker.liveFaults(m);
+      for (const ev of evs) {
+        if (ev.tipo === 'limite') { cue(ev.limite.aviso); say(ev.limite.aviso, { gap: 6000 }); }
+        if (ev.tipo === 'rep') onRep(ev.rep);
+      }
+      if (tracker.phase !== lastPhase) { phaseStart = t; lastPhase = tracker.phase; }
+      $('phase').textContent = phaseName(e, tracker.phase);
+      const p = Math.max(0, Math.min(1, tracker.progress(m[e.principal])));
+      let g = 0;
+      if (tracker.phase === 'ida') g = Math.min(1, (t - phaseStart) / e.tempo.ida);
+      else if (tracker.phase === 'vuelta') g = Math.max(0, 1 - (t - phaseStart) / e.tempo.vuelta);
+      $('you').style.left = `${p * 100}%`; $('ghost').style.left = `${g * 100}%`;
+      if (pref.metro && tracker.phase !== 'reposo' && t - lastTick >= 1) { lastTick = t; tick(tracker.phase === 'ida' ? 880 : 660); }
     }
-    // fase y guía de tempo
-    if (tracker.phase !== lastPhase) { phaseStart = t; lastPhase = tracker.phase; }
-    $('phase').textContent = phaseName(e, tracker.phase);
-    const p = Math.max(0, Math.min(1, tracker.progress(m[e.principal])));
-    let g = 0;
-    if (tracker.phase === 'ida') g = Math.min(1, (t - phaseStart) / e.tempo.ida);
-    else if (tracker.phase === 'vuelta') g = Math.max(0, 1 - (t - phaseStart) / e.tempo.vuelta);
-    $('you').style.left = `${p * 100}%`; $('ghost').style.left = `${g * 100}%`;
-    $('tempoLabel').textContent = `Guía de tempo: ${e.ida === 'excentrica' ? 'bajar' : 'subir'} ${e.tempo.ida} s · ${e.ida === 'excentrica' ? 'subir' : 'bajar'} ${e.tempo.vuelta} s`;
-    if ($('metro').checked && tracker.phase !== 'reposo' && t - lastTick >= 1) { lastTick = t; tick(tracker.phase === 'ida' ? 880 : 660); }
-    $('angle').textContent = `${MEASURE_LABEL[e.principal]} ${Math.round(m[e.principal])}°`;
-    drawFrame(pts, live, m);
+    drawFrame(pts, live, m, fr);
+  }
+
+  // Encuadre: se avisa una vez cuando cambia, no en cada cuadro.
+  function onFrame(fr, t) {
+    if (state === 'idle') return;
+    if (fr.ok) {
+      lostSince = 0;
+      if (state === 'framing') {
+        okSince ||= t;
+        if (t - okSince > 1.2) {
+          state = 'running'; tracker.reset(); lastPhase = 'reposo';
+          tick(988, 0.15); cue('¡Comienza!', 'good'); say('Comienza', { always: true });
+        } else cue('Encuadre listo. Quédate quieto', 'good', 0);
+      } else if (lastFrameMsg) { hideCue(); }
+      lastFrameMsg = '';
+      return;
+    }
+    okSince = 0;
+    if (state === 'running') {
+      lostSince ||= t;
+      if (t - lostSince < 1.5) return; // pérdidas breves: no interrumpir
+      tracker.reset(); $('phase').textContent = 'Pausa';
+    }
+    if (fr.msg !== lastFrameMsg) { lastFrameMsg = fr.msg; cue(fr.msg, 'info', 0); say(fr.msg, { gap: 15000 }); }
   }
 
   const NUM = ['cero', 'una', 'dos', 'tres', 'cuatro', 'cinco', 'seis', 'siete', 'ocho', 'nueve', 'diez', 'once', 'doce', 'trece', 'catorce', 'quince'];
@@ -207,14 +270,14 @@ import { EXERCISES, MEASURES, MEASURE_LABEL, MEASURE_SEGMENTS, LM, RepTracker, E
     $('count').textContent = String(rep.n);
     const first = rep.fallas[0];
     const n = NUM[rep.n] ?? String(rep.n);
-    if (first) { say(`${n}. ${first.aviso}`, { force: true }); cue(first.aviso); }
-    else { say(n, { force: true }); cue(`Bien · ${rep.score}`, true); }
-    RN?.postMessage(JSON.stringify({ tipo: 'rep', ejercicio: $('exercise').value, rep }));
+    if (first) { cue(first.aviso); say(pref.voz === 'todo' ? `${n}. ${first.aviso}` : first.aviso, { always: pref.voz === 'todo', gap: 8000 }); }
+    else { cue(`Bien · ${rep.score}`, 'good', 900); if (pref.voz === 'todo') say(n, { always: true }); else tick(1320, 0.05); }
+    RN?.postMessage(JSON.stringify({ tipo: 'rep', ejercicio: pref.ejercicio, rep }));
   }
 
   // ---------- Dibujo ----------
-  function drawFrame(pts, live = {}, m = {}) {
-    const mirror = $('cam').value === 'user';
+  function drawFrame(pts, live = {}, m = {}, fr = null) {
+    const mirror = pref.cam === 'user';
     ctx.save();
     if (mirror) { ctx.translate(canvas.width, 0); ctx.scale(-1, 1); }
     if (video.readyState >= 2) ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
@@ -222,31 +285,35 @@ import { EXERCISES, MEASURES, MEASURE_LABEL, MEASURE_SEGMENTS, LM, RepTracker, E
     ctx.restore();
     if (!pts) return;
     const X = (p) => (mirror ? canvas.width - p.x : p.x);
-    const e = ex(), s = sideNow;
-    const idx = (n) => LM[n][s === 'izq' ? 0 : 1];
-    const w = Math.max(4, canvas.width / 110);
-    // esqueleto tenue completo
+    const e = ex(), idx = (n) => LM[n][sideNow === 'izq' ? 0 : 1];
+    const w = Math.max(4, canvas.width / 100);
+    // guía de encuadre mientras no corre la serie
+    if (fr?.box && state !== 'running') {
+      const pad = 0.06;
+      const x0 = (mirror ? 1 - fr.box.x1 : fr.box.x0) - pad, x1 = (mirror ? 1 - fr.box.x0 : fr.box.x1) + pad;
+      ctx.setLineDash(fr.ok ? [] : [18, 12]); ctx.lineWidth = w * 0.7; ctx.strokeStyle = fr.ok ? '#14d07a' : '#ffffffaa';
+      ctx.strokeRect(x0 * canvas.width, (fr.box.y0 - pad) * canvas.height, (x1 - x0) * canvas.width, (fr.box.y1 - fr.box.y0 + 2 * pad) * canvas.height);
+      ctx.setLineDash([]);
+    }
+    ctx.lineCap = 'round';
     ctx.lineWidth = w * 0.6; ctx.strokeStyle = 'rgba(255,255,255,.45)';
     for (const [a, b] of [[11, 12], [11, 23], [12, 24], [23, 24], [11, 13], [13, 15], [12, 14], [14, 16], [23, 25], [25, 27], [24, 26], [26, 28]]) {
       if (pts[a].visibility < 0.4 || pts[b].visibility < 0.4) continue;
       ctx.beginPath(); ctx.moveTo(X(pts[a]), pts[a].y); ctx.lineTo(X(pts[b]), pts[b].y); ctx.stroke();
     }
-    // segmentos medidos: verde o rojo
     const segs = [];
     for (const l of e.limites) for (const sg of MEASURE_SEGMENTS[l.medida]) segs.push([sg, live[l.medida]]);
     for (const sg of MEASURE_SEGMENTS[e.principal]) segs.push([sg, false]);
-    ctx.lineWidth = w; ctx.lineCap = 'round';
+    ctx.lineWidth = w;
     for (const [[a, b], bad] of segs) {
       const A = pts[idx(a)], B = pts[idx(b)];
       ctx.strokeStyle = bad ? '#e5262b' : '#14d07a';
       ctx.beginPath(); ctx.moveTo(X(A), A.y); ctx.lineTo(X(B), B.y); ctx.stroke();
     }
-    // ángulo principal junto a la articulación
-    const joint = MEASURE_SEGMENTS[e.principal][0][1];
-    const J = pts[idx(joint)];
+    const J = pts[idx(MEASURE_SEGMENTS[e.principal][0][1])];
     if (Number.isFinite(m[e.principal])) {
       ctx.fillStyle = '#FF5B1F'; ctx.beginPath(); ctx.arc(X(J), J.y, w * 1.4, 0, Math.PI * 2); ctx.fill();
-      ctx.font = `700 ${Math.round(canvas.width / 16)}px system-ui`; ctx.fillStyle = '#fff'; ctx.strokeStyle = '#000'; ctx.lineWidth = 5;
+      ctx.font = `800 ${Math.round(canvas.width / 13)}px system-ui`; ctx.fillStyle = '#fff'; ctx.strokeStyle = '#000'; ctx.lineWidth = 6;
       const txt = `${Math.round(m[e.principal])}°`;
       ctx.strokeText(txt, X(J) + w * 2.5, J.y - w); ctx.fillText(txt, X(J) + w * 2.5, J.y - w);
     }
@@ -256,20 +323,18 @@ import { EXERCISES, MEASURES, MEASURE_LABEL, MEASURE_SEGMENTS, LM, RepTracker, E
   let lastReport = null;
   function showReport() {
     const e = ex(), reps = tracker?.reps ?? [], s = tracker?.summary();
-    $('report').hidden = false;
-    const fecha = new Date().toLocaleString('es-CL');
-    $('repTitle').textContent = `${e.nombre} · ${fecha}`;
+    $('repTitle').textContent = `${e.nombre} · ${new Date().toLocaleString('es-CL', { dateStyle: 'short', timeStyle: 'short' })}`;
+    openSheet('report', true);
     if (!s) { $('stats').innerHTML = ''; $('table').innerHTML = '<tr><td>No se contaron repeticiones.</td></tr>'; lastReport = null; return; }
-    const cell = (v) => String(v);
+    const exc = e.ida === 'excentrica';
     $('stats').innerHTML = [
       ['Repeticiones', s.reps], ['Puntaje medio', s.scoreProm], ['Rango completo', `${s.validas}/${s.reps}`],
-      [`${e.ida === 'excentrica' ? 'Bajada' : 'Subida'} media`, `${s.idaProm} s`], [`${e.ida === 'excentrica' ? 'Subida' : 'Bajada'} media`, `${s.vueltaProm} s`], ['Pérdida de velocidad', `${s.perdidaSerie}%`],
-    ].map(([k, v]) => `<div><span class="muted">${k}</span><b>${cell(v)}</b></div>`).join('');
-    const head = ['Rep', 'Puntaje', 'Rango', `Áng. mín–máx`, e.ida === 'excentrica' ? 'Bajada' : 'Subida', 'Pausa', e.ida === 'excentrica' ? 'Subida' : 'Bajada', 'Vel. °/s', 'Pérdida', 'Correcciones'];
-    $('table').innerHTML = `<thead><tr>${head.map((h) => `<th>${h}</th>`).join('')}</tr></thead><tbody>${reps.map((r) => `<tr><td>${r.n}</td><td class="${r.score >= 80 ? 'ok' : 'bad'}">${r.score}</td><td>${r.rangoPct}%</td><td>${r.angMin}–${r.angMax}°</td><td>${r.ida} s</td><td>${r.pausa} s</td><td>${r.vuelta} s</td><td>${r.velConc}</td><td>${r.perdidaVel}%</td><td class="f">${r.fallas.map((f) => f.aviso).join(', ') || '—'}</td></tr>`).join('')}</tbody>`;
-    lastReport = { ejercicio: $('exercise').value, nombre: e.nombre, fecha: new Date().toISOString(), lado: sideNow, resumen: s, reps, reglas: e };
+      [`${exc ? 'Bajada' : 'Subida'} media`, `${s.idaProm} s`], [`${exc ? 'Subida' : 'Bajada'} media`, `${s.vueltaProm} s`], ['Pérdida de velocidad', `${s.perdidaSerie}%`],
+    ].map(([k, v]) => `<div><span class="meta">${k}</span><b>${v}</b></div>`).join('');
+    const head = ['Rep', 'Puntaje', 'Rango', 'Áng. mín–máx', exc ? 'Bajada' : 'Subida', 'Pausa', exc ? 'Subida' : 'Bajada', 'Vel. °/s', 'Pérdida', 'Correcciones'];
+    $('table').innerHTML = `<thead><tr>${head.map((h) => `<th>${h}</th>`).join('')}</tr></thead><tbody>${reps.map((r) => `<tr><td>${r.n}</td><td class="${r.score >= 80 ? 'good' : 'badt'}">${r.score}</td><td>${r.rangoPct}%</td><td>${r.angMin}–${r.angMax}°</td><td>${r.ida} s</td><td>${r.pausa} s</td><td>${r.vuelta} s</td><td>${r.velConc}</td><td>${r.perdidaVel}%</td><td class="f">${r.fallas.map((f) => f.aviso).join(', ') || '—'}</td></tr>`).join('')}</tbody>`;
+    lastReport = { ejercicio: pref.ejercicio, nombre: e.nombre, fecha: new Date().toISOString(), lado: sideNow, resumen: s, reps, reglas: e };
     RN?.postMessage(JSON.stringify({ tipo: 'serie', ...lastReport }));
-    $('report').scrollIntoView({ behavior: 'smooth' });
   }
   function toCsv() {
     if (!lastReport) return '';
@@ -277,28 +342,22 @@ import { EXERCISES, MEASURES, MEASURE_LABEL, MEASURE_SEGMENTS, LM, RepTracker, E
     const q = (v) => `"${String(v).replace(/"/g, '""')}"`;
     return [h.join(','), ...lastReport.reps.map((r) => [r.n, r.score, r.rangoPct, r.angMin, r.angMax, r.ida, r.pausa, r.vuelta, r.velConc, r.perdidaVel, q(r.fallas.map((f) => f.aviso).join('; '))].join(','))].join('\n');
   }
-  $('copy').addEventListener('click', async () => {
+  $('copy').onclick = async () => {
     if (!lastReport) return;
     const s = lastReport.resumen;
     const txt = `${lastReport.nombre} (${new Date(lastReport.fecha).toLocaleString('es-CL')})\nReps ${s.reps}, puntaje medio ${s.scoreProm}, rango completo ${s.validas}/${s.reps}, pérdida de velocidad ${s.perdidaSerie}%\n\n${toCsv()}`;
     try { await navigator.clipboard.writeText(txt); $('copy').textContent = 'Copiado'; setTimeout(() => ($('copy').textContent = 'Copiar'), 1500); } catch {}
-  });
-  $('csv').addEventListener('click', () => {
+  };
+  $('csv').onclick = () => {
     if (!lastReport) return;
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([toCsv()], { type: 'text/csv' }));
     a.download = `serie-${lastReport.ejercicio}-${lastReport.fecha.slice(0, 10)}.csv`; a.click();
-  });
-  $('print').addEventListener('click', () => window.print());
+  };
+  $('print').onclick = () => window.print();
+  $('again').onclick = () => { openSheet('report', false); start(); };
 
-  $('start').addEventListener('click', start);
-  $('stop').addEventListener('click', stop);
-  $('cam').addEventListener('change', () => { if (running) openCamera(); });
-  if (RN) {
-    // En la app el ejercicio y sus reglas los fija el tratante; el paciente no los cambia.
-    for (const id of ['csv', 'print', 'exercise', 'rulesBox']) $(id).hidden = true;
-    document.querySelector('header small').textContent = 'MiPauta';
-  }
+  if (RN) for (const id of ['csv', 'print', 'exBox', 'rulesBox']) $(id).hidden = true;
   speechSynthesis?.getVoices?.();
-  drawFrame(null);
+  boot();
 }

@@ -2,122 +2,140 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>MiPauta · Técnica en vivo</title>
-<meta name="theme-color" content="#FF5B1F">
+<meta name="theme-color" content="#000000">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Ccircle cx=%2216%22 cy=%2216%22 r=%2216%22 fill=%22%23FF5B1F%22/%3E%3C/svg%3E">
 <style>
-:root{color-scheme:light dark;--sig:#FF5B1F;--ink:light-dark(#16130f,#f5f1ea);--bg:light-dark(#fff8f2,#14110d);--card:light-dark(#ffffff,#211c16);--mute:light-dark(#6d655b,#b3a99c);--ok:#14a05a;--bad:#e5262b;--line:light-dark(#eadfd3,#3a3229)}
+:root{--sig:#FF5B1F;--ok:#14d07a;--bad:#e5262b;--glass:rgba(10,8,6,.58);--sheet:#1b1714;--line:#3a3229;--txt:#f5f1ea;--mute:#b3a99c}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip}
-header{background:var(--sig);color:#16130f;padding:12px 16px;display:flex;align-items:center;justify-content:space-between;gap:12px}
-header h1{font-size:20px;margin:0;line-height:1.1}
-header small{display:block;font-size:13px;opacity:.8}
-main{max-width:720px;margin:0 auto;padding:12px 12px 40px;display:grid;gap:12px}
-.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
-select,button,input{font:inherit;font-size:16px;min-height:44px;border-radius:12px;border:2px solid var(--line);background:var(--card);color:var(--ink);padding:6px 12px}
-button{cursor:pointer;font-weight:600}
-button.primary{background:#16130f;color:#fff;border-color:#16130f}
-button.go{background:var(--sig);border-color:var(--sig);color:#16130f}
-button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid var(--sig);outline-offset:2px}
-#stage{position:relative;background:#000;border-radius:16px;overflow:hidden;aspect-ratio:3/4;width:100%}
-#stage canvas{width:100%;height:100%;display:block;object-fit:contain}
+html,body{margin:0;height:100%;background:#000;color:var(--txt);font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow:hidden;-webkit-tap-highlight-color:transparent}
+button,select,input{font:inherit;color:inherit}
+#stage{position:fixed;inset:0;background:#000}
+#canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
 #video{position:absolute;opacity:0;pointer-events:none;width:1px;height:1px}
-#hud{position:absolute;inset:0;pointer-events:none;display:flex;flex-direction:column;justify-content:space-between;padding:10px}
-.hudtop{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
-.big{font-size:64px;font-weight:800;line-height:1;color:#fff;text-shadow:0 2px 8px #000}
-.pill{background:rgba(0,0,0,.6);color:#fff;border-radius:999px;padding:6px 12px;font-size:15px;font-weight:600}
-.cue{align-self:center;background:var(--bad);color:#fff;font-size:22px;font-weight:800;border-radius:14px;padding:8px 16px;opacity:0;transition:opacity .2s}
-.cue.on{opacity:1}.cue.good{background:var(--ok)}
-.tempo{background:rgba(0,0,0,.6);border-radius:12px;padding:8px 10px;color:#fff;font-size:13px}
-.track{position:relative;height:14px;background:rgba(255,255,255,.2);border-radius:7px;margin-top:4px}
-.track i{position:absolute;top:-3px;width:20px;height:20px;border-radius:50%;margin-left:-10px;transition:left .05s linear}
-#you{background:var(--sig)}#ghost{background:transparent;border:3px dashed #fff}
-#overlay{position:absolute;inset:0;background:rgba(0,0,0,.72);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;text-align:center;padding:20px}
-#overlay .big{font-size:96px}
-.card{background:var(--card);border:2px solid var(--line);border-radius:16px;padding:14px}
-.card h2{font-size:18px;margin:0 0 8px}
-.muted{color:var(--mute);font-size:14px}
+.hud{position:absolute;left:0;right:0;display:flex;gap:10px;padding:12px;pointer-events:none}
+.hud>*{pointer-events:auto}
+#top{top:0;padding-top:max(12px,env(safe-area-inset-top));justify-content:space-between;align-items:flex-start;background:linear-gradient(#000a,#0000)}
+#bottom{bottom:0;padding-bottom:max(16px,env(safe-area-inset-bottom));flex-direction:column;align-items:stretch;background:linear-gradient(#0000,#000c)}
+.glass{background:var(--glass);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-radius:16px}
+.ibtn{width:48px;height:48px;border:0;border-radius:50%;display:grid;place-items:center;background:var(--glass);backdrop-filter:blur(10px);cursor:pointer}
+.ibtn svg{width:24px;height:24px;fill:none;stroke:#fff;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.ibtn:focus-visible,.pillbtn:focus-visible,#go:focus-visible{outline:3px solid var(--sig);outline-offset:2px}
+.pillbtn{border:0;border-radius:999px;padding:0 16px;min-height:48px;font-weight:700;cursor:pointer;display:flex;align-items:center;gap:6px}
+.left{display:flex;flex-direction:column;gap:8px;align-items:flex-start}
+.right{display:flex;gap:8px}
+#count{font-size:72px;font-weight:800;line-height:.9;text-shadow:0 2px 10px #000;padding:0 4px}
+.chip{padding:6px 12px;border-radius:999px;font-size:14px;font-weight:600}
+#cue{position:absolute;left:50%;top:38%;transform:translate(-50%,-50%);max-width:88%;text-align:center;font-size:26px;font-weight:800;padding:12px 20px;border-radius:18px;background:var(--bad);opacity:0;transition:opacity .2s;pointer-events:none}
+#cue.on{opacity:1}#cue.good{background:#0e8a52}#cue.info{background:var(--glass)}
+.row{display:flex;align-items:center;gap:12px}
+.tempo{padding:10px 14px;font-size:13px;color:#eee}
+.track{position:relative;height:12px;background:#ffffff33;border-radius:6px;margin-top:8px}
+.track i{position:absolute;top:-4px;width:20px;height:20px;border-radius:50%;margin-left:-10px}
+#you{background:var(--sig)}#ghost{border:3px dashed #fff}
+#go{flex:none;width:84px;height:84px;border-radius:50%;border:5px solid #fff;background:var(--sig);color:#16130f;font-weight:800;font-size:15px;cursor:pointer}
+#go.stop{background:#fff;color:#16130f}
+#exName{flex:1;justify-content:flex-start;background:var(--glass);backdrop-filter:blur(10px)}
+.meta{font-size:12px;color:var(--mute)}
+#intro{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:10px;text-align:center;padding:24px;background:#000b}
+#intro h1{margin:0;font-size:30px}#intro p{margin:0;color:#ddd;max-width:30em}
+.sheet{position:fixed;left:0;right:0;bottom:0;max-height:88%;overflow:auto;background:var(--sheet);border-radius:22px 22px 0 0;padding:18px 16px max(20px,env(safe-area-inset-bottom));transform:translateY(105%);transition:transform .25s;box-shadow:0 -10px 40px #0008}
+.sheet.open{transform:none}
+.sheet h2{margin:0 0 12px;font-size:20px}
+.grab{width:44px;height:5px;border-radius:3px;background:#fff4;margin:-6px auto 12px}
+.opts{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}
+.opt{border:2px solid var(--line);background:transparent;border-radius:999px;padding:0 14px;min-height:44px;cursor:pointer}
+.opt[aria-pressed=true]{background:var(--sig);border-color:var(--sig);color:#16130f;font-weight:700}
+.label{font-size:13px;color:var(--mute);margin:6px 0}
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px}
-.grid label{display:grid;gap:4px;font-size:14px;color:var(--mute)}
-.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:10px}
-.stats div{background:var(--bg);border-radius:12px;padding:8px}
-.stats b{display:block;font-size:26px}
+.grid label{display:grid;gap:4px;font-size:13px;color:var(--mute)}
+.grid input{background:#0004;border:2px solid var(--line);border-radius:12px;min-height:44px;padding:6px 10px;font-size:16px}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:12px}
+.stats div{background:#0004;border-radius:12px;padding:8px}.stats b{display:block;font-size:24px}
 .scroll{overflow-x:auto}
 table{border-collapse:collapse;width:100%;font-size:14px}
 th,td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
-th:first-child,td:first-child,td.f{text-align:left}
-td.f{white-space:normal;min-width:160px}
-.ok{color:var(--ok);font-weight:700}.bad{color:var(--bad);font-weight:700}
-details summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center}
+th:first-child,td:first-child,td.f{text-align:left}td.f{white-space:normal;min-width:150px}
+.good{color:var(--ok);font-weight:700}.badt{color:#ff6b6b;font-weight:700}
+.btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.btns button{background:#fff1;border:2px solid var(--line);border-radius:12px;min-height:44px;padding:0 14px;cursor:pointer}
+.btns .main{background:var(--sig);border-color:var(--sig);color:#16130f;font-weight:700}
 [hidden]{display:none!important}
-@media print{header,.noprint,#stage{display:none!important}body{background:#fff;color:#000}.card{border:0}}
+@media print{#stage,.noprint{display:none!important}html,body{overflow:visible;background:#fff;color:#000}#report{position:static;transform:none;background:#fff;color:#000;max-height:none;box-shadow:none}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
 <body>
-<header>
-  <div><h1>Técnica en vivo</h1><small>MiPauta</small></div>
-  <button id="mute" class="noprint" aria-pressed="false">Voz: sí</button>
-</header>
-<main>
-  <section class="card noprint" id="setup">
-    <div class="row">
-      <select id="exercise" aria-label="Ejercicio"></select>
-      <select id="side" aria-label="Lado"><option value="auto">Lado: automático</option><option value="izq">Lado izquierdo</option><option value="der">Lado derecho</option></select>
-      <select id="cam" aria-label="Cámara"><option value="user">Cámara frontal</option><option value="environment">Cámara trasera</option></select>
-    </div>
-    <p class="muted" id="view"></p>
-    <div class="row">
-      <button id="start" class="go">Iniciar serie</button>
-      <button id="stop" class="primary" hidden>Terminar serie</button>
-      <label class="row muted"><input type="checkbox" id="metro" style="min-height:auto;width:22px;height:22px"> Tic de tempo</label>
-    </div>
-  </section>
+<div id="stage">
+  <video id="video" playsinline muted></video>
+  <canvas id="canvas" width="720" height="960"></canvas>
 
-  <div id="stage">
-    <video id="video" playsinline muted></video>
-    <canvas id="canvas" width="720" height="960"></canvas>
-    <div id="hud">
-      <div class="hudtop">
-        <div><div class="big" id="count">0</div><span class="pill" id="phase">Listo</span></div>
-        <div style="display:grid;gap:6px;justify-items:end"><span class="pill" id="angle">–</span><span class="pill" id="fps">– cps</span></div>
-      </div>
-      <div class="cue" id="cue" role="status" aria-live="assertive"></div>
-      <div class="tempo" id="tempo">
-        <div id="tempoLabel">Guía de tempo</div>
-        <div class="track"><i id="ghost" style="left:0%"></i><i id="you" style="left:0%"></i></div>
-        <div class="muted" style="color:#ddd;font-size:12px;margin-top:4px">Punto naranjo: tú · círculo punteado: ritmo indicado</div>
-      </div>
+  <div class="hud" id="top">
+    <div class="left">
+      <div id="count" aria-live="polite">0</div>
+      <span class="chip glass" id="phase">Listo</span>
     </div>
-    <div id="overlay"><div id="ovText">Elige el ejercicio y toca Iniciar serie.</div><div class="muted" style="color:#ddd">El video no se graba ni sale del celular. Solo quedan las cifras de la serie.</div></div>
+    <div class="left" style="align-items:flex-end">
+      <div class="right">
+        <button class="ibtn" id="voice" aria-label="Voz"><svg viewBox="0 0 24 24"><path d="M11 5 6 9H3v6h3l5 4z"/><path id="wave" d="M15.5 8.5a5 5 0 0 1 0 7"/><path id="mutex" d="M16 9l5 6M21 9l-5 6" hidden/></svg></button>
+        <button class="ibtn" id="flip" aria-label="Cambiar cámara"><svg viewBox="0 0 24 24"><path d="M4 7h3l2-2h6l2 2h3v12H4z"/><path d="M9 13a3 3 0 0 0 5.5 1.5M15 12a3 3 0 0 0-5.5-1.5"/></svg></button>
+        <button class="ibtn" id="settings" aria-label="Ajustes"><svg viewBox="0 0 24 24"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg></button>
+      </div>
+      <span class="chip glass" id="angle">–</span>
+      <span class="meta" id="fps"></span>
+    </div>
   </div>
 
-  <section class="card" id="report" hidden>
-    <h2 id="repTitle">Resumen de la serie</h2>
-    <div class="stats" id="stats"></div>
-    <div class="scroll"><table id="table"></table></div>
-    <div class="row noprint" style="margin-top:10px">
-      <button id="copy">Copiar</button>
-      <button id="csv">Descargar CSV</button>
-      <button id="print">Guardar PDF</button>
+  <div id="cue" role="status" aria-live="assertive"></div>
+
+  <div id="intro">
+    <h1>Técnica en vivo</h1>
+    <p id="introText">Elige el ejercicio, apoya el celular y toca Iniciar. Cuando te vea completo, empieza solo.</p>
+    <p class="meta">El video no se graba ni sale del celular. Solo quedan las cifras de la serie.</p>
+  </div>
+
+  <div class="hud" id="bottom">
+    <div class="tempo glass" id="tempoBox">
+      <div id="tempoLabel">Guía de ritmo</div>
+      <div class="track"><i id="ghost" style="left:0%"></i><i id="you" style="left:0%"></i></div>
     </div>
-    <p class="muted">Velocidad = velocidad angular media de la fase concéntrica (°/s). Pérdida = cuánto cae frente a la repetición más rápida de la serie.</p>
-  </section>
+    <div class="row">
+      <button class="pillbtn" id="exName" aria-label="Cambiar ejercicio"></button>
+      <button id="go">Iniciar</button>
+    </div>
+  </div>
+</div>
 
-  <details class="card noprint" id="rulesBox">
-    <summary>Reglas del ejercicio (las defines tú)</summary>
+<section class="sheet noprint" id="setSheet" aria-label="Ajustes" role="dialog">
+  <div class="grab"></div>
+  <h2>Ajustes</h2>
+  <div id="exBox"><div class="label">Ejercicio</div><div class="opts" id="exOpts"></div></div>
+  <div class="label">Lado que mira a la cámara</div><div class="opts" id="sideOpts"></div>
+  <div class="label">Voz</div><div class="opts" id="voiceOpts"></div>
+  <div class="label">Otros</div>
+  <div class="opts"><button class="opt" id="metro" aria-pressed="false">Tic de ritmo</button><button class="opt" id="model" aria-pressed="false">Modelo preciso (más lento)</button></div>
+  <details id="rulesBox"><summary class="label" style="cursor:pointer;min-height:44px;display:flex;align-items:center">Reglas del ejercicio (las defines tú)</summary>
     <div class="grid" id="rules"></div>
-    <div class="row" style="margin-top:10px"><button id="reset">Volver a los valores de prueba</button></div>
-    <p class="muted">Los valores de partida son de prueba, no son criterios clínicos validados. Quedan guardados en este celular.</p>
+    <div class="btns"><button id="reset">Volver a los valores de prueba</button></div>
+    <p class="meta">Valores de prueba, no criterios clínicos validados. Se guardan en este celular.</p>
   </details>
+  <div class="btns"><button class="main" id="closeSet">Listo</button></div>
+</section>
 
-  <details class="card noprint">
-    <summary>Ajustes técnicos</summary>
-    <div class="row"><select id="model" aria-label="Modelo"><option value="lite">Modelo liviano (más rápido)</option><option value="full">Modelo completo (más preciso)</option></select></div>
-    <p class="muted">Pon el celular fijo, a la altura de la cintura y a unos 2 a 3 metros, con buena luz. Una sola cámara mide bien solo el movimiento que se ve de frente al lente.</p>
-  </details>
-</main>
+<section class="sheet" id="report" aria-label="Resumen de la serie" role="dialog">
+  <div class="grab noprint"></div>
+  <h2 id="repTitle">Resumen de la serie</h2>
+  <div class="stats" id="stats"></div>
+  <div class="scroll"><table id="table"></table></div>
+  <p class="meta">Velocidad = velocidad angular media de la fase concéntrica (°/s). Pérdida = caída frente a la repetición más rápida.</p>
+  <div class="btns noprint">
+    <button class="main" id="again">Nueva serie</button>
+    <button id="copy">Copiar</button>
+    <button id="csv">Descargar CSV</button>
+    <button id="print">Guardar PDF</button>
+  </div>
+</section>
 <script type="module" src="./app.js"></script>
 </body>
 </html>

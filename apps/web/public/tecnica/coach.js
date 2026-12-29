@@ -111,6 +111,33 @@ export function visibleEnough(landmarks, ex, s, min = 0.5) {
   return true;
 }
 
+// Revisa si el cuerpo que el ejercicio necesita está completo y centrado en la imagen.
+// landmarks normalizados (0-1). Devuelve { ok, msg, box } con box en 0-1 para dibujar la guía.
+export function framing(landmarks, ex, s) {
+  const names = new Set();
+  for (const m of [ex.principal, ...ex.limites.map((l) => l.medida)])
+    for (const seg of MEASURE_SEGMENTS[m]) seg.forEach((n) => names.add(n));
+  const inside = (l) => l && (l.visibility ?? 0) >= 0.5 && l.x > 0.02 && l.x < 0.98 && l.y > 0.02 && l.y < 0.98;
+  const pts = [...names].map((n) => ({ n, l: landmarks[side(n, s)] }));
+  const missing = pts.filter((p) => !inside(p.l)).map((p) => p.n);
+  const vis = pts.filter((p) => inside(p.l)).map((p) => p.l);
+  const box = vis.length
+    ? { x0: Math.min(...vis.map((l) => l.x)), x1: Math.max(...vis.map((l) => l.x)), y0: Math.min(...vis.map((l) => l.y)), y1: Math.max(...vis.map((l) => l.y)) }
+    : null;
+  if (missing.length) {
+    const abajo = missing.some((n) => n === 'tobillo' || n === 'rodilla');
+    const arriba = missing.some((n) => n === 'hombro' || n === 'muneca' || n === 'codo');
+    const msg = abajo && !arriba ? 'No veo tus piernas completas. Aléjate un poco'
+      : arriba && !abajo ? 'No veo tus brazos completos. Aléjate un poco'
+      : 'No te veo completo. Aléjate un poco';
+    return { ok: false, msg, box };
+  }
+  if (box.y1 - box.y0 < 0.3) return { ok: false, msg: 'Acércate un poco al celular', box };
+  const cx = (box.x0 + box.x1) / 2;
+  if (cx < 0.25 || cx > 0.75) return { ok: false, msg: 'Muévete hacia el centro de la imagen', box };
+  return { ok: true, msg: 'Encuadre listo', box };
+}
+
 // Suavizado exponencial simple
 export class Ema {
   constructor(alpha = 0.45) { this.a = alpha; this.v = null; }
