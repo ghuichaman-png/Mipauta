@@ -48,7 +48,7 @@ export default function PrivacidadPage() {
 
         <Section title="Quién es responsable">
           <P>
-            El responsable del tratamiento de los datos es el centro de salud que usa MiPauta: [Nombre del centro]. MiPauta es la
+            El responsable del tratamiento de los datos es el centro de salud que usa MiPauta: Unidad de Kinesiología. MiPauta es la
             herramienta que ese centro utiliza para acompañar a sus pacientes.
           </P>
         </Section>
@@ -110,7 +110,12 @@ export default function PrivacidadPage() {
         </Section>
 
         <Section title="Contacto">
-          <P>[correo del centro]</P>
+          <P>
+            Unidad de Kinesiología:{' '}
+            <a href="mailto:medfisicayrehabilitacionhpm@gmail.com" className="break-all text-on-surface underline">
+              medfisicayrehabilitacionhpm@gmail.com
+            </a>
+          </P>
         </Section>
 
         <p className="text-label-sm text-on-surface-variant">Última actualización: 29 de diciembre de 2026.</p>
