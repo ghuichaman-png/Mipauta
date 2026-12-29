@@ -2,7 +2,7 @@
   "expo": {
     "name": "MiPauta",
     "slug": "mipauta",
-    "version": "0.1.0",
+    "version": "0.2.0",
     "scheme": "mipauta",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
@@ -73,6 +73,12 @@
         "projectId": "a70613f9-92b2-4b48-8096-398131a5bd4b"
       }
     },
-    "owner": "ghuichaman"
+    "owner": "ghuichaman",
+    "runtimeVersion": {
+      "policy": "appVersion"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/a70613f9-92b2-4b48-8096-398131a5bd4b"
+    }
   }
 }

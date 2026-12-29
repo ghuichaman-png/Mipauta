@@ -2,6 +2,7 @@ import { Tabs } from 'expo-router';
 import type { ComponentProps } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Text } from '../../src/components/ui';
+import { UpdateBanner } from '../../src/components/UpdateBanner';
 import { fonts, TOUCH, useTheme } from '../../src/theme';
 
 type BottomTabBarProps = Parameters<NonNullable<ComponentProps<typeof Tabs>['tabBar']>>[0];
@@ -45,11 +46,14 @@ function FloatingTabBar({ state, descriptors, emitter, navigateToTab, insets }: 
 
 export default function TabsLayout() {
   return (
-    <Tabs screenOptions={{ headerShown: false }} tabBar={(props) => <FloatingTabBar {...props} />}>
-      <Tabs.Screen name="index" options={{ title: 'Mi rutina' }} />
-      <Tabs.Screen name="pauta" options={{ title: 'Mi pauta' }} />
-      <Tabs.Screen name="progreso" options={{ title: 'Mi progreso' }} />
-    </Tabs>
+    <View style={{ flex: 1 }}>
+      <Tabs screenOptions={{ headerShown: false }} tabBar={(props) => <FloatingTabBar {...props} />}>
+        <Tabs.Screen name="index" options={{ title: 'Mi rutina' }} />
+        <Tabs.Screen name="pauta" options={{ title: 'Mi pauta' }} />
+        <Tabs.Screen name="progreso" options={{ title: 'Mi progreso' }} />
+      </Tabs>
+      <UpdateBanner />
+    </View>
   );
 }
 

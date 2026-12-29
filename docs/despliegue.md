@@ -43,7 +43,8 @@ Nunca compartas ni subas a GitHub las claves (`SUPABASE_SERVICE_ROLE_KEY`, archi
 
 ## 5. Piloto
 - **Instalar el APK**: abre el enlace de descarga en el celular Android, descarga el archivo y permite "instalar apps de origen desconocido" para el navegador cuando lo pida.
-- **Actualizar**: genera un nuevo APK con `npm run build:preview` y reinstálalo encima (la versión se incrementa en EAS; los datos y la vinculación se conservan).
+- **Actualizar sin APK** (pantallas, textos, lógica): `npm run update:preview -- --message "qué cambió"` en `apps/mobile`. Al abrirse, la app descarga la versión y muestra "Hay una nueva versión"; si la persona elige "Más tarde", se aplica la próxima vez que abra la app.
+- **Cuándo hace falta un APK nuevo**: si cambia algo nativo (ícono, permisos, `app.json`, librerías con código nativo o versión de Expo). En ese caso **sube `version` en `app.json`** antes de `npm run build:preview`: las actualizaciones solo llegan a los APK con la misma `version`, y así un APK antiguo nunca recibe código que no puede ejecutar. El APK se instala encima; los datos y la vinculación se conservan.
 - Desde el 2026-12-15 la Edge Function `canjear-qr` solo acepta QR `mipauta://`; los QR antiguos `kinepulso://` ya vencieron (duraban 7 días).
 
 ## 6. Antes de las tiendas públicas (pendiente)
