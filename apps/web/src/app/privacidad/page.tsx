@@ -57,6 +57,7 @@ export default function PrivacidadPage() {
           <List
             items={[
               'Del paciente: un código seudónimo (TRX) asignado por el centro, la zona o lesión en términos generales, la pauta de ejercicios, los registros de cumplimiento, la escala de dolor (EVA), las sensaciones y las notas opcionales que el paciente escriba.',
+              'Si el paciente usa la revisión de técnica con cámara: solo las cifras de cada serie (repeticiones, puntaje, ángulos, tiempos y errores detectados). Es opcional.',
               'Del equipo clínico: nombre, correo y rol.',
             ]}
           />
@@ -65,7 +66,7 @@ export default function PrivacidadPage() {
         <Section title="Qué datos NO se recolectan">
           <List
             items={[
-              'No se recolecta nombre, RUT, teléfono, correo, fotos ni ubicación del paciente.',
+              'No se recolecta nombre, RUT, teléfono, correo, fotos, videos ni ubicación del paciente.',
               'No hay publicidad ni rastreo.',
             ]}
           />
@@ -74,7 +75,8 @@ export default function PrivacidadPage() {
         <Section title="Permisos del celular">
           <List
             items={[
-              'Cámara: solo para leer el código QR que entrega el tratante. No se toman ni se guardan fotos.',
+              'Cámara: para leer el código QR que entrega el tratante y, si tú lo eliges, para revisar tu técnica mientras haces un ejercicio. La imagen se analiza en tu propio celular: no se graba, no se guarda y no se envía a nadie.',
+              'Para analizar el movimiento, el celular descarga un componente desde servidores de Google y jsDelivr. Como en cualquier descarga, esos servidores ven la dirección IP de tu conexión, pero no reciben tu imagen ni tus datos de tratamiento.',
               'Notificaciones: son locales, se programan en el propio celular para recordarte tus ejercicios.',
               'PIN: si lo usas, queda guardado solo en tu celular.',
             ]}
@@ -111,7 +113,7 @@ export default function PrivacidadPage() {
           <P>[correo del centro]</P>
         </Section>
 
-        <p className="text-label-sm text-on-surface-variant">Última actualización: 7 de diciembre de 2026.</p>
+        <p className="text-label-sm text-on-surface-variant">Última actualización: 29 de diciembre de 2026.</p>
       </Card>
       </div>
     </main>
