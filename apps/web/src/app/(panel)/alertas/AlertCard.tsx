@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { useState, useTransition } from 'react';
+import { PatientName } from '@/components/names/PatientName';
 import { Badge, Button, buttonClasses, Card, type BadgeTone } from '@/components/ui';
 import { markAlertReviewed } from './actions';
 
@@ -37,7 +38,7 @@ export function AlertCard({ alert }: { alert: AlertCardData }) {
       <div className="flex flex-wrap items-start justify-between gap-gutter-md">
         <div className="flex items-center gap-gutter-md">
           <div className="flex flex-col">
-            <span className="font-display text-[34px] leading-none text-on-surface">{alert.code}</span>
+            <PatientName id={alert.patientId} code={alert.code} className="font-display text-[34px] leading-none text-on-surface" />
             <span className="text-body-md text-on-surface-variant">
               {alert.condition}
               {alert.week && <> · Semana <span className="font-mono">{alert.week}</span></>} · <span className="font-mono">{alert.when}</span>

@@ -57,6 +57,7 @@ export default function PrivacidadPage() {
           <List
             items={[
               'Del paciente: un código seudónimo (TRX) asignado por el centro, la zona o lesión en términos generales, la pauta de ejercicios, los registros de cumplimiento, la escala de dolor (EVA), las sensaciones y las notas opcionales que el paciente escriba.',
+              'Si el tratante lo anota: el nombre de pila o la inicial del paciente, para reconocerlo en su lista. Se cifra en el navegador del tratante antes de guardarse y solo esa persona puede leerlo, con su contraseña. El resto del equipo ve únicamente el código.',
               'Si el paciente usa la revisión de técnica con cámara: solo las cifras de cada serie (repeticiones, puntaje, ángulos, tiempos y errores detectados). Es opcional.',
               'Del equipo clínico: nombre, correo y rol.',
             ]}
@@ -66,7 +67,7 @@ export default function PrivacidadPage() {
         <Section title="Qué datos NO se recolectan">
           <List
             items={[
-              'No se recolecta nombre, RUT, teléfono, correo, fotos, videos ni ubicación del paciente.',
+              'No se recolecta nombre completo, RUT, teléfono, correo, fotos, videos ni ubicación del paciente.',
               'No hay publicidad ni rastreo.',
             ]}
           />

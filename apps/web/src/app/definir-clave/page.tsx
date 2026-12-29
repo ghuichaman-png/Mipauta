@@ -5,6 +5,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { AuthShell } from '@/components/AuthShell';
 import { Button, Input } from '@/components/ui';
 import { validateNewPassword } from '@/lib/authLinks';
+import { unlockNames } from '@/lib/nameSession';
 import { createClient } from '@/lib/supabase/client';
 
 type Status = 'checking' | 'ready' | 'invalid';
@@ -51,12 +52,17 @@ export default function DefinirClavePage() {
     }
     setSaving(true);
     setError(null);
-    const { error } = await createClient().auth.updateUser({ password: String(form.get('password')) });
-    setSaving(false);
+    const supabase = createClient();
+    const password = String(form.get('password'));
+    const { data, error } = await supabase.auth.updateUser({ password });
     if (error) {
+      setSaving(false);
       setError('No se pudo guardar la contraseña. Prueba con otra o pide un enlace nuevo.');
       return;
     }
+    // Cuenta nueva: crea la llave de los nombres. Si ya había una, el panel pedirá la contraseña anterior.
+    await unlockNames(supabase, data.user.id, password).catch(() => undefined);
+    setSaving(false);
     router.push('/');
     router.refresh();
   }

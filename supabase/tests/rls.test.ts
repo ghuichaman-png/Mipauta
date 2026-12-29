@@ -560,3 +560,71 @@ describe('Fase 4: alert_reviews', () => {
     expect(r.rows).toHaveLength(0);
   });
 });
+
+describe('Nombres cifrados', () => {
+  const D = '00000000-0000-0000-0000-0000000000d1';
+  const SALT = 'x'.repeat(24);
+  const WRAPPED = 'w'.repeat(80);
+  const CT = 'c'.repeat(60);
+  let ndb: PGlite;
+
+  beforeAll(async () => {
+    ndb = await createDb();
+    await ndb.exec(`
+      insert into auth.users(id) values ('${U.kineA}'),('${U.kineB}'),('${U.jefe}'),('${U.admin}'),('${D}');
+      insert into public.team_members(user_id, display_name, role) values
+        ('${U.kineA}','Kine A','kinesiologo'),('${U.kineB}','Kine B','kinesiologo'),
+        ('${U.jefe}','Jefe','jefatura'),('${U.admin}','Admin','admin');
+      insert into public.patients(id, code, condition_label, owner_id) values
+        ('${P.a}','TRX-0001','rodilla','${U.kineA}'),('${P.b}','TRX-0002','hombro','${U.kineB}');
+      insert into public.patient_devices(user_id, patient_id) values ('${D}','${P.a}');
+    `);
+    for (const u of [U.kineA, U.kineB, U.admin]) await key(u);
+    await name(U.kineA, P.a);
+  });
+
+  afterAll(async () => {
+    await ndb.close();
+  });
+
+  const key = (u: string, owner = u) =>
+    asUser(ndb, u, `insert into name_keys(user_id, salt, iterations, wrapped_key) values ($1,$2,600000,$3)`, [owner, SALT, WRAPPED]);
+  const name = (u: string, patient: string, owner = u) =>
+    asUser(ndb, u, `insert into patient_names(user_id, patient_id, ciphertext) values ($1,$2,$3)`, [owner, patient, CT]);
+  const count = async (u: string, table: string) => (await asUser(ndb, u, `select * from ${table}`)).rows.length;
+
+  it('cada persona ve solo su llave y sus nombres; ni admin, ni jefatura, ni el paciente ven los ajenos', async () => {
+    expect(await count(U.kineA, 'patient_names')).toBe(1);
+    for (const u of [U.kineB, U.admin, U.jefe, D]) expect(await count(u, 'patient_names')).toBe(0);
+    for (const u of [U.kineA, U.kineB, U.admin]) expect(await count(u, 'name_keys')).toBe(1);
+    for (const u of [U.jefe, D]) expect(await count(u, 'name_keys')).toBe(0);
+  });
+
+  it('no se puede escribir a nombre de otra persona ni sobre un paciente ajeno', async () => {
+    await expect(name(U.kineB, P.a)).rejects.toThrow();
+    await expect(name(U.kineB, P.b, U.kineA)).rejects.toThrow();
+    await expect(key(U.jefe)).rejects.toThrow();
+    await expect(key(D)).rejects.toThrow();
+    const r = await asUser(ndb, U.admin, `update patient_names set ciphertext = $1`, ['z'.repeat(60)]);
+    expect(r.affectedRows).toBe(0);
+  });
+
+  it('anon no accede', async () => {
+    await ndb.exec('set role anon');
+    try {
+      await expect(ndb.query('select * from public.patient_names')).rejects.toThrow();
+      await expect(ndb.query('select * from public.name_keys')).rejects.toThrow();
+    } finally {
+      await ndb.exec('reset role');
+    }
+  });
+
+  it('al reasignar se borra el nombre del tratante anterior; al empezar de nuevo, los propios', async () => {
+    await name(U.admin, P.a);
+    await asUser(ndb, U.admin, `update patients set owner_id = $1 where id = $2`, [U.kineB, P.a]);
+    const left = await ndb.query<{ user_id: string }>('select user_id from public.patient_names');
+    expect(left.rows).toEqual([{ user_id: U.admin }]);
+    await asUser(ndb, U.admin, 'delete from name_keys where user_id = $1', [U.admin]);
+    expect((await ndb.query('select 1 from public.patient_names')).rows).toHaveLength(0);
+  });
+});

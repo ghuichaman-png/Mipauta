@@ -1,3 +1,4 @@
+import { PatientName } from "@/components/names/PatientName";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Spark } from "@/components/clinical/Spark";
@@ -174,9 +175,11 @@ export default async function InicioPage() {
                         </span>
                         <span className="flex min-w-0 flex-col gap-1">
                           <span className="flex flex-wrap items-center gap-gutter-sm">
-                            <span className="font-display text-[28px] leading-none text-on-surface">
-                              {p.code}
-                            </span>
+                            <PatientName
+                              id={row.patientId}
+                              code={p.code}
+                              className="font-display text-[28px] leading-none text-on-surface"
+                            />
                             <Badge tone={row.reason.tone}>
                               {row.reason.label}
                             </Badge>
@@ -254,9 +257,11 @@ export default async function InicioPage() {
                         className="flex items-center justify-between gap-gutter-sm border-t-[1.5px] border-surface-container py-2"
                       >
                         <span className="flex min-w-0 flex-col">
-                          <span className="font-display text-[22px] leading-none text-on-surface">
-                            {p.code}
-                          </span>
+                          <PatientName
+                            id={id}
+                            code={p.code}
+                            className="font-display text-[22px] leading-none text-on-surface"
+                          />
                           <span className="truncate text-label-sm font-normal text-on-surface-variant">
                             {p.condition_label}
                           </span>

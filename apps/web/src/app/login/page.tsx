@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { useState, type FormEvent } from 'react';
 import { AuthShell } from '@/components/AuthShell';
 import { Button, Input } from '@/components/ui';
+import { unlockNames } from '@/lib/nameSession';
 import { createClient, createRecoveryClient } from '@/lib/supabase/client';
 
 export default function LoginPage() {
@@ -32,15 +33,17 @@ export default function LoginPage() {
     const form = new FormData(e.currentTarget);
     setLoading(true);
     setError(null);
-    const { error } = await createClient().auth.signInWithPassword({
-      email: String(form.get('email')),
-      password: String(form.get('password')),
-    });
-    setLoading(false);
+    const supabase = createClient();
+    const password = String(form.get('password'));
+    const { data, error } = await supabase.auth.signInWithPassword({ email: String(form.get('email')), password });
     if (error) {
+      setLoading(false);
       setError('Correo o contraseña incorrectos.');
       return;
     }
+    // Abre los nombres cifrados con la misma contraseña. Si falla, se ingresa igual y el panel muestra los códigos.
+    await unlockNames(supabase, data.user.id, password).catch(() => undefined);
+    setLoading(false);
     router.push('/');
     router.refresh();
   }

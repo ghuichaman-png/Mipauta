@@ -3,27 +3,40 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState, type FormEvent } from 'react';
+import { useNames } from '@/components/names/NamesProvider';
 import { Button, buttonClasses, Card, Input } from '@/components/ui';
+import { NAME_MAX, nameError } from '@/lib/nameVault';
 import { createPatient } from './actions';
 
 export function NewPatientForm() {
   const router = useRouter();
+  const { status, saveName } = useNames();
   const [open, setOpen] = useState(false);
   const [pending, setPending] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
-  const [created, setCreated] = useState<{ id: string; code: string } | null>(null);
+  const [created, setCreated] = useState<{ id: string; code: string; name: string; nameFailed: boolean } | null>(null);
 
   async function onSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    const fd = new FormData(e.currentTarget);
+    const name = String(fd.get('patient_name') ?? '').trim();
+    fd.delete('patient_name'); // el nombre nunca va al servidor sin cifrar
+    const bad = nameError(name);
+    if (bad) {
+      setErrors({ patient_name: bad });
+      return;
+    }
     setPending(true);
     setErrors({});
-    const r = await createPatient(new FormData(e.currentTarget));
-    setPending(false);
+    const r = await createPatient(fd);
     if (!r.ok) {
+      setPending(false);
       setErrors(r.errors);
       return;
     }
-    setCreated({ id: r.id, code: r.code });
+    const nameFailed = name ? await saveName(r.id, name).then(() => false, () => true) : false;
+    setPending(false);
+    setCreated({ id: r.id, code: r.code, name, nameFailed });
     router.refresh();
   }
 
@@ -45,9 +58,14 @@ export function NewPatientForm() {
     <Card className="flex max-w-lg flex-col gap-gutter-md p-gutter-md">
       {created ? (
         <>
-          <p className="text-body-md text-on-surface-variant">Paciente creado con el código</p>
+          <p className="text-body-md text-on-surface-variant">{created.name && !created.nameFailed ? `${created.name} quedó con el código` : 'Paciente creado con el código'}</p>
           <p className="font-display text-mono-lg text-on-surface">{created.code}</p>
           <p className="text-body-md text-on-surface">Anota este código en la ficha clínica del paciente.</p>
+          {created.nameFailed && (
+            <p role="alert" className="text-body-md text-error-ink">
+              No se pudo guardar el nombre. Puedes agregarlo desde la ficha.
+            </p>
+          )}
           <div className="flex gap-gutter-sm">
             <Link
               href={`/pacientes/${created.id}`}
@@ -63,6 +81,17 @@ export function NewPatientForm() {
         </>
       ) : (
         <form onSubmit={onSubmit} className="flex flex-col gap-gutter-md">
+          {status === 'open' && (
+            <Input
+              label="Nombre e inicial (opcional)"
+              name="patient_name"
+              maxLength={NAME_MAX}
+              autoComplete="off"
+              placeholder="Oscar M."
+              hint="Se guarda cifrado y solo lo ves tú. Sin apellido completo ni RUT."
+              error={errors.patient_name}
+            />
+          )}
           <Input
             label="Zona o lesión"
             name="condition_label"
