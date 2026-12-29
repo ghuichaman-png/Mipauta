@@ -2,7 +2,7 @@
 import { PoseLandmarker, FilesetResolver } from 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.3.0/vision_bundle.mjs';
 const WASM = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.3.0/wasm';
 const MODEL = (w) => `https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_${w}/float16/1/pose_landmarker_${w}.task`;
-import { EXERCISES, MEASURES, MEASURE_LABEL, MEASURE_SEGMENTS, LM, RepTracker, Ema, pickSide, framing, phaseName } from './coach.js';
+import { EXERCISES, MEASURES, MEASURE_LABEL, MEASURE_SEGMENTS, LM, RepTracker, Ema, pickSide, framing, visibleEnough, phaseName } from './coach.js';
 
 {
   const $ = (id) => document.getElementById(id);
@@ -114,8 +114,9 @@ import { EXERCISES, MEASURES, MEASURE_LABEL, MEASURE_SEGMENTS, LM, RepTracker, E
     } catch {}
   }
   let cueTimer;
-  function cue(text, kind = 'bad', ms = 1600) {
+  function cue(text, kind = 'bad', ms = 1600, detail = '') {
     const c = $('cue'); c.textContent = text;
+    if (detail) { const d = document.createElement('small'); d.textContent = detail; c.append(d); }
     c.classList.toggle('good', kind === 'good'); c.classList.toggle('info', kind === 'info'); c.classList.add('on');
     clearTimeout(cueTimer); if (ms) cueTimer = setTimeout(() => c.classList.remove('on'), ms);
   }
@@ -154,7 +155,7 @@ import { EXERCISES, MEASURES, MEASURE_LABEL, MEASURE_SEGMENTS, LM, RepTracker, E
   let state = 'idle', tracker = null, sideNow = 'izq', wakeLock = null;
   const smooth = {};
   let frames = 0, fpsT = performance.now(), lastVideoTime = -1, lastTick = 0, phaseStart = 0, lastPhase = 'reposo';
-  let okSince = 0, lostSince = 0, lastFrameMsg = '', loopOn = false;
+  let okSince = 0, lostSince = 0, lastFrameMsg = '', loopOn = false, framingStart = 0;
 
   async function boot() {
     renderVoice(); onExercise();
@@ -181,12 +182,14 @@ import { EXERCISES, MEASURES, MEASURE_LABEL, MEASURE_SEGMENTS, LM, RepTracker, E
     $('count').textContent = '0';
     state = 'framing'; okSince = 0; lastFrameMsg = '';
     $('go').textContent = 'Terminar'; $('go').classList.add('stop');
-    cue('Ponte en posición', 'info', 0);
+    $('exName').hidden = true;
+    cue('Ponte en posición', 'info', 0, `${ex().vista}. Celular a la altura de la cadera, a 2 o 3 metros`);
+    framingStart = performance.now() / 1000;
     say(`${ex().nombre}. Ponte en posición`, { always: true });
   }
 
   function stop() {
-    state = 'idle';
+    state = 'idle'; $('force').hidden = true; $('exName').hidden = false;
     try { wakeLock?.release(); } catch {}
     $('go').textContent = 'Iniciar'; $('go').classList.remove('stop');
     $('phase').textContent = 'Listo'; hideCue();
@@ -210,11 +213,12 @@ import { EXERCISES, MEASURES, MEASURE_LABEL, MEASURE_SEGMENTS, LM, RepTracker, E
 
   function process(lms, t) {
     const e = ex();
-    if (!lms) { onFrame({ ok: false, msg: 'No te veo. Ponte frente a la cámara', box: null }, t); drawFrame(null); return; }
+    if (!lms) { onFrame({ ok: false, msg: 'No te veo', hint: 'Ponte frente a la cámara', box: null }, t, false); drawFrame(null); return; }
     sideNow = pref.lado === 'auto' ? pickSide(lms, e) : pref.lado;
     const fr = framing(lms, e, sideNow);
+    const trackable = visibleEnough(lms, e, sideNow, 0.35); // basta con ver la articulación principal
     const pts = toPx(lms);
-    onFrame(fr, t);
+    onFrame(fr, t, trackable);
     const m = {};
     for (const k of new Set([e.principal, ...e.limites.map((l) => l.medida)])) {
       smooth[k] ??= new Ema(0.5);
@@ -222,11 +226,11 @@ import { EXERCISES, MEASURES, MEASURE_LABEL, MEASURE_SEGMENTS, LM, RepTracker, E
     }
     if (Number.isFinite(m[e.principal])) $('angle').textContent = `${MEASURE_LABEL[e.principal]} ${Math.round(m[e.principal])}°`;
     let live = {};
-    if (state === 'running' && fr.ok) {
+    if (state === 'running' && trackable) {
       const evs = tracker.feed(t, m);
       live = tracker.liveFaults(m);
       for (const ev of evs) {
-        if (ev.tipo === 'limite') { cue(ev.limite.aviso); say(ev.limite.aviso, { gap: 6000 }); }
+        if (ev.tipo === 'limite') { cue(ev.limite.aviso, 'bad', 2200, ev.limite.detalle); say(ev.limite.aviso, { gap: 6000 }); }
         if (ev.tipo === 'rep') onRep(ev.rep);
       }
       if (tracker.phase !== lastPhase) { phaseStart = t; lastPhase = tracker.phase; }
@@ -241,28 +245,37 @@ import { EXERCISES, MEASURES, MEASURE_LABEL, MEASURE_SEGMENTS, LM, RepTracker, E
     drawFrame(pts, live, m, fr);
   }
 
-  // Encuadre: se avisa una vez cuando cambia, no en cada cuadro.
-  function onFrame(fr, t) {
+  // Encuadre: antes de partir pide ver todo; durante la serie basta con la articulación principal.
+  // Cada aviso se muestra y se dice una vez cuando cambia, no en cada cuadro.
+  function beginSet() {
+    state = 'running'; tracker.reset(); lastPhase = 'reposo'; $('force').hidden = true;
+    tick(988, 0.15); cue('¡Comienza!', 'good'); say('Comienza', { always: true });
+  }
+  $('force').onclick = () => { if (state === 'framing') beginSet(); };
+  function onFrame(fr, t, trackable) {
     if (state === 'idle') return;
-    if (fr.ok) {
-      lostSince = 0;
-      if (state === 'framing') {
+    if (state === 'framing') {
+      if (fr.ok) {
         okSince ||= t;
-        if (t - okSince > 1.2) {
-          state = 'running'; tracker.reset(); lastPhase = 'reposo';
-          tick(988, 0.15); cue('¡Comienza!', 'good'); say('Comienza', { always: true });
-        } else cue('Encuadre listo. Quédate quieto', 'good', 0);
-      } else if (lastFrameMsg) { hideCue(); }
-      lastFrameMsg = '';
+        if (t - okSince > 0.8) beginSet();
+        else if (lastFrameMsg !== 'ok') { lastFrameMsg = 'ok'; cue('Te veo bien. Quédate quieto', 'good', 0, fr.hint); }
+        return;
+      }
+      okSince = 0;
+      // Si tras 6 s no logra el encuadre completo pero sí se ve la articulación principal, ofrece partir igual.
+      $('force').hidden = !(trackable && t - framingStart > 6);
+      if (fr.msg !== lastFrameMsg) { lastFrameMsg = fr.msg; cue(fr.msg, 'info', 0, fr.hint); say(`${fr.msg}. ${fr.hint}`, { gap: 15000 }); }
       return;
     }
-    okSince = 0;
-    if (state === 'running') {
-      lostSince ||= t;
-      if (t - lostSince < 1.5) return; // pérdidas breves: no interrumpir
-      tracker.reset(); $('phase').textContent = 'Pausa';
+    // durante la serie
+    if (trackable) {
+      if (lostSince) { lostSince = 0; hideCue(); lastFrameMsg = ''; }
+      return;
     }
-    if (fr.msg !== lastFrameMsg) { lastFrameMsg = fr.msg; cue(fr.msg, 'info', 0); say(fr.msg, { gap: 15000 }); }
+    lostSince ||= t;
+    if (t - lostSince < 1.5) return; // pérdidas breves: no interrumpir
+    tracker.reset(); $('phase').textContent = 'Pausa';
+    if (lastFrameMsg !== 'lost') { lastFrameMsg = 'lost'; cue(fr.msg, 'info', 0, fr.hint); say(fr.msg, { gap: 15000 }); }
   }
 
   const NUM = ['cero', 'una', 'dos', 'tres', 'cuatro', 'cinco', 'seis', 'siete', 'ocho', 'nueve', 'diez', 'once', 'doce', 'trece', 'catorce', 'quince'];
@@ -270,7 +283,7 @@ import { EXERCISES, MEASURES, MEASURE_LABEL, MEASURE_SEGMENTS, LM, RepTracker, E
     $('count').textContent = String(rep.n);
     const first = rep.fallas[0];
     const n = NUM[rep.n] ?? String(rep.n);
-    if (first) { cue(first.aviso); say(pref.voz === 'todo' ? `${n}. ${first.aviso}` : first.aviso, { always: pref.voz === 'todo', gap: 8000 }); }
+    if (first) { cue(first.aviso, 'bad', 2400, first.detalle); say(pref.voz === 'todo' ? `${n}. ${first.aviso}` : first.aviso, { always: pref.voz === 'todo', gap: 8000 }); }
     else { cue(`Bien · ${rep.score}`, 'good', 900); if (pref.voz === 'todo') say(n, { always: true }); else tick(1320, 0.05); }
     RN?.postMessage(JSON.stringify({ tipo: 'rep', ejercicio: pref.ejercicio, rep }));
   }
@@ -294,6 +307,14 @@ import { EXERCISES, MEASURES, MEASURE_LABEL, MEASURE_SEGMENTS, LM, RepTracker, E
       ctx.setLineDash(fr.ok ? [] : [18, 12]); ctx.lineWidth = w * 0.7; ctx.strokeStyle = fr.ok ? '#14d07a' : '#ffffffaa';
       ctx.strokeRect(x0 * canvas.width, (fr.box.y0 - pad) * canvas.height, (x1 - x0) * canvas.width, (fr.box.y1 - fr.box.y0 + 2 * pad) * canvas.height);
       ctx.setLineDash([]);
+    }
+    if (fr?.parts && state !== 'running') {
+      for (const p of fr.parts) {
+        if (!p.l) continue;
+        const x = (mirror ? 1 - p.l.x : p.l.x) * canvas.width, y = Math.min(0.98, Math.max(0.02, p.l.y)) * canvas.height;
+        ctx.fillStyle = p.ok ? '#14d07a' : '#e5262b';
+        ctx.beginPath(); ctx.arc(x, y, w * 1.6, 0, Math.PI * 2); ctx.fill();
+      }
     }
     ctx.lineCap = 'round';
     ctx.lineWidth = w * 0.6; ctx.strokeStyle = 'rgba(255,255,255,.45)';
@@ -332,7 +353,7 @@ import { EXERCISES, MEASURES, MEASURE_LABEL, MEASURE_SEGMENTS, LM, RepTracker, E
       [`${exc ? 'Bajada' : 'Subida'} media`, `${s.idaProm} s`], [`${exc ? 'Subida' : 'Bajada'} media`, `${s.vueltaProm} s`], ['Pérdida de velocidad', `${s.perdidaSerie}%`],
     ].map(([k, v]) => `<div><span class="meta">${k}</span><b>${v}</b></div>`).join('');
     const head = ['Rep', 'Puntaje', 'Rango', 'Áng. mín–máx', exc ? 'Bajada' : 'Subida', 'Pausa', exc ? 'Subida' : 'Bajada', 'Vel. °/s', 'Pérdida', 'Correcciones'];
-    $('table').innerHTML = `<thead><tr>${head.map((h) => `<th>${h}</th>`).join('')}</tr></thead><tbody>${reps.map((r) => `<tr><td>${r.n}</td><td class="${r.score >= 80 ? 'good' : 'badt'}">${r.score}</td><td>${r.rangoPct}%</td><td>${r.angMin}–${r.angMax}°</td><td>${r.ida} s</td><td>${r.pausa} s</td><td>${r.vuelta} s</td><td>${r.velConc}</td><td>${r.perdidaVel}%</td><td class="f">${r.fallas.map((f) => f.aviso).join(', ') || '—'}</td></tr>`).join('')}</tbody>`;
+    $('table').innerHTML = `<thead><tr>${head.map((h) => `<th>${h}</th>`).join('')}</tr></thead><tbody>${reps.map((r) => `<tr><td>${r.n}</td><td class="${r.score >= 80 ? 'good' : 'badt'}">${r.score}</td><td>${r.rangoPct}%</td><td>${r.angMin}–${r.angMax}°</td><td>${r.ida} s</td><td>${r.pausa} s</td><td>${r.vuelta} s</td><td>${r.velConc}</td><td>${r.perdidaVel}%</td><td class="f">${r.fallas.map((f) => (f.detalle ? `${f.aviso} (${f.detalle})` : f.aviso)).join(', ') || '—'}</td></tr>`).join('')}</tbody>`;
     lastReport = { ejercicio: pref.ejercicio, nombre: e.nombre, fecha: new Date().toISOString(), lado: sideNow, resumen: s, reps, reglas: e };
     RN?.postMessage(JSON.stringify({ tipo: 'serie', ...lastReport }));
   }

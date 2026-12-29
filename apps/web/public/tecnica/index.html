@@ -28,6 +28,7 @@ button,select,input{font:inherit;color:inherit}
 #count{font-size:72px;font-weight:800;line-height:.9;text-shadow:0 2px 10px #000;padding:0 4px}
 .chip{padding:6px 12px;border-radius:999px;font-size:14px;font-weight:600}
 #cue{position:absolute;left:50%;top:38%;transform:translate(-50%,-50%);max-width:88%;text-align:center;font-size:26px;font-weight:800;padding:12px 20px;border-radius:18px;background:var(--bad);opacity:0;transition:opacity .2s;pointer-events:none}
+#cue small{display:block;font-size:16px;font-weight:600;opacity:.92;margin-top:4px}
 #cue.on{opacity:1}#cue.good{background:#0e8a52}#cue.info{background:var(--glass)}
 .row{display:flex;align-items:center;gap:12px}
 .tempo{padding:10px 14px;font-size:13px;color:#eee}
@@ -91,7 +92,7 @@ th:first-child,td:first-child,td.f{text-align:left}td.f{white-space:normal;min-w
 
   <div id="intro">
     <h1>Técnica en vivo</h1>
-    <p id="introText">Elige el ejercicio, apoya el celular y toca Iniciar. Cuando te vea completo, empieza solo.</p>
+    <p id="introText">Apoya el celular de pie, a la altura de la cadera y a 2 o 3 metros. Toca Iniciar: cuando te vea, empieza solo.</p>
     <p class="meta">El video no se graba ni sale del celular. Solo quedan las cifras de la serie.</p>
   </div>
 
@@ -102,6 +103,7 @@ th:first-child,td:first-child,td.f{text-align:left}td.f{white-space:normal;min-w
     </div>
     <div class="row">
       <button class="pillbtn" id="exName" aria-label="Cambiar ejercicio"></button>
+      <button class="pillbtn" id="force" hidden style="background:#fff;color:#16130f">Empezar igual</button>
       <button id="go">Iniciar</button>
     </div>
   </div>

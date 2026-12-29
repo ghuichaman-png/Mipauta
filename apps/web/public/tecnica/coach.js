@@ -57,7 +57,7 @@ export const EXERCISES = {
     reposo: 170, meta: 95, ida: 'excentrica',
     tempo: { ida: 2.0, vuelta: 1.0 },
     limites: [
-      { medida: 'tronco', max: 45, aviso: 'Pecho arriba' },
+      { medida: 'tronco', max: 45, aviso: 'Pecho arriba', detalle: 'Mantén el tronco más erguido al bajar' },
     ],
     msgRango: 'Baja un poco más',
   },
@@ -66,7 +66,7 @@ export const EXERCISES = {
     reposo: 95, meta: 165, ida: 'concentrica',
     tempo: { ida: 1.0, vuelta: 2.0 },
     limites: [
-      { medida: 'tronco', max: 50, aviso: 'Menos impulso con el tronco' },
+      { medida: 'tronco', max: 50, aviso: 'Menos impulso', detalle: 'Párate usando las piernas, sin lanzar el tronco' },
     ],
     msgRango: 'Párate completo',
   },
@@ -75,8 +75,8 @@ export const EXERCISES = {
     reposo: 155, meta: 55, ida: 'concentrica',
     tempo: { ida: 1.0, vuelta: 2.0 },
     limites: [
-      { medida: 'brazo', max: 20, aviso: 'Codo pegado al cuerpo' },
-      { medida: 'tronco', maxCambio: 8, aviso: 'No balancees el tronco' },
+      { medida: 'brazo', max: 20, aviso: 'Codo pegado', detalle: 'Deja el codo quieto al lado del cuerpo' },
+      { medida: 'tronco', maxCambio: 8, aviso: 'Sin balanceo', detalle: 'Mueve solo el antebrazo; el cuerpo quieto' },
     ],
     msgRango: 'Sube completo',
   },
@@ -85,8 +85,8 @@ export const EXERCISES = {
     reposo: 20, meta: 85, ida: 'concentrica',
     tempo: { ida: 1.5, vuelta: 2.0 },
     limites: [
-      { medida: 'codo', min: 145, aviso: 'Codo estirado' },
-      { medida: 'tronco', maxCambio: 10, aviso: 'No inclines el tronco' },
+      { medida: 'codo', min: 145, aviso: 'Codo estirado', detalle: 'Sube con el brazo casi recto' },
+      { medida: 'tronco', maxCambio: 10, aviso: 'Tronco quieto', detalle: 'No te inclines hacia el lado' },
     ],
     msgRango: 'Sube hasta la altura del hombro',
   },
@@ -111,31 +111,32 @@ export function visibleEnough(landmarks, ex, s, min = 0.5) {
   return true;
 }
 
-// Revisa si el cuerpo que el ejercicio necesita está completo y centrado en la imagen.
-// landmarks normalizados (0-1). Devuelve { ok, msg, box } con box en 0-1 para dibujar la guía.
+// Revisa si el cuerpo que el ejercicio necesita se ve en la imagen. Es tolerante a propósito:
+// solo bloquea si falta un punto o la persona se ve muy chica; el centrado es solo una sugerencia.
+// landmarks normalizados (0-1). Devuelve { ok, msg, hint, box, parts } (parts: cada punto y si se ve).
 export function framing(landmarks, ex, s) {
   const names = new Set();
   for (const m of [ex.principal, ...ex.limites.map((l) => l.medida)])
     for (const seg of MEASURE_SEGMENTS[m]) seg.forEach((n) => names.add(n));
-  const inside = (l) => l && (l.visibility ?? 0) >= 0.5 && l.x > 0.02 && l.x < 0.98 && l.y > 0.02 && l.y < 0.98;
-  const pts = [...names].map((n) => ({ n, l: landmarks[side(n, s)] }));
-  const missing = pts.filter((p) => !inside(p.l)).map((p) => p.n);
-  const vis = pts.filter((p) => inside(p.l)).map((p) => p.l);
+  const inside = (l) => l && (l.visibility ?? 0) >= 0.35 && l.x > 0.01 && l.x < 0.99 && l.y > 0.01 && l.y < 0.99;
+  const parts = [...names].map((n) => { const l = landmarks[side(n, s)]; return { n, l, ok: inside(l) }; });
+  const missing = parts.filter((p) => !p.ok).map((p) => p.n);
+  const vis = parts.filter((p) => p.ok).map((p) => p.l);
   const box = vis.length
     ? { x0: Math.min(...vis.map((l) => l.x)), x1: Math.max(...vis.map((l) => l.x)), y0: Math.min(...vis.map((l) => l.y)), y1: Math.max(...vis.map((l) => l.y)) }
     : null;
   if (missing.length) {
-    const abajo = missing.some((n) => n === 'tobillo' || n === 'rodilla');
-    const arriba = missing.some((n) => n === 'hombro' || n === 'muneca' || n === 'codo');
-    const msg = abajo && !arriba ? 'No veo tus piernas completas. Aléjate un poco'
-      : arriba && !abajo ? 'No veo tus brazos completos. Aléjate un poco'
-      : 'No te veo completo. Aléjate un poco';
-    return { ok: false, msg, box };
+    const pies = missing.includes('tobillo'), rodillas = missing.includes('rodilla');
+    const manos = missing.includes('muneca') || missing.includes('codo');
+    const fuera = parts.filter((p) => !p.ok && p.l && (p.l.y >= 0.99 || p.l.y <= 0.01 || p.l.x >= 0.99 || p.l.x <= 0.01));
+    const msg = pies || rodillas ? 'No veo tus pies' : manos ? 'No veo tus manos' : 'No te veo completo';
+    const hint = fuera.length ? 'Aléjate un paso o apunta el celular más abajo' : 'Ponte de lado y que nada te tape';
+    return { ok: false, msg, hint, box, parts };
   }
-  if (box.y1 - box.y0 < 0.3) return { ok: false, msg: 'Acércate un poco al celular', box };
+  if (box.y1 - box.y0 < 0.22) return { ok: false, msg: 'Te veo muy lejos', hint: 'Acércate un paso', box, parts };
   const cx = (box.x0 + box.x1) / 2;
-  if (cx < 0.25 || cx > 0.75) return { ok: false, msg: 'Muévete hacia el centro de la imagen', box };
-  return { ok: true, msg: 'Encuadre listo', box };
+  const hint = cx < 0.15 || cx > 0.85 ? 'Si puedes, ponte más al centro' : '';
+  return { ok: true, msg: 'Te veo bien', hint, box, parts };
 }
 
 // Suavizado exponencial simple
@@ -241,17 +242,17 @@ export class RepTracker {
     const velPico = conc === 'ida' ? r.velIdaMax : r.velVueltaMax;
     const fallas = [];
     let score = 100;
-    if (r.pMax < 1) { fallas.push({ tipo: 'rango', aviso: ex.msgRango }); score -= Math.round(40 * Math.min(1, (1 - r.pMax) / 0.5)); }
+    if (r.pMax < 1) { fallas.push({ tipo: 'rango', aviso: ex.msgRango, detalle: `Llegaste al ${Math.round(r.pMax * 100)}% del recorrido` }); score -= Math.round(40 * Math.min(1, (1 - r.pMax) / 0.5)); }
     for (const fase of ['ida', 'vuelta']) {
       const min = ex.tempo[fase];
       const dur = fase === 'ida' ? ida : vuelta;
       if (min && dur < min * 0.8) {
         const exc = (fase === 'ida') === (ex.ida === 'excentrica');
-        fallas.push({ tipo: 'tempo', fase, aviso: exc ? 'Más lento al bajar' : 'Sube más controlado' });
+        fallas.push({ tipo: 'tempo', fase, aviso: exc ? 'Más lento al bajar' : 'Sube más controlado', detalle: `Tardaste ${dur.toFixed(1)} s; la meta es ${min} s o más` });
         score -= 15;
       }
     }
-    for (const l of ex.limites) if (r.fallas.has(l.medida)) { fallas.push({ tipo: 'limite', medida: l.medida, aviso: l.aviso }); score -= 20; }
+    for (const l of ex.limites) if (r.fallas.has(l.medida)) { fallas.push({ tipo: 'limite', medida: l.medida, aviso: l.aviso, detalle: l.detalle }); score -= 20; }
     const rep = {
       n: this.reps.length + 1,
       score: Math.max(0, score),
