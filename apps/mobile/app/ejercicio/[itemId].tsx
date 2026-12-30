@@ -1,17 +1,17 @@
 import { MaterialIcons } from '@expo/vector-icons';
-import { formatDays, formatDose, itemsForDate, treatmentWeek, type Sensation } from '@app/shared';
+import { doseParts, formatDays, formatDose, itemsForDate, treatmentWeek } from '@app/shared';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 import { StatusBar } from 'expo-status-bar';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
-import { EvaScale } from '../../src/components/EvaScale';
 import { FigureDemo } from '../../src/components/FigureDemo';
+import { FinishSheet, type Feedback, type FinishStep } from '../../src/components/FinishSheet';
 import { HoldTimer } from '../../src/components/HoldTimer';
 import { MediaPlayer } from '../../src/components/MediaPlayer';
 import { PatientGate } from '../../src/components/PatientGate';
 import { SeriesCounter } from '../../src/components/SeriesCounter';
 import { Button, Screen, Text } from '../../src/components/ui';
-import { doseParts } from '@app/shared';
+import { missingSeries } from '../../src/lib/cierre';
 import { usePatient } from '../../src/lib/patientData';
 import type { Snapshot } from '../../src/lib/queries';
 import { figureKey, takeGuidedSeries } from '../../src/lib/tecnica';
@@ -28,7 +28,7 @@ function DetalleContent({ snap, itemId }: { snap: Snapshot; itemId: string }) {
   const { save } = usePatient();
   const item = snap.items.find((i) => i.id === itemId);
   const existing = snap.completions.find((c) => c.plan_item_id === itemId && c.session_date === snap.today);
-  const [pain, setPain] = useState<number | null>(existing?.pain ?? null);
+  const [step, setStep] = useState<FinishStep | null>(null);
   const [seriesDone, setSeriesDone] = useState(0);
   const [demo, setDemo] = useState<'figura' | 'video'>('figura');
   const [saving, setSaving] = useState(false);
@@ -61,20 +61,24 @@ function DetalleContent({ snap, itemId }: { snap: Snapshot; itemId: string }) {
   const trainer = snap.trainer ? snap.trainer : 'tu tratante';
   const steps = item.exercise.instructions ?? [];
 
-  async function complete() {
+  // La cámara guarda sus series aparte: cuentan igual que las marcadas a mano.
+  const done = Math.max(seriesDone, Math.min(sets, existing?.camera_metrics?.series.length ?? 0));
+  const missing = missingSeries(done, item.sets);
+  const recorded = existing?.status === 'hecho';
+  const answered = recorded && (existing.pain !== null || !!existing.sensations?.length || !!existing.note);
+  // Si antes marcó "No pude", el registro parte de cero.
+  const initial: Feedback = recorded
+    ? { pain: existing.pain, sensations: existing.sensations ?? [], note: existing.note ?? '' }
+    : { pain: null, sensations: [], note: '' };
+
+  async function record(status: 'hecho' | 'no_pude', v: Feedback, then: () => void) {
     if (lock.current) return;
     lock.current = true;
     setSaving(true);
     setError(null);
     try {
-      await save({
-        planItemId: item!.id,
-        status: 'hecho',
-        pain,
-        sensations: (existing?.sensations ?? []) as Sensation[],
-        note: existing?.note ?? '',
-      });
-      router.back();
+      await save({ planItemId: item!.id, status, ...v });
+      then();
     } catch {
       setError('No pudimos guardar tu registro. Revisa tu conexión e inténtalo de nuevo.');
     } finally {
@@ -83,11 +87,17 @@ function DetalleContent({ snap, itemId }: { snap: Snapshot; itemId: string }) {
     }
   }
 
+  // Queda hecho antes de preguntar: si cierra la app sin responder, el ejercicio ya cuenta.
+  const finish = () => (recorded ? setStep('cierre') : void record('hecho', initial, () => setStep('cierre')));
+  const open = (s: FinishStep) => { setError(null); setStep(s); };
+  const onEnd = () => { setError(null); if (!answered && missing) open('faltan'); else finish(); };
+  const close = () => { if (step === 'cierre') { setStep(null); router.back(); } else { setError(null); setStep(null); } };
+
   const dose = doseParts(item);
-  const serieLabel = item.sets ? `Serie ${Math.min(seriesDone + 1, item.sets)} de ${item.sets}` : undefined;
+  const serieLabel = item.sets ? `Serie ${Math.min(done + 1, item.sets)} de ${item.sets}` : undefined;
   const ink = c.onSignal;
   const figure = figureKey(item.exercise) !== null;
-  const goTecnica = (modo: 'guia' | 'camara') => router.push({ pathname: '/tecnica/[itemId]', params: { itemId: item.id, modo, serie: String(seriesDone + 1) } });
+  const goTecnica = (modo: 'guia' | 'camara') => router.push({ pathname: '/tecnica/[itemId]', params: { itemId: item.id, modo, serie: String(Math.min(done + 1, sets || 1)) } });
 
   return (
     <Screen scroll={false} padded={false} background={c.signal}>
@@ -139,7 +149,7 @@ function DetalleContent({ snap, itemId }: { snap: Snapshot; itemId: string }) {
           </View>
         ) : null}
 
-        {item.sets ? <SeriesCounter sets={item.sets} done={seriesDone} onToggle={setSeriesDone} /> : null}
+        {item.sets ? <SeriesCounter sets={item.sets} done={done} onToggle={setSeriesDone} /> : null}
         {item.hold_seconds ? <HoldTimer seconds={item.hold_seconds} /> : null}
 
         {steps.length > 0 || item.exercise.description || item.notes ? (
@@ -153,10 +163,9 @@ function DetalleContent({ snap, itemId }: { snap: Snapshot; itemId: string }) {
           </View>
         ) : null}
 
-        <EvaScale value={pain} onChange={setPain} disabled={saving || !scheduledToday} outline={c.ink} />
         <Text variant="labelMd" color={ink}>Detente si el dolor supera 5.</Text>
         {!scheduledToday ? <Text variant="bodyMd" color={ink}>Este ejercicio no está programado para hoy.</Text> : null}
-        {error ? (
+        {error && !step ? (
           <View style={[styles.error, { backgroundColor: c.ink }]} accessibilityRole="alert">
             <Text variant="bodyMd" color={c.onInk}>{error}</Text>
           </View>
@@ -166,12 +175,31 @@ function DetalleContent({ snap, itemId }: { snap: Snapshot; itemId: string }) {
       <View style={styles.footer}>
         <Button
           kind="dark"
-          label={existing?.status === 'hecho' ? 'Actualizar registro' : 'Terminar ejercicio'}
-          onPress={complete}
-          loading={saving}
+          label={answered ? 'Actualizar registro' : 'Terminar ejercicio'}
+          onPress={onEnd}
+          loading={saving && !step}
           disabled={!scheduledToday}
         />
+        {scheduledToday && !recorded ? (
+          <Pressable accessibilityRole="button" onPress={() => open('no_pude')} disabled={saving} style={styles.skip}>
+            <Text variant="labelLg" color={ink} style={{ textDecorationLine: 'underline' }}>No pude hacerlo</Text>
+          </Pressable>
+        ) : null}
       </View>
+
+      <FinishSheet
+        key={recorded ? 'hecho' : 'nuevo'}
+        step={step}
+        title={[item.exercise.title, item.sets && done ? `${done} de ${item.sets} series` : null].filter(Boolean).join(' · ')}
+        missing={missing}
+        initial={initial}
+        saving={saving}
+        error={error}
+        onFinish={finish}
+        onSave={(v) => void record('hecho', v, () => { setStep(null); router.back(); })}
+        onSkip={(v) => void record('no_pude', v, () => { setStep(null); router.back(); })}
+        onClose={close}
+      />
     </Screen>
   );
 }
@@ -186,5 +214,6 @@ const styles = StyleSheet.create({
   dose: { flexDirection: 'row', alignItems: 'flex-end', gap: 12 },
   notes: { gap: spacing.sm, borderTopWidth: 2, paddingTop: spacing.md },
   error: { borderRadius: radius.md, padding: spacing.sm },
-  footer: { padding: 12 },
+  footer: { paddingHorizontal: 12, paddingTop: 12, paddingBottom: 4 },
+  skip: { minHeight: TOUCH, alignItems: 'center', justifyContent: 'center' },
 });

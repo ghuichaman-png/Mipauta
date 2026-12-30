@@ -1,6 +1,5 @@
-import { currentStreak, itemsForDate, treatmentWeek, type Sensation } from '@app/shared';
+import { currentStreak, itemsForDate, treatmentWeek } from '@app/shared';
 import { useRouter } from 'expo-router';
-import { useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { ExerciseCard, type CardState } from '../../src/components/ExerciseCard';
 import { PatientGate } from '../../src/components/PatientGate';
@@ -20,39 +19,15 @@ export default function Hoy() {
 }
 
 
-
 function HoyContent({ snap, refreshing, reload }: { snap: Snapshot; refreshing: boolean; reload: () => Promise<void> }) {
   const router = useRouter();
-  const { save } = usePatient();
-  const [savingId, setSavingId] = useState<string | null>(null);
-  const lock = useRef(false); // evita doble toque
-  const [error, setError] = useState<string | null>(null);
 
   const todayItems = itemsForDate(snap.items, snap.today);
   const byItem = new Map(snap.completions.filter((c) => c.session_date === snap.today).map((c) => [c.plan_item_id, c]));
   const doneCount = todayItems.filter((i) => byItem.get(i.id)?.status === 'hecho').length;
-    const streak = currentStreak(snap.items, snap.completions.map(toShared), snap.today, snap.plan.start_date);
+  const streak = currentStreak(snap.items, snap.completions.map(toShared), snap.today, snap.plan.start_date);
   const week = treatmentWeek(snap.plan.start_date, snap.today) ?? 1;
   const nextId = todayItems.find((i) => !byItem.has(i.id))?.id;
-
-  async function record(
-    itemId: string,
-    status: 'hecho' | 'no_pude',
-    v: { pain: number | null; sensations: Sensation[]; note: string },
-  ) {
-    if (lock.current) return;
-    lock.current = true;
-    setSavingId(itemId);
-    setError(null);
-    try {
-      await save({ planItemId: itemId, status, pain: v.pain, sensations: v.sensations, note: v.note });
-    } catch {
-      setError('No pudimos guardar tu registro. Revisa tu conexión e inténtalo de nuevo.');
-    } finally {
-      lock.current = false;
-      setSavingId(null);
-    }
-  }
 
   const { c } = useTheme();
   const allDone = todayItems.length > 0 && doneCount === todayItems.length;
@@ -81,12 +56,6 @@ function HoyContent({ snap, refreshing, reload }: { snap: Snapshot; refreshing: 
         ) : null}
       </View>
 
-      {error ? (
-        <View style={styles.pad}>
-          <Text variant="bodyMd" color={c.hotText} accessibilityRole="alert">{error}</Text>
-        </View>
-      ) : null}
-
       {todayItems.length === 0 ? (
         <View style={styles.pad}>
           <Card>
@@ -104,10 +73,7 @@ function HoyContent({ snap, refreshing, reload }: { snap: Snapshot; refreshing: 
               item={item}
               state={state}
               completion={comp}
-              saving={savingId === item.id}
               onOpen={() => router.push({ pathname: '/ejercicio/[itemId]', params: { itemId: item.id } })}
-              onSave={(v) => void record(item.id, 'hecho', v)}
-              onSkip={(v) => void record(item.id, 'no_pude', v)}
             />
           );
         })
