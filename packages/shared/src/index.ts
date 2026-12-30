@@ -9,3 +9,4 @@ export * from './patientProgress';
 export * from './clinical';
 export * from './figures';
 export * from './dose';
+export * from './rulesParam';

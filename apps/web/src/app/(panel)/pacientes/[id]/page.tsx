@@ -65,7 +65,7 @@ export default async function PacienteFichaPage({
   if (current) {
     const [{ data: itemRows }, { data: exRows }] = await Promise.all([
       supabase.from('plan_items').select('*').eq('plan_id', current.id).order('position'),
-      supabase.from('exercises').select('id, title, body_region, media_type, media_url, active, default_sets, default_reps, hold_seconds').order('title'),
+      supabase.from('exercises').select('id, title, body_region, media_type, media_url, active, dose_type, default_sets, default_reps, default_duration_seconds, hold_seconds').order('title'),
     ]);
     items = (itemRows ?? []) as PlanItemRow[];
     exercises = (exRows ?? []) as ExerciseOption[];

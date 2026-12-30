@@ -1,0 +1,713 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MiPauta · Crear ejercicio (propuesta)</title>
+<meta name="claude:search" content="Prototipo navegable del formulario para crear un ejercicio en el panel web de MiPauta. Se llena el nombre, la zona, el tipo de dosis, el video, las indicaciones y la revisión con cámara, con una figura animada que hace la repetición y una vista de cómo lo verá el paciente en su celular. Tiene modo de una página, modo por pasos y una vista del formulario actual para comparar.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700&family=Big+Shoulders+Display:wght@700;800;900&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#f3f5f9,#0b1022);--card:light-dark(#fff,#1e2a4e);--soft:light-dark(#f3f5f9,#34426e);--cont:light-dark(#e6eaf2,#34426e);
+--ink:light-dark(#131b34,#fff);--mute:light-dark(#5b6581,#b4bdd4);--line:light-dark(#d6dce7,#34426e);
+--sig:#ff5b1f;--sigsoft:light-dark(#ffe3d6,#5a2a18);--ok:light-dark(#0a7f4c,#4fe0a0);--okbg:light-dark(#d3f5e4,#0b5a3a);
+--err:light-dark(#b3151d,#ff8a8f);--errbg:light-dark(#fde0e1,#5c1418);--warnbg:light-dark(#fff1c9,#5a4400);--warn:light-dark(#6b4c00,#ffd76a);
+--btn:light-dark(#131b34,#fff);--onbtn:light-dark(#fff,#131b34)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Archivo,system-ui,sans-serif;overflow-x:clip}
+h1,h2,.big{font-family:"Big Shoulders Display",Impact,sans-serif;font-weight:900;line-height:1.05;margin:0}
+h1{font-size:clamp(34px,5vw,48px)}h2{font-size:26px}
+h3{font-size:17px;margin:0;font-weight:700}
+p{margin:0}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--sig);outline-offset:2px}
+.wrap{max-width:1240px;margin:0 auto;padding:20px 16px 120px}
+.top{display:flex;flex-wrap:wrap;gap:16px;align-items:flex-end;justify-content:space-between;margin-bottom:18px}
+.top p{color:var(--mute);max-width:62ch}
+.tabs{display:flex;flex-wrap:wrap;gap:6px;background:var(--cont);padding:5px;border-radius:14px}
+.tabs button{border:0;background:transparent;padding:10px 14px;border-radius:10px;font-weight:600;min-height:44px}
+.tabs button[aria-pressed=true]{background:var(--card);box-shadow:0 1px 3px #0002}
+.tabs button:disabled{opacity:.4;cursor:not-allowed}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:24px;align-items:start}
+@media(max-width:980px){.grid{grid-template-columns:minmax(0,1fr)}.side{position:static!important}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:22px}
+.sec{display:flex;flex-direction:column;gap:16px}
+.sec+.sec{margin-top:18px}
+.sechead{display:flex;gap:12px;align-items:center}
+.num{flex:none;width:34px;height:34px;border-radius:50%;background:var(--btn);color:var(--onbtn);display:grid;place-items:center;font-family:"Big Shoulders Display";font-weight:900;font-size:20px}
+.sechead .done{background:var(--ok);color:#fff}
+.sechead p{color:var(--mute);font-size:14px}
+label.f{display:flex;flex-direction:column;gap:6px;font-weight:600;font-size:14px}
+label.f small,.hint{font-weight:400;color:var(--mute);font-size:13px}
+input[type=text],input[type=number],input[type=url],textarea,select{width:100%;border:1.5px solid var(--line);background:var(--card);border-radius:12px;padding:11px 12px;font-size:16px;min-height:46px}
+textarea{resize:vertical;min-height:80px}
+input:focus,textarea:focus,select:focus{border-color:var(--ink);outline:none}
+.row{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(130px,1fr))}
+.row2{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(220px,1fr))}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{border:1.5px solid var(--line);background:var(--card);border-radius:999px;padding:9px 14px;font-weight:600;font-size:14px;min-height:44px}
+.chip[aria-pressed=true]{background:var(--btn);color:var(--onbtn);border-color:var(--btn)}
+.types{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}
+.type{border:1.5px solid var(--line);background:var(--card);border-radius:16px;padding:14px;text-align:left;display:flex;flex-direction:column;gap:4px;min-height:96px}
+.type b{font-size:16px}.type span{font-size:13px;color:var(--mute)}
+.type[aria-pressed=true]{border-color:var(--sig);background:var(--sigsoft);box-shadow:inset 0 0 0 1px var(--sig)}
+.err{color:var(--err);font-size:13px;font-weight:600}
+.count{font-weight:400;color:var(--mute);font-size:12px;margin-left:auto}
+.lab{display:flex;align-items:baseline;gap:8px}
+.drop{border:2px dashed var(--line);border-radius:16px;padding:18px;display:flex;gap:16px;align-items:center;flex-wrap:wrap}
+.drop .pv{width:160px;aspect-ratio:4/3;border-radius:12px;background:var(--cont);display:grid;place-items:center;overflow:hidden;color:var(--mute);font-size:13px;text-align:center}
+.drop .pv img,.drop .pv video{width:100%;height:100%;object-fit:cover}
+.btn{border:0;background:var(--btn);color:var(--onbtn);border-radius:14px;padding:12px 18px;font-weight:700;min-height:46px}
+.btn.sec2{background:transparent;color:var(--ink);border:1.5px solid var(--line)}
+.btn.sig{background:var(--sig);color:#131b34}
+.btn.ghost{background:transparent;color:var(--ink)}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.steps{display:flex;flex-direction:column;gap:8px;margin:0;padding:0;list-style:none}
+.steps li{display:grid;grid-template-columns:30px minmax(0,1fr) auto;gap:8px;align-items:center}
+.steps li .n{font-family:"Big Shoulders Display";font-weight:900;font-size:24px;text-align:center}
+.steps li .act{display:flex;gap:2px}
+.ic{border:0;background:transparent;width:40px;height:40px;border-radius:10px;font-size:18px;color:var(--mute)}
+.ic:hover{background:var(--cont);color:var(--ink)}
+.switch{display:flex;align-items:center;gap:12px;border:1.5px solid var(--line);border-radius:16px;padding:14px;background:var(--card);text-align:left;width:100%}
+.switch .t{width:52px;height:30px;border-radius:99px;background:var(--line);position:relative;flex:none;transition:.2s}
+.switch .t::after{content:"";position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:#fff;transition:.2s;box-shadow:0 1px 2px #0004}
+.switch[aria-checked=true] .t{background:var(--sig)}.switch[aria-checked=true] .t::after{left:25px}
+.switch div{display:flex;flex-direction:column}.switch small{color:var(--mute)}
+.moves{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.move{border:1.5px solid var(--line);background:var(--card);border-radius:16px;padding:10px;display:flex;flex-direction:column;gap:2px;align-items:center;text-align:center}
+.move svg{width:84px;height:84px}
+.move b{font-size:14px}.move span{font-size:12px;color:var(--mute)}
+.move[aria-pressed=true]{border-color:var(--sig);background:var(--sigsoft);box-shadow:inset 0 0 0 1px var(--sig)}
+.cam{display:grid;grid-template-columns:minmax(0,1fr) 260px;gap:18px;align-items:start}
+@media(max-width:720px){.cam{grid-template-columns:minmax(0,1fr)}}
+.stage{background:#131b34;border-radius:18px;padding:12px;color:#fff;display:flex;flex-direction:column;gap:8px;position:sticky;top:12px}
+.stage svg{width:100%;height:auto;display:block}
+.stage .ph{display:flex;justify-content:space-between;align-items:baseline}
+.stage .ph b{font-family:"Big Shoulders Display";font-size:30px;font-weight:900}
+.stage .ph span{font-size:13px;opacity:.75}
+.stage .note{font-size:12px;opacity:.7}
+.lim{border:1.5px solid var(--line);border-radius:14px;padding:12px;display:grid;gap:10px}
+.lim.off{opacity:.55}
+.lim .h{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.lim .h b{flex:1}
+.mini{width:auto;min-height:40px;padding:8px 10px}
+.tog{border:1.5px solid var(--line);background:var(--card);border-radius:99px;padding:6px 12px;font-weight:600;font-size:13px;min-height:40px}
+.tog[aria-pressed=true]{background:var(--okbg);color:var(--ok);border-color:transparent}
+.box{border-radius:14px;padding:12px 14px;font-size:14px}
+.box.warn{background:var(--warnbg);color:var(--warn)}
+.box.info{background:var(--cont)}
+.side{position:sticky;top:12px;display:flex;flex-direction:column;gap:12px}
+.phone{width:320px;max-width:100%;margin:0 auto;border-radius:38px;background:#131b34;padding:10px;box-shadow:0 10px 30px #0003}
+.scr{border-radius:30px;overflow:hidden;background:#ff5b1f;color:#131b34;height:620px;overflow-y:auto;scrollbar-width:none}
+.scr.light{background:#f3f5f9}
+.pt{padding:16px 16px 24px;display:flex;flex-direction:column;gap:12px}
+.pnav{display:flex;justify-content:space-between;align-items:center;font-weight:700;font-size:13px}
+.pill{background:#131b34;color:#fff;border-radius:99px;padding:4px 10px;font-size:11px}
+.media{aspect-ratio:4/3;border-radius:18px;background:#131b34;display:grid;place-items:center;color:#fff;overflow:hidden;position:relative}
+.media img,.media video{width:100%;height:100%;object-fit:cover}
+.media .lb{position:absolute;left:10px;bottom:10px;background:#fff;color:#131b34;font-size:11px;font-weight:700;border-radius:99px;padding:3px 9px}
+.pdose{display:flex;align-items:flex-end;gap:8px}
+.pdose .big{font-size:64px;line-height:.9}
+.pdose small{font-weight:700;font-size:13px;padding-bottom:8px}
+.pnotes{border-top:2px solid #131b34;padding-top:10px;display:flex;flex-direction:column;gap:6px;font-size:14px}
+.pbtn{border:2px solid #131b34;border-radius:14px;padding:12px;text-align:center;font-weight:700;font-size:14px;background:transparent}
+.pcard{background:#fff;border-radius:18px;padding:12px;display:flex;gap:10px;align-items:center;border:1px solid #d6dce7}
+.pcard .th{width:64px;height:48px;border-radius:10px;background:#131b34;flex:none;overflow:hidden}
+.pcard .th img{width:100%;height:100%;object-fit:cover}
+.pcard div{display:flex;flex-direction:column}
+.pcard small{color:#5b6581;font-size:12px}
+.pcard .cm{margin-left:auto;font-size:18px}
+.bar{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);padding:12px 16px;z-index:5}
+.bar .in{max-width:1240px;margin:0 auto;display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.bar .msg{flex:1;font-size:14px;color:var(--mute)}
+.stepper{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px}
+.stepper button{flex:1 1 120px;border:0;border-radius:12px;padding:10px;background:var(--cont);font-weight:600;font-size:14px;text-align:left;min-height:44px}
+.stepper button[aria-current=step]{background:var(--btn);color:var(--onbtn)}
+.stepper button.ok::before{content:"✓ ";color:var(--ok)}
+.stepper button[aria-current=step].ok::before{color:#4fe0a0}
+.old .q{position:relative}
+.mark{position:absolute;right:-8px;top:-8px;width:26px;height:26px;border-radius:50%;background:#e3262f;color:#fff;font-weight:800;font-size:13px;display:grid;place-items:center}
+.probs{display:flex;flex-direction:column;gap:10px;margin:0;padding:0;list-style:none}
+.probs li{display:grid;grid-template-columns:26px minmax(0,1fr);gap:10px;font-size:15px}
+.probs li span{width:26px;height:26px;border-radius:50%;background:#e3262f;color:#fff;font-weight:800;font-size:13px;display:grid;place-items:center}
+.toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:#131b34;color:#fff;padding:12px 16px;border-radius:12px;font-size:14px;max-width:90vw;z-index:9;display:none}
+.sample{font-size:12px;color:var(--mute)}
+.seg{display:flex;background:#131b34;border-radius:99px;padding:3px;gap:2px;align-self:flex-start}
+.seg button{border:0;background:transparent;color:#fff;font-weight:700;font-size:12px;padding:6px 12px;border-radius:99px;min-height:32px}
+.seg button[aria-pressed=true]{background:#fff;color:#131b34}
+.demo{background:#131b34;border-radius:18px;color:#fff;padding:8px 10px 10px;display:flex;flex-direction:column;gap:2px}
+.demo svg{width:100%;height:auto;display:block}
+.demo .w{display:flex;justify-content:space-between;align-items:baseline}
+.demo .w b{font-family:"Big Shoulders Display";font-weight:900;font-size:28px}
+.demo .w span{font-size:12px;opacity:.8}
+.full{background:#0b1022;color:#fff;height:100%;display:flex;flex-direction:column;padding:14px;gap:10px;position:relative}
+.full .bigw{font-family:"Big Shoulders Display";font-weight:900;font-size:64px;line-height:.9;text-align:center}
+.full .cnt{text-align:center;font-size:14px;opacity:.85}
+.camv{background:radial-gradient(circle at 40% 35%,#4a4f5e,#1d2130 70%);}
+.gcard{position:absolute;top:44px;right:12px;width:112px;background:#0b1022cc;border:1px solid #ffffff33;border-radius:14px;padding:6px;text-align:center}
+.gcard b{font-family:"Big Shoulders Display";font-weight:900;font-size:22px;display:block;line-height:1}
+.gcard span{font-size:11px;opacity:.8}
+.vid{border:2px solid var(--sig);background:var(--sigsoft);border-radius:20px;padding:18px;margin-bottom:18px;display:flex;flex-direction:column;gap:12px}
+.vid .r{display:flex;gap:14px;align-items:center;flex-wrap:wrap}
+.vid h2{font-size:24px}
+.prog{display:flex;flex-direction:column;gap:6px;font-size:14px}
+.prog span::before{content:"○ ";}.prog span.ok::before{content:"✓ ";color:var(--ok);font-weight:800}.prog span.run::before{content:"◌ ";color:var(--sig)}
+.sug{display:inline-block;background:var(--sig);color:#131b34;font-size:11px;font-weight:700;border-radius:99px;padding:1px 8px;margin-left:6px;vertical-align:middle}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <div>
+      <h1>Crear ejercicio</h1>
+      <p>Propuesta para el panel de MiPauta. Todo se puede tocar: lo que llenas a la izquierda aparece en el celular del paciente a la derecha.</p>
+    </div>
+    <div class="tabs" role="group" aria-label="Versión">
+      <button data-mode="una" aria-pressed="true">A · Una página</button>
+      <button data-mode="pasos" aria-pressed="false">B · Por pasos</button>
+      <button data-mode="hoy" aria-pressed="false">Cómo es hoy</button>
+    </div>
+  </div>
+
+  <div id="viewNew" class="grid">
+    <main>
+      <nav class="stepper" id="stepper" hidden></nav>
+      <div id="vid"></div>
+      <div id="form" class="card"></div>
+      <div id="stepNav" style="display:none;gap:10px;justify-content:space-between;margin-top:14px">
+        <button class="btn sec2" id="prev">Atrás</button>
+        <button class="btn" id="next">Siguiente</button>
+      </div>
+    </main>
+    <aside class="side">
+      <div class="tabs" role="group" aria-label="Pantalla del paciente" style="align-self:center">
+        <button data-ph="ej" aria-pressed="true">Ejercicio</button>
+        <button data-ph="guia" aria-pressed="false">Con figura</button>
+        <button data-ph="cam" aria-pressed="false">Con cámara</button>
+        <button data-ph="lista" aria-pressed="false">Mi rutina</button>
+      </div>
+      <div class="phone"><div class="scr" id="scr"></div></div>
+      <p class="sample" style="text-align:center">Así lo ve el paciente. Datos de ejemplo.</p>
+    </aside>
+  </div>
+
+  <div id="viewOld" hidden>
+    <div class="grid">
+      <div class="card old" id="oldForm"></div>
+      <div class="card">
+        <h2 style="margin-bottom:12px">Lo que cambia</h2>
+        <ol class="probs" id="probs"></ol>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="bar" id="bar"><div class="in">
+  <p class="msg" id="barMsg"></p>
+  <button class="btn ghost" id="cancel">Cancelar</button>
+  <button class="btn sig" id="save">Crear ejercicio</button>
+</div></div>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+{
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+const ZONES = ['Rodilla', 'Hombro', 'Lumbar', 'Cervical', 'Cadera', 'Tobillo', 'Codo', 'Muñeca/Mano', 'Otro'];
+const LABEL = { rodilla: 'Rodilla', cadera: 'Cadera', codo: 'Codo', abduccionHombro: 'Hombro (abducción)', tronco: 'Inclinación del tronco', brazo: 'Brazo respecto de la vertical' };
+// Plantillas = las reglas que hoy están fijas en coach.js (EXERCISES). El tratante parte de una y la ajusta.
+const MOVES = {
+  sentadilla: { nombre: 'Sentadilla', zona: 'Rodilla', vista: 'De lado, cuerpo entero', principal: 'rodilla', reposo: 170, meta: 95, ida: 'excentrica', troncoTibia: 1, tempo: { ida: 2, vuelta: 1, pausa: 0 },
+    limites: [{ medida: 'tronco', tipo: 'max', valor: 45, aviso: 'Pecho arriba', detalle: 'Mantén el tronco más erguido al bajar', on: true }], msgRango: 'Baja un poco más' },
+  sentarsePararse: { nombre: 'Sentarse y pararse de una silla', zona: 'Rodilla', vista: 'De lado, cuerpo entero', principal: 'rodilla', reposo: 95, meta: 165, ida: 'concentrica', troncoTibia: 1, tempo: { ida: 1, vuelta: 2, pausa: 0 },
+    limites: [{ medida: 'tronco', tipo: 'max', valor: 50, aviso: 'Menos impulso', detalle: 'Párate usando las piernas, sin lanzar el tronco', on: true }], msgRango: 'Párate completo' },
+  curl: { nombre: 'Curl de bíceps', zona: 'Codo', vista: 'De lado, de la cadera hacia arriba', principal: 'codo', reposo: 155, meta: 55, ida: 'concentrica', tempo: { ida: 1, vuelta: 2, pausa: 0 },
+    limites: [{ medida: 'brazo', tipo: 'max', valor: 20, aviso: 'Codo pegado', detalle: 'Deja el codo quieto al lado del cuerpo', on: true },
+      { medida: 'tronco', tipo: 'maxCambio', valor: 8, aviso: 'Sin balanceo', detalle: 'Mueve solo el antebrazo; el cuerpo quieto', on: true }], msgRango: 'Sube completo' },
+  abduccion: { nombre: 'Elevación lateral de hombro', zona: 'Hombro', vista: 'De frente, de la cadera hacia arriba', principal: 'abduccionHombro', reposo: 20, meta: 85, ida: 'concentrica', tempo: { ida: 1.5, vuelta: 2, pausa: 0 },
+    limites: [{ medida: 'codo', tipo: 'min', valor: 145, aviso: 'Codo estirado', detalle: 'Sube con el brazo casi recto', on: true },
+      { medida: 'tronco', tipo: 'maxCambio', valor: 10, aviso: 'Tronco quieto', detalle: 'No te inclines hacia el lado', on: true }], msgRango: 'Sube hasta la altura del hombro' },
+};
+const KIND = { max: 'no más de', min: 'no menos de', maxCambio: 'que no cambie más de' };
+const clone = (o) => JSON.parse(JSON.stringify(o));
+
+const SAMPLE = {
+  title: 'Sentadilla a silla', zona: 'Rodilla', fase: 'Fase 2', tipo: 'reps', sets: 3, reps: 10, pausa: 0, dur: 30, hold: 20,
+  media: 'link', url: 'https://youtu.be/ejemplo', file: null, fileKind: null,
+  hint: 'Baja lento, sube con fuerza', pasos: ['Párate frente a una silla con los pies al ancho de caderas', 'Baja lento hasta rozar la silla', 'Sube empujando el piso con los talones'],
+  desc: 'Si te duele la rodilla sobre 5, baja menos.',
+  camOn: true, move: 'sentadilla', rules: clone(MOVES.sentadilla),
+  figOn: true, fromVideo: false, sug: [], revisado: false, vidState: 'idle', vidSrc: 'propio',
+};
+let S = clone(SAMPLE), mode = 'una', step = 0, phone = 'ej', fileURL = null, demoTab = 'fig';
+
+const SECTIONS = [
+  { id: 'basico', name: 'Lo básico' },
+  { id: 'dosis', name: 'Dosis' },
+  { id: 'medio', name: 'Video o imagen' },
+  { id: 'indic', name: 'Indicaciones' },
+  { id: 'camara', name: 'Figura y cámara' },
+];
+
+// ---------- Validación ----------
+function problems() {
+  const p = {};
+  if ((S.title || '').trim().length < 3) p.title = 'Escribe un nombre de al menos 3 letras.';
+  if (!S.zona) p.zona = 'Elige una zona.';
+  const n = (v, lo, hi) => Number.isInteger(+v) && +v >= lo && +v <= hi;
+  if (S.sets !== '' && !n(S.sets, 1, 50)) p.sets = 'Entre 1 y 50.';
+  if (S.tipo === 'reps' && S.reps !== '' && !n(S.reps, 1, 50)) p.reps = 'Entre 1 y 50.';
+  if (S.tipo === 'tiempo' && !n(S.dur, 5, 3600)) p.dur = 'Entre 5 y 3600 s.';
+  if (S.tipo === 'sostener' && !n(S.hold, 1, 300)) p.hold = 'Entre 1 y 300 s.';
+  if (S.media === 'link' && !/^https:\/\/(www\.)?(youtu\.be|youtube\.com|drive\.google\.com)\//.test(S.url || '')) p.url = 'Usa un link https de YouTube o Google Drive.';
+  if (S.media !== 'link' && !S.file) p.file = 'Sube un archivo (puedes crear el ejercicio y subirlo después).';
+  if (S.pasos.length > 10) p.pasos = 'Máximo 10 pasos.';
+  if (S.fromVideo && !S.revisado) p.revisado = 'Marca que revisaste las indicaciones.';
+  if (hasFig()) {
+    const r = S.rules;
+    if (Math.abs(r.meta - r.reposo) < 15) p.rango = 'El inicio y la meta deben separarse al menos 15°.';
+    if (!(r.tempo.ida > 0 && r.tempo.vuelta > 0)) p.tempo = 'Los tiempos deben ser mayores que 0.';
+    if (hasCam()) r.limites.forEach((l, i) => { if (l.on && !(l.aviso || '').trim()) p['lim' + i] = 'Escribe el aviso corto.'; });
+  }
+  return p;
+}
+const secOk = (id, p) => ({
+  basico: !p.title && !p.zona, dosis: !p.sets && !p.reps && !p.dur && !p.hold, medio: !p.url, indic: !p.pasos && !p.revisado,
+  camara: !p.rango && !p.tempo && !Object.keys(p).some((k) => k.startsWith('lim')),
+}[id]);
+
+// ---------- Secciones ----------
+const sg = (k) => (S.sug.includes(k) ? '<span class="sug">Sugerido</span>' : '');
+const errH = (p, k) => (p[k] ? `<span class="err">${esc(p[k])}</span>` : '');
+function head(i, sec, sub, p) {
+  return `<div class="sechead"><span class="num ${secOk(sec.id, p) ? 'done' : ''}">${secOk(sec.id, p) ? '✓' : i + 1}</span><div><h2>${sec.name}</h2><p>${sub}</p></div></div>`;
+}
+function sBasico(p) {
+  return `<label class="f"><span>Nombre del ejercicio ${sg('title')}</span><input type="text" id="title" maxlength="80" value="${esc(S.title)}" placeholder="Sentadilla a silla">${errH(p, 'title')}</label>
+  <div class="f" style="display:flex;flex-direction:column;gap:6px"><b style="font-size:14px">Zona corporal ${sg('zona')}</b>
+    <div class="chips" id="zonas">${ZONES.map((z) => `<button class="chip" data-z="${esc(z)}" aria-pressed="${S.zona === z}">${esc(z)}</button>`).join('')}</div>${errH(p, 'zona')}</div>
+  <label class="f">Fase <small>Opcional. Sirve para filtrar la biblioteca.</small><input type="text" id="fase" maxlength="30" value="${esc(S.fase)}" placeholder="Fase 2"></label>`;
+}
+const TYPES = [
+  ['reps', 'Repeticiones', 'Series × repeticiones. Ej.: 3×10'],
+  ['tiempo', 'Por tiempo', 'Series × segundos haciendo el movimiento. Ej.: 3×30 s'],
+  ['sostener', 'Sostener', 'Isométrico: series × segundos quieto. Ej.: 4×20 s'],
+];
+function sDosis(p) {
+  const f = (id, lab, v, hint, err) => `<label class="f">${lab}${hint ? ` <small>${hint}</small>` : ''}<input type="number" inputmode="numeric" id="${id}" value="${esc(v)}">${errH(p, err || id)}</label>`;
+  let fields = f('sets', 'Series', S.sets);
+  if (S.tipo === 'reps') fields += f('reps', 'Repeticiones', S.reps) + f('pausa', 'Pausa en cada repetición (s)', S.pausa, 'Opcional. Ej.: 3 s arriba.');
+  if (S.tipo === 'tiempo') fields += f('dur', 'Segundos por serie', S.dur);
+  if (S.tipo === 'sostener') fields += f('hold', 'Segundos que sostiene', S.hold);
+  return `${S.sug.includes('tipo') ? '<p class="hint">Tipo y dosis sugeridos por el video ' + sg('tipo') + '. La dosis final la decide el tratante.</p>' : ''}<div class="types" id="tipos">${TYPES.map(([k, t, d]) => `<button class="type" data-t="${k}" aria-pressed="${S.tipo === k}"><b>${t}</b><span>${d}</span></button>`).join('')}</div>
+  <div class="row">${fields}</div>
+  <p class="hint">Es la dosis que se propone al agregarlo a una pauta. En cada paciente se puede cambiar.</p>`;
+}
+function sMedio(p) {
+  const opts = [['link', 'Link de YouTube o Drive'], ['video', 'Subir video'], ['imagen', 'Imagen']];
+  let body;
+  if (S.media === 'link') body = `<label class="f">Link <input type="url" id="url" value="${esc(S.url)}" placeholder="https://youtu.be/...">${errH(p, 'url')}<small>El paciente lo ve dentro de la app.</small></label>`;
+  else body = `<div class="drop"><div class="pv" id="pv">${fileURL ? (S.fileKind === 'video' ? `<video src="${fileURL}" muted playsinline loop autoplay></video>` : `<img src="${fileURL}" alt="Vista previa">`) : 'Sin archivo'}</div>
+    <div style="display:flex;flex-direction:column;gap:8px"><label class="btn sec2" style="display:inline-block;text-align:center">Elegir ${S.media === 'video' ? 'video' : 'imagen'}<input type="file" id="file" accept="${S.media === 'video' ? 'video/mp4,video/webm' : 'image/jpeg,image/png,image/webp'}" hidden></label>
+    <small class="hint">${S.media === 'video' ? 'MP4 o WebM, máx. 50 MB. Se recorta a 4:3 en la app.' : 'JPG, PNG o WebP, máx. 50 MB. Se recorta a 4:3.'}</small>${errH(p, 'file')}</div></div>`;
+  return `<div class="chips" id="medios">${opts.map(([k, l]) => `<button class="chip" data-m="${k}" aria-pressed="${S.media === k}">${l}</button>`).join('')}</div>${body}`;
+}
+function sIndic(p) {
+  return `<label class="f"><span class="lab">Frase corta ${sg('hint')}<span class="count">${(S.hint || '').length}/80</span></span><small>Se ve en la lista del paciente, bajo el nombre.</small><input type="text" id="hint" maxlength="80" value="${esc(S.hint)}" placeholder="Baja lento, sube con fuerza"></label>
+  <div class="f" style="display:flex;flex-direction:column;gap:8px"><span class="lab"><b style="font-size:14px">Pasos ${sg('pasos')}</b><span class="count">${S.pasos.length}/10</span></span>
+    <ol class="steps" id="pasos">${S.pasos.map((t, i) => `<li><span class="n">${i + 1}</span><input type="text" data-p="${i}" maxlength="200" value="${esc(t)}" aria-label="Paso ${i + 1}">
+      <span class="act"><button class="ic" data-up="${i}" aria-label="Subir paso ${i + 1}" ${i === 0 ? 'disabled' : ''}>↑</button><button class="ic" data-down="${i}" aria-label="Bajar paso ${i + 1}" ${i === S.pasos.length - 1 ? 'disabled' : ''}>↓</button><button class="ic" data-del="${i}" aria-label="Borrar paso ${i + 1}">✕</button></span></li>`).join('')}</ol>
+    <button class="btn sec2" id="addPaso" style="align-self:flex-start" ${S.pasos.length >= 10 ? 'disabled' : ''}>+ Agregar paso</button>${errH(p, 'pasos')}</div>
+  <label class="f"><span class="lab">Precauciones ${sg('desc')}<span class="count">${(S.desc || '').length}/500</span></span><small>Opcional. Va al final, después de los pasos.</small><textarea id="desc" maxlength="500" rows="2" placeholder="Si te duele sobre 5, baja menos.">${esc(S.desc)}</textarea></label>
+  ${S.fromVideo ? `<button class="switch" id="revisado" role="switch" aria-checked="${S.revisado}"><span class="t"></span><div><b>Revisé las indicaciones</b><small>Las redactó la IA a partir del video. Hay que leerlas antes de crear el ejercicio.</small></div></button>${errH(p, 'revisado')}` : ''}`;
+}
+function moveIcon(k) {
+  const m = MOVES[k], pose = figure(m, (m.reposo + m.meta) / 2 === 0 ? 0 : 1, m);
+  return `<svg viewBox="-60 -230 160 250" aria-hidden="true">${drawFig(pose, '#131b34', '#ff5b1f', 9, k)}</svg>`;
+}
+const hasFig = () => S.figOn && S.tipo === 'reps';
+const hasCam = () => hasFig() && S.camOn;
+function sCamara(p) {
+  if (S.tipo !== 'reps') return `<div class="box info">La figura y la cámara siguen repeticiones, así que solo se usan con ejercicios de tipo <b>Repeticiones</b>. Para usarlas, cambia el tipo en Dosis.</div>`;
+  let h = `<button class="switch" id="figOn" role="switch" aria-checked="${S.figOn}"><span class="t"></span><div><b>Figura que hace el ejercicio</b><small>El paciente la ve antes de empezar y puede hacer las series siguiéndola, al ritmo que definas.</small></div></button>
+  <button class="switch" id="camOn" role="switch" aria-checked="${hasCam()}"><span class="t"></span><div><b>Revisión con cámara</b><small>Además cuenta las repeticiones, mide el recorrido y corrige por voz. No graba video.</small></div></button>`;
+  if (!S.figOn) return h;
+  const r = S.rules, L = LABEL[r.principal], exc = r.ida === 'excentrica';
+  const fase1 = exc ? 'Bajar' : 'Subir', fase2 = exc ? 'Subir' : 'Bajar';
+  h += `<div class="f" style="display:flex;flex-direction:column;gap:8px"><b style="font-size:14px">Movimiento ${sg('move')}</b>
+    <div class="moves" id="moves">${Object.keys(MOVES).map((k) => `<button class="move" data-mv="${k}" aria-pressed="${S.move === k}">${moveIcon(k)}<b>${esc(MOVES[k].nombre)}</b><span>${esc(MOVES[k].vista)}</span></button>`).join('')}</div>
+    <small class="hint">Por ahora la figura y la cámara saben hacer estos 4. Cada uno trae valores de partida que puedes cambiar abajo.</small></div>
+  <div class="cam"><div class="sec">
+    <div><h3>Recorrido · ${esc(L)} ${sg('rango')}</h3><p class="hint">Ángulo al empezar y ángulo que debe alcanzar. 180° es la articulación estirada.</p></div>
+    <div class="row"><label class="f">Inicio (°)<input type="number" id="r_reposo" value="${r.reposo}"></label><label class="f">Meta (°)<input type="number" id="r_meta" value="${r.meta}"></label></div>
+    <input type="range" id="r_metaR" min="${Math.min(r.reposo, 20)}" max="180" value="${r.meta}" aria-label="Meta en grados" style="width:100%;accent-color:#ff5b1f">
+    ${errH(p, 'rango')}
+    <div><h3>Ritmo ${sg('tempo')}</h3><p class="hint">Segundos de cada fase. La figura los cumple siempre${hasCam() ? ' y la cámara avisa si el paciente va más rápido' : ''}.</p></div>
+    <div class="row"><label class="f">${fase1} (s)<input type="number" step="0.5" id="t_ida" value="${r.tempo.ida}"></label><label class="f">Pausa ${exc ? 'abajo' : 'arriba'} (s)<input type="number" step="0.5" id="t_pausa" value="${r.tempo.pausa ?? 0}"></label><label class="f">${fase2} (s)<input type="number" step="0.5" id="t_vuelta" value="${r.tempo.vuelta}"></label></div>
+    ${errH(p, 'tempo')}
+    ${hasCam() ? `<label class="f">Si no llega a la meta, la cámara avisa: <input type="text" id="r_msg" maxlength="40" value="${esc(r.msgRango)}"></label>
+    <div><h3>Avisos de técnica</h3><p class="hint">Qué revisa la cámara además del recorrido. El aviso corto es lo que dice la voz.</p></div>
+    <div id="lims" class="sec" style="gap:10px">${r.limites.map((l, i) => `<div class="lim ${l.on ? '' : 'off'}"><div class="h"><b>${esc(LABEL[l.medida])}</b><button class="tog" data-lt="${i}" aria-pressed="${l.on}">${l.on ? 'Activo' : 'Apagado'}</button></div>
+      <div class="row"><label class="f">Regla<select data-lk="${i}" class="mini">${Object.entries(KIND).map(([k, v]) => `<option value="${k}" ${l.tipo === k ? 'selected' : ''}>${v}</option>`).join('')}</select></label><label class="f">Grados<input type="number" data-lv="${i}" value="${l.valor}"></label></div>
+      <label class="f">Aviso corto (voz)<input type="text" data-la="${i}" maxlength="24" value="${esc(l.aviso)}">${errH(p, 'lim' + i)}</label>
+      <label class="f">Explicación en pantalla<input type="text" data-ld="${i}" maxlength="80" value="${esc(l.detalle)}"></label></div>`).join('')}</div>` : ''}
+    <button class="btn ghost" id="resetCam" style="align-self:flex-start">Volver a los valores de partida</button>
+  </div>
+  <div class="stage" aria-label="Figura que hace la repetición con estos valores">
+    <div class="ph"><b id="stPh">LISTO</b><span id="stAng"></span></div>
+    <svg class="anim" data-k="stage" viewBox="-110 -250 260 270"></svg>
+    <p class="note">Así la verá el paciente: tu recorrido y tu ritmo. Línea naranja: meta.</p>
+    <button class="btn sig" id="probar" style="font-size:14px">Probar con mi celular</button>
+  </div></div>`;
+  return h;
+}
+const SUBS = { basico: 'Cómo se llama y dónde se busca.', dosis: 'Qué tipo de ejercicio es y cuánto se propone.', medio: 'Lo que el paciente mira para copiar el movimiento.', indic: 'Lo que el paciente lee.', camara: 'Opcional. La figura muestra cómo se hace y guía el ritmo; la cámara además revisa.' };
+const BUILD = { basico: sBasico, dosis: sDosis, medio: sMedio, indic: sIndic, camara: sCamara };
+
+function render() {
+  const p = problems();
+  const list = mode === 'pasos' ? [SECTIONS[step]] : SECTIONS;
+  $('form').innerHTML = list.map((sec) => { const i = SECTIONS.indexOf(sec); return `<section class="sec" id="s-${sec.id}">${head(i, sec, SUBS[sec.id], p)}${BUILD[sec.id](p)}</section>`; }).join('<hr style="border:0;border-top:1px solid var(--line);margin:22px 0">');
+  $('stepper').hidden = mode !== 'pasos';
+  $('stepNav').style.display = mode === 'pasos' ? 'flex' : 'none';
+  if (mode === 'pasos') {
+    $('stepper').innerHTML = SECTIONS.map((s, i) => `<button data-st="${i}" class="${secOk(s.id, p) ? 'ok' : ''}" ${i === step ? 'aria-current="step"' : ''}>${i + 1}. ${s.name}</button>`).join('');
+    $('prev').disabled = step === 0;
+    $('next').textContent = step === SECTIONS.length - 1 ? 'Revisar y crear' : 'Siguiente';
+  }
+  renderVid(); renderPhone(); bar(p);
+}
+function bar(p) {
+  const n = Object.keys(p).filter((k) => k !== 'file').length;
+  $('barMsg').textContent = n ? `Falta corregir ${n} ${n === 1 ? 'campo' : 'campos'}.` : (p.file ? 'Listo para crear. El archivo se puede subir después.' : 'Listo para crear.');
+  $('save').disabled = n > 0;
+}
+
+// ---------- Crear desde un video (simulado) ----------
+const VSTEPS = {
+  propio: ['Subiendo el video', 'Siguiendo la pose cuadro a cuadro (en tu navegador)', 'Midiendo recorrido y ritmo de las repeticiones', 'Gemini redacta nombre y pasos'],
+  yt: ['Revisando que el video sea público', 'Gemini mira el video', 'Gemini redacta nombre, pasos y movimiento'],
+};
+function renderVid() {
+  const v = $('vid');
+  if (mode === 'hoy') { v.innerHTML = ''; return; }
+  if (S.vidState === 'run') {
+    v.innerHTML = `<section class="vid" aria-live="polite"><h2>Analizando el video…</h2><div class="prog">${VSTEPS[S.vidSrc].map((t, i) => `<span class="${i < S.vidStep ? 'ok' : i === S.vidStep ? 'run' : ''}">${t}</span>`).join('')}</div></section>`;
+    return;
+  }
+  if (S.vidState === 'done') {
+    v.innerHTML = `<section class="vid"><div class="r"><div style="flex:1"><h2>Listo: llené el formulario desde el video</h2><p class="hint" style="font-size:14px">${S.vidSrc === 'yt'
+      ? 'Gemini reconoció una sentadilla. Desde YouTube no se miden ángulos: la cámara parte con los valores base de la sentadilla, ajústalos con la figura.'
+      : 'Medí una sentadilla de lado: 4 repeticiones, rodilla de 172° a 92°, unos 2 s al bajar y 1 s al subir.'} Lo marcado <span class="sug">Sugerido</span> no lo ha revisado nadie. Simulado en este prototipo.</p></div>
+      <button class="btn sec2" id="vidAgain">Usar otro video</button></div></section>`;
+    return;
+  }
+  v.innerHTML = `<section class="vid"><div><h2>Empezar desde un video</h2><p class="hint" style="font-size:14px">Lleno el nombre, los pasos y la cámara; tú revisas y ajustas la dosis. No uses videos de pacientes.</p></div>
+    <div class="row2">
+      <div class="sec" style="gap:8px"><b>Link de YouTube</b><div class="r" style="gap:8px"><input type="url" id="ytUrl" placeholder="https://youtu.be/..." style="flex:1 1 180px"><button class="btn" id="ytGo">Analizar</button></div>
+        <small class="hint">Solo videos públicos. Llena textos y movimiento; la cámara parte con valores base.</small><span class="err" id="ytErr"></span></div>
+      <div class="sec" style="gap:8px"><b>Video propio</b><label class="btn sig" style="text-align:center">Subir video<input type="file" id="vidFile" accept="video/mp4,video/webm,video/quicktime" hidden></label>
+        <small class="hint">Además mide recorrido y ritmo. Grábalo de lado (de frente si es hombro), cuerpo entero, 3 a 5 repeticiones.</small></div>
+    </div></section>`;
+}
+let vidT = 0;
+function analyze(f, yt) {
+  clearTimeout(vidT);
+  if (fileURL) URL.revokeObjectURL(fileURL);
+  fileURL = f ? URL.createObjectURL(f) : null;
+  const src = yt ? 'yt' : 'propio';
+  S = { ...clone(SAMPLE), title: '', zona: '', fase: '', hint: '', pasos: [], desc: '', camOn: false, vidState: 'run', vidStep: 0, vidSrc: src,
+    ...(yt ? { media: 'link', url: yt, file: null, fileKind: null } : { media: 'video', file: f ? f.name : 'video.mp4', fileKind: 'video' }) };
+  render();
+  const tick = () => {
+    S.vidStep++;
+    if (S.vidStep < VSTEPS[S.vidSrc].length) { renderVid(); vidT = setTimeout(tick, 900); return; }
+    Object.assign(S, {
+      vidState: 'done', fromVideo: true, revisado: false,
+      title: 'Sentadilla', zona: 'Rodilla', tipo: 'reps', sets: 3, reps: 10, pausa: 0,
+      hint: 'Baja lento, sube con fuerza',
+      pasos: ['Párate con los pies al ancho de los hombros', 'Lleva la cadera hacia atrás y baja lento, con el pecho arriba', 'Baja hasta que los muslos queden casi horizontales', 'Sube empujando el piso con todo el pie'],
+      desc: 'Mantén las rodillas en línea con la punta de los pies.',
+      camOn: true, move: 'sentadilla', rules: src === 'yt' ? clone(MOVES.sentadilla) : { ...clone(MOVES.sentadilla), reposo: 172, meta: 92, tempo: { ida: 2, vuelta: 1, pausa: 0 } },
+      sug: ['title', 'zona', 'tipo', 'hint', 'pasos', 'desc', 'move', ...(src === 'yt' ? [] : ['rango', 'tempo'])],
+    });
+    render(); save();
+  };
+  vidT = setTimeout(tick, 700);
+}
+
+// ---------- Celular del paciente ----------
+function doseText() {
+  const s = +S.sets || 0;
+  if (S.tipo === 'reps') return { big: s && S.reps ? `${s}×${S.reps}` : S.reps ? `${S.reps} reps` : s ? `${s} series` : '—', small: +S.pausa ? `${S.pausa} s de pausa` : '' };
+  if (S.tipo === 'tiempo') return { big: s ? `${s}×${S.dur}s` : `${S.dur}s`, small: '' };
+  return { big: s ? `${s}×${S.hold}s` : `${S.hold}s`, small: 'sostener quieto' };
+}
+function mediaBox() {
+  if (S.media !== 'link' && fileURL) return S.fileKind === 'video' ? `<video src="${fileURL}" muted playsinline loop autoplay></video>` : `<img src="${fileURL}" alt="">`;
+  return `<span style="font-size:13px;opacity:.8">${S.media === 'link' ? '▶ Video' : S.media === 'video' ? '▶ Video subido' : 'Imagen'}</span>`;
+}
+const SV = (k, vb) => `<svg class="anim" data-k="${k}" viewBox="${vb}"></svg>`;
+function renderPhone() {
+  const d = doseText(), fig = hasFig(), cam = hasCam();
+  const scr = $('scr');
+  document.querySelectorAll('[data-ph=guia],[data-ph=cam]').forEach((b) => (b.disabled = !(b.dataset.ph === 'guia' ? fig : cam)));
+  if ((phone === 'guia' && !fig) || (phone === 'cam' && !cam)) phone = 'ej';
+  document.querySelectorAll('[data-ph]').forEach((x) => x.setAttribute('aria-pressed', String(x.dataset.ph === phone)));
+  const serie = `Serie 1 de ${S.sets || 1}`, total = S.reps || 10;
+  if (phone === 'lista') {
+    scr.className = 'scr light';
+    scr.innerHTML = `<div class="pt"><div class="pnav"><span>Mi rutina</span><span class="pill">Hoy</span></div>
+      <p class="big" style="font-size:40px">3 ejercicios</p>
+      <div class="pcard"><div class="th">${S.media !== 'link' && fileURL && S.fileKind === 'imagen' ? `<img src="${fileURL}" alt="">` : ''}</div><div><b>${esc(S.title || 'Sin nombre')}</b><small>${esc(d.big)}${S.hint ? ' · ' + esc(S.hint) : ''}</small></div>${cam ? '<span class="cm" title="Con cámara">📷</span>' : ''}</div>
+      <div class="pcard" style="opacity:.55"><div class="th"></div><div><b>Puente de glúteo</b><small>3×12</small></div></div>
+      <div class="pcard" style="opacity:.55"><div class="th"></div><div><b>Elongación de isquiotibiales</b><small>3×30s · sostener quieto</small></div></div></div>`;
+  } else if (phone === 'guia') {
+    scr.className = 'scr';
+    scr.innerHTML = `<div class="full"><div class="pnav" style="color:#fff"><span>✕ Terminar</span><span class="pill" style="background:#ff5b1f;color:#131b34">${esc(serie)}</span></div>
+      <p style="text-align:center;font-weight:700">${esc(S.title || 'Ejercicio')}</p>
+      ${SV('guia', '-120 -250 280 270')}
+      <p class="bigw" data-w="ph">LISTO</p><p class="cnt" data-w="left"></p>
+      <p class="cnt">Repetición <b data-w="rep">1</b> de ${esc(total)}</p>
+      <p class="cnt" style="font-size:12px">Hazlo junto a la figura. La voz dice "baja" y "sube".</p></div>`;
+  } else if (phone === 'cam') {
+    scr.className = 'scr';
+    scr.innerHTML = `<div class="full camv"><div class="pnav" style="color:#fff"><span>✕</span><span class="pill">${esc(serie)}</span></div>
+      ${SV('cam', '-140 -260 300 280')}
+      <div class="gcard">${SV('card', '-110 -250 260 270')}<b data-w="ph">LISTO</b><span data-w="left"></span></div>
+      <p class="cnt" style="margin-top:auto">Tú en gris · la figura blanca marca el ritmo</p>
+      <p class="cnt">Repetición <b data-w="rep">1</b> de ${esc(total)}</p></div>`;
+  } else {
+    scr.className = 'scr';
+    const showFig = fig && demoTab === 'fig';
+    scr.innerHTML = `<div class="pt"><div class="pnav"><span>← Volver</span><span class="pill">Ejercicio 1 de 3</span></div>
+      ${fig ? `<div class="seg" id="segDemo"><button data-dt="fig" aria-pressed="${showFig}">Así se hace</button><button data-dt="vid" aria-pressed="${!showFig}">Video</button></div>` : ''}
+      ${showFig ? `<div class="demo">${SV('demo', '-110 -250 260 270')}<div class="w"><b data-w="ph">LISTO</b><span data-w="left"></span></div><span style="font-size:11px;opacity:.7">Recorrido y ritmo que definió tu tratante</span></div>`
+        : `<div class="media">${mediaBox()}${S.sets ? `<span class="lb">${esc(serie)}</span>` : ''}</div>`}
+      <div><p style="font-size:11px;font-weight:700">${esc(S.zona || 'Zona')} · Sem. 2 · Lun Mié Vie</p><p class="big" style="font-size:38px">${esc(S.title || 'Sin nombre')}</p></div>
+      <div class="pdose"><span class="big">${esc(d.big)}</span>${d.small ? `<small>${esc(d.small)}</small>` : ''}</div>
+      ${S.tipo !== 'reps' ? `<div class="pbtn" style="background:#131b34;color:#fff">▶ Iniciar ${S.tipo === 'sostener' ? S.hold : S.dur} s</div>` : ''}
+      ${fig ? `<button class="pbtn" data-go="guia" style="background:#131b34;color:#fff">▶ Hacer con la figura</button>` : ''}
+      ${cam ? `<button class="pbtn" data-go="cam">📷 Hacer con la cámara</button><p style="font-size:12px">${esc(S.rules.vista)}.</p>` : ''}
+      ${S.pasos.length || S.desc ? `<div class="pnotes"><b>Indicaciones de tu tratante</b>${S.pasos.map((t, i) => `<p>${i + 1}. ${esc(t)}</p>`).join('')}${S.desc ? `<p style="font-weight:600">${esc(S.desc)}</p>` : ''}</div>` : ''}
+      <p style="font-size:12px;font-weight:700">Detente si el dolor supera 5.</p></div>`;
+  }
+  startStage();
+}
+$('scr').addEventListener('click', (e) => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.dt) { demoTab = b.dataset.dt; renderPhone(); }
+  else if (b.dataset.go) { phone = b.dataset.go; renderPhone(); }
+});
+
+// ---------- Figura (misma idea que el fantasma de coach.js, simplificada) ----------
+const B = { tibia: 74, muslo: 78, tronco: 84, brazo: 50, ante: 48, cab: 16 };
+const rad = (d) => (d * Math.PI) / 180;
+const from = (p, len, ang) => ({ x: p.x + len * Math.sin(rad(ang)), y: p.y - len * Math.cos(rad(ang)) }); // ang: 0 = arriba, + = hacia la derecha
+function figure(r, t, rr) { // t 0..1 desde reposo a meta
+  rr = rr || r;
+  const a = r.reposo + (r.meta - r.reposo) * t;
+  if (r.principal === 'rodilla') {
+    const silla = r.reposo < r.meta, frac = silla ? 0.15 : 0.42;
+    const flex = 180 - a, tib = flex * frac, mus = flex - tib;
+    const lim = (rr.limites || []).find((l) => l.medida === 'tronco' && l.tipo === 'max' && l.on !== false);
+    const tr = Math.min(lim ? lim.valor : 90, tib * (rr.troncoTibia ?? 1));
+    const tob = { x: 0, y: 0 }, rod = from(tob, B.tibia, tib), cad = from(rod, B.muslo, -mus + 0), hom = from(cad, B.tronco, tr);
+    const cab = from(hom, B.cab + 4, tr), codo = from(hom, B.brazo, 90 + tr * 0.2), mun = from(codo, B.ante, 92);
+    let seat = null;
+    if (silla) { const f0 = 180 - Math.min(r.reposo, r.meta), r0 = from(tob, B.tibia, f0 * frac); seat = from(r0, B.muslo, -(f0 - f0 * frac)); }
+    return { kind: 'lado', pts: { tob, rod, cad, hom, cab, codo, mun }, seat, ang: a };
+  }
+  if (r.principal === 'codo') {
+    const tob = { x: 0, y: 0 }, rod = from(tob, B.tibia, 0), cad = from(rod, B.muslo, 0), hom = from(cad, B.tronco, 0), cab = from(hom, B.cab + 4, 0);
+    const codo = from(hom, B.brazo, 180);
+    return { kind: 'lado', pts: { tob, rod, cad, hom, cab, codo, mun: from(codo, B.ante, a) }, ang: a };
+  }
+  // abducción, de frente
+  const c = { x: 20, y: 0 }, pie1 = { x: c.x - 18, y: 0 }, pie2 = { x: c.x + 18, y: 0 };
+  const cad = { x: c.x, y: -(B.tibia + B.muslo) }, hom = { x: c.x, y: cad.y - B.tronco }, cab = { x: c.x, y: hom.y - B.cab - 4 };
+  const hI = { x: hom.x - 18, y: hom.y }, hD = { x: hom.x + 18, y: hom.y };
+  const brazo = B.brazo + B.ante;
+  return { kind: 'frente', pts: { pie1, pie2, cad, hom, cab, hI, hD, mI: from(hI, brazo, -(180 - a)), mD: from(hD, brazo, 180 - a) }, ang: a };
+}
+function drawFig(f, col, joint, w, key) {
+  const L = (a, b) => `<line x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" stroke="${col}" stroke-width="${w}" stroke-linecap="round"/>`;
+  const J = (p) => `<circle cx="${p.x}" cy="${p.y}" r="${w * 0.55}" fill="${joint}"/>`;
+  const P = f.pts;
+  if (f.kind === 'frente') {
+    return L(P.pie1, P.cad) + L(P.pie2, P.cad) + L(P.cad, P.hom) + L(P.hI, P.hD) + L(P.hI, P.mI) + L(P.hD, P.mD) +
+      `<circle cx="${P.cab.x}" cy="${P.cab.y - 6}" r="${B.cab}" fill="${col}"/>` + [P.cad, P.hI, P.hD].map(J).join('');
+  }
+  const st = f.seat, sy = st ? st.y + 9 : 0;
+  const chair = st ? `<g fill="${col}" opacity=".35"><rect x="${st.x - 30}" y="${sy}" width="52" height="7" rx="3"/><rect x="${st.x - 28}" y="${sy}" width="6" height="${-sy}"/><rect x="${st.x + 14}" y="${sy}" width="6" height="${-sy}"/></g>` : '';
+  return chair + L(P.tob, { x: P.tob.x + 22, y: 0 }) + L(P.tob, P.rod) + L(P.rod, P.cad) + L(P.cad, P.hom) + L(P.hom, P.codo) + L(P.codo, P.mun) +
+    `<circle cx="${P.cab.x}" cy="${P.cab.y - 6}" r="${B.cab}" fill="${col}"/>` + [P.rod, P.cad, P.codo].map(J).join('');
+}
+// Línea de meta: la articulación principal en la pose de meta, dibujada en naranja punteado
+function goalLine(r) {
+  const f = figure(r, 1, r), P = f.pts;
+  const seg = (a, b) => `<line x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" stroke="#ff5b1f" stroke-width="5" stroke-dasharray="8 7" stroke-linecap="round" opacity=".9"/>`;
+  if (r.principal === 'rodilla') return seg(P.tob, P.rod) + seg(P.rod, P.cad);
+  if (r.principal === 'codo') return seg(P.hom, P.codo) + seg(P.codo, P.mun);
+  return seg(P.hI, P.mI) + seg(P.hD, P.mD);
+}
+let raf = 0, t0 = performance.now();
+function startStage() {
+  cancelAnimationFrame(raf);
+  const targets = [...document.querySelectorAll('svg.anim')];
+  if (!targets.length) return;
+  const r = S.rules, exc = r.ida === 'excentrica';
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const T = [0.8, +r.tempo.ida || 1, +r.tempo.pausa || 0, +r.tempo.vuelta || 1];
+  const total = T.reduce((a, b) => a + b, 0);
+  const ease = (x) => 0.5 - Math.cos(Math.PI * x) / 2;
+  const goal = goalLine(r);
+  const at = (sec) => {
+    let s = sec % total, prog = 0, ph = 'LISTO', left = 0;
+    if (s < T[0]) { prog = 0; ph = 'LISTO'; }
+    else if ((s -= T[0]) < T[1]) { prog = ease(s / T[1]); ph = exc ? 'BAJA' : 'SUBE'; left = T[1] - s; }
+    else if ((s -= T[1]) < T[2]) { prog = 1; ph = exc ? 'ABAJO' : 'ARRIBA'; left = T[2] - s; }
+    else { s -= T[2]; prog = 1 - ease(Math.min(1, s / T[3])); ph = exc ? 'SUBE' : 'BAJA'; left = T[3] - s; }
+    return { prog, ph, left };
+  };
+  const floor = '<line x1="-140" y1="0" x2="170" y2="0" stroke="#fff" stroke-opacity=".25" stroke-width="2"/>';
+  const frame = (now) => {
+    const sec = reduce ? T[0] + T[1] : (now - t0) / 1000, cur = at(sec), f = figure(r, cur.prog, r);
+    const left = cur.left > 0.05 ? (cur.ph === 'ABAJO' || cur.ph === 'ARRIBA' ? 'sostén ' : '') + Math.ceil(cur.left) + ' s' : '';
+    for (const svg of targets) {
+      const k = svg.dataset.k;
+      if (k === 'cam') { // persona simulada (gris) un poco adelantada + fantasma blanco transparente
+        const me = figure(r, Math.min(1, at(sec + 0.25).prog), r);
+        svg.innerHTML = floor + drawFig(me, '#9aa3b5', '#2ee59d', 13) + `<g opacity=".55">${drawFig(f, '#ffffff', '#ffffff', 8)}</g>`;
+      } else svg.innerHTML = floor + (k === 'stage' ? goal : '') + drawFig(f, '#ffffff', '#ff5b1f', k === 'card' ? 12 : 9);
+    }
+    document.querySelectorAll('[data-w=ph]').forEach((e) => (e.textContent = cur.ph));
+    document.querySelectorAll('[data-w=left]').forEach((e) => (e.textContent = left));
+    document.querySelectorAll('[data-w=rep]').forEach((e) => (e.textContent = String(1 + (Math.floor(sec / total) % Math.max(1, +S.reps || 10)))));
+    if ($('stPh')) { $('stPh').textContent = cur.ph; $('stAng').textContent = `${LABEL[r.principal]} ${Math.round(f.ang)}°${left ? ' · ' + left : ''}`; }
+    if (!reduce) raf = requestAnimationFrame(frame);
+  };
+  raf = requestAnimationFrame(frame);
+}
+
+// ---------- Vista "Cómo es hoy" ----------
+function renderOld() {
+  const q = (n, html) => `<div class="q">${html}${n ? `<span class="mark">${n}</span>` : ''}</div>`;
+  const inp = (l, v) => `<label class="f">${l}<input type="text" value="${esc(v)}" disabled></label>`;
+  $('oldForm').innerHTML = `<div class="sec"><h2>Crear ejercicio (hoy)</h2>
+    <div class="row2">${inp('Nombre del ejercicio', 'Sentadilla')}${inp('Zona corporal', 'Rodilla')}</div>
+    ${q(3, inp('Descripción', ''))}
+    <div class="row">${inp('Fase', 'Fase 2')}${inp('Series', '3')}${inp('Repeticiones', '10')}${q(2, inp('Pausa (segundos)', ''))}</div>
+    ${q(3, inp('Indicación de ejecución', 'Pausa 3s arriba'))}
+    ${q(1, `<label class="f">Revisión de técnica con cámara<select disabled><option>Sentadilla (de lado)</option></select><small>La cámara cuenta repeticiones de estos 4 movimientos.</small></label>`)}
+    ${q(3, `<label class="f">Pasos de ejecución<textarea disabled rows="3">Un paso por línea (máximo 10).</textarea></label>`)}
+    ${q(4, `<div class="chips"><span class="chip">Subir video</span><span class="chip">Link de video</span><span class="chip" aria-pressed="true" style="background:var(--btn);color:var(--onbtn)">Imagen</span></div>`)}
+    <div><button class="btn" disabled>Crear ejercicio</button></div></div>`;
+  const probs = [
+    ['El tratante no define la cámara', 'Elige uno de 4 movimientos y nada más. La meta, el ritmo y los avisos están fijos en el código, y el paciente puede cambiarlos en Ajustes de su celular. Ahora los define el tratante y el paciente ya no los cambia.'],
+    ['"Pausa" sirve para dos cosas', 'Hoy es la pausa de cada repetición y también el tiempo de un isométrico, y no hay ejercicios por tiempo. Ahora se elige el tipo (repeticiones, por tiempo o sostener) y cada uno pide sus números.'],
+    ['Tres textos sin rol claro', 'Descripción, indicación de ejecución y pasos se mezclan; la indicación solo se ve en la lista. Ahora son frase corta, pasos (uno por fila, se reordenan) y precauciones, y se ve dónde aparece cada uno.'],
+    ['No se ve el resultado', 'Al elegir cámara se cambia el medio a imagen sin avisar, y no hay forma de ver lo que ve el paciente. Ahora hay vista del celular y una figura que hace la repetición con los valores elegidos.'],
+  ];
+  $('probs').innerHTML = probs.map(([t, d], i) => `<li><span>${i + 1}</span><div><b>${t}</b><p class="hint" style="font-size:14px">${d}</p></div></li>`).join('');
+}
+
+// ---------- Eventos ----------
+let toastT = 0;
+function toast(msg) { const t = $('toast'); t.textContent = msg; t.style.display = 'block'; clearTimeout(toastT); toastT = setTimeout(() => (t.style.display = 'none'), 3200); }
+function setMode(m) {
+  mode = m;
+  document.querySelectorAll('[data-mode]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.mode === m)));
+  $('viewNew').hidden = m === 'hoy'; $('viewOld').hidden = m !== 'hoy'; $('bar').hidden = m === 'hoy';
+  if (m === 'hoy') { cancelAnimationFrame(raf); renderOld(); } else render();
+  save();
+}
+document.querySelectorAll('[data-mode]').forEach((b) => (b.onclick = () => setMode(b.dataset.mode)));
+document.querySelectorAll('[data-ph]').forEach((b) => (b.onclick = () => { phone = b.dataset.ph; document.querySelectorAll('[data-ph]').forEach((x) => x.setAttribute('aria-pressed', String(x === b))); renderPhone(); }));
+
+const form = $('form');
+const num = (v) => (v === '' ? '' : Number(v));
+// Escribir no vuelve a dibujar el formulario (no se pierde el cursor); solo el celular y la barra.
+form.addEventListener('input', (e) => {
+  const el = e.target, id = el.id, r = S.rules;
+  if (['title', 'fase', 'url', 'hint', 'desc'].includes(id)) S[id] = el.value;
+  else if (['sets', 'reps', 'pausa', 'dur', 'hold'].includes(id)) S[id] = num(el.value);
+  else if (el.dataset.p) S.pasos[+el.dataset.p] = el.value;
+  else if (id === 'r_reposo' || id === 'r_meta') { r[id.slice(2)] = +el.value; if (id === 'r_meta' && $('r_metaR')) $('r_metaR').value = el.value; startStage(); }
+  else if (id === 'r_metaR') { r.meta = +el.value; $('r_meta').value = el.value; startStage(); }
+  else if (id === 'r_msg') r.msgRango = el.value;
+  else if (id.startsWith('t_')) { r.tempo[id.slice(2)] = +el.value; startStage(); }
+  else if (el.dataset.lv) { r.limites[+el.dataset.lv].valor = +el.value; startStage(); }
+  else if (el.dataset.la) r.limites[+el.dataset.la].aviso = el.value;
+  else if (el.dataset.ld) r.limites[+el.dataset.ld].detalle = el.value;
+  else return;
+  const key = { r_reposo: 'rango', r_meta: 'rango', r_metaR: 'rango', t_ida: 'tempo', t_vuelta: 'tempo', t_pausa: 'tempo' }[id] || (el.dataset.p ? 'pasos' : id);
+  if (S.sug.includes(key)) { S.sug = S.sug.filter((k) => k !== key); el.closest('label, .f')?.querySelector('.sug')?.remove(); }
+  const cnt = el.closest('label')?.querySelector('.count');
+  if (cnt) cnt.textContent = `${el.value.length}/${el.maxLength}`;
+  renderPhone(); bar(problems()); save();
+});
+// Al salir del campo se redibuja para mostrar errores y marcas de sección.
+form.addEventListener('change', (e) => {
+  const el = e.target;
+  if (el.dataset.lk) { S.rules.limites[+el.dataset.lk].tipo = el.value; render(); return; }
+  if (el.id === 'file') {
+    const f = el.files?.[0];
+    if (fileURL) URL.revokeObjectURL(fileURL);
+    fileURL = f ? URL.createObjectURL(f) : null; S.file = f ? f.name : null; S.fileKind = S.media === 'video' ? 'video' : 'imagen';
+  }
+  render(); save();
+});
+form.addEventListener('click', (e) => {
+  const b = e.target.closest('button'); if (!b) return;
+  e.preventDefault();
+  const d = b.dataset;
+  if (d.z) S.zona = d.z;
+  else if (d.t) S.tipo = d.t;
+  else if (d.m) { S.media = d.m; S.file = null; if (fileURL) URL.revokeObjectURL(fileURL); fileURL = null; }
+  else if (b.id === 'addPaso') { S.pasos.push(''); render(); form.querySelector(`[data-p="${S.pasos.length - 1}"]`)?.focus(); save(); return; }
+  else if (d.up) { const i = +d.up; [S.pasos[i - 1], S.pasos[i]] = [S.pasos[i], S.pasos[i - 1]]; }
+  else if (d.down) { const i = +d.down; [S.pasos[i + 1], S.pasos[i]] = [S.pasos[i], S.pasos[i + 1]]; }
+  else if (d.del) S.pasos.splice(+d.del, 1);
+  else if (b.id === 'camOn') { S.camOn = !hasCam(); if (S.camOn) S.figOn = true; }
+  else if (b.id === 'figOn') { S.figOn = !S.figOn; if (!S.figOn) S.camOn = false; }
+  else if (b.id === 'revisado') S.revisado = !S.revisado;
+  else if (d.mv) { S.move = d.mv; S.rules = clone(MOVES[d.mv]); if (!S.title || Object.values(MOVES).some((m) => m.nombre === S.title)) S.title = MOVES[d.mv].nombre; S.zona = MOVES[d.mv].zona; }
+  else if (d.lt) { const l = S.rules.limites[+d.lt]; l.on = !l.on; }
+  else if (b.id === 'resetCam') S.rules = clone(MOVES[S.move]);
+  else if (b.id === 'probar') { toast('En el panel real: muestra un código QR. Lo escaneas con tu celular y abre la cámara con estas reglas, sin crear el ejercicio.'); return; }
+  else return;
+  render(); save();
+});
+$('vid').addEventListener('change', (e) => { if (e.target.id === 'vidFile') analyze(e.target.files?.[0]); });
+$('vid').addEventListener('click', (e) => {
+  if (e.target.closest('#vidAgain')) { S.vidState = 'idle'; renderVid(); return; }
+  if (e.target.closest('#ytGo')) {
+    const u = $('ytUrl').value.trim();
+    if (!/^https:\/\/(www\.|m\.)?(youtu\.be\/|youtube\.com\/(watch\?v=|shorts\/))[\w-]{6,}/.test(u)) { $('ytErr').textContent = 'Pega un link de YouTube (youtu.be/… o youtube.com/watch?v=…).'; return; }
+    analyze(null, u);
+  }
+});
+$('stepper').addEventListener('click', (e) => { const b = e.target.closest('[data-st]'); if (b) { step = +b.dataset.st; render(); save(); } });
+$('prev').onclick = () => { if (step > 0) { step--; render(); scrollTo(0, 0); save(); } };
+$('next').onclick = () => { if (step < SECTIONS.length - 1) { step++; render(); scrollTo(0, 0); save(); } else $('save').click(); };
+$('save').onclick = () => toast(`Se crearía "${S.title}" con ${hasCam() ? 'figura y revisión con cámara (' + MOVES[S.move].nombre.toLowerCase() + ', meta ' + S.rules.meta + '°)' : hasFig() ? 'figura guía, sin cámara' : 'sin figura ni cámara'}. En este prototipo no se guarda nada.`);
+$('cancel').onclick = () => { S = clone(SAMPLE); fileURL = null; step = 0; render(); save(); toast('Volví al ejemplo.'); };
+
+// ---------- Estado al recargar ----------
+function save() { try { window.claude?.hot?.snapshot(() => ({ S: { ...S, file: null, vidState: S.vidState === 'run' ? 'idle' : S.vidState }, mode, step, phone })); } catch {} }
+function start(d) {
+  if (d && d.S) { S = { ...clone(SAMPLE), ...d.S }; mode = d.mode || 'una'; step = d.step || 0; phone = d.phone || 'ej'; }
+  document.querySelectorAll('[data-ph]').forEach((x) => x.setAttribute('aria-pressed', String(x.dataset.ph === phone)));
+  setMode(mode);
+}
+window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data ?? {});
+}
+</script>
+</body>
+</html>

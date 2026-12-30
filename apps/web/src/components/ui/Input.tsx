@@ -6,7 +6,7 @@ const BORDER = 'shadow-[inset_0_0_0_1.5px_var(--color-outline-variant)] focus:sh
 const BORDER_ERROR = 'shadow-[inset_0_0_0_2.5px_var(--color-error)]';
 
 /** Etiqueta + control + error opcional. */
-export function Field({ label, error, hint, children }: { label: string; error?: string; hint?: string; children: ReactNode }) {
+export function Field({ label, error, hint, children }: { label: ReactNode; error?: string; hint?: ReactNode; children: ReactNode }) {
   return (
     <label className="flex flex-col gap-1.5">
       <span className="text-label-md text-on-surface">{label}</span>
@@ -21,7 +21,7 @@ export function Field({ label, error, hint, children }: { label: string; error?:
   );
 }
 
-type FieldProps = { label?: string; error?: string; hint?: string };
+type FieldProps = { label?: ReactNode; error?: string; hint?: ReactNode };
 
 function controlClass(error: string | undefined, className: string) {
   return `${CONTROL} ${error ? BORDER_ERROR : BORDER} ${className}`;

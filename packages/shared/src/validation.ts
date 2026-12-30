@@ -24,6 +24,55 @@ export const CAMERA_PRESETS: Record<CameraKey, { title: string; body_region: (ty
   abduccion: { title: 'Elevación lateral de hombro', body_region: 'Hombro' },
 };
 
+/** Tipos de dosis: repeticiones, segundos en movimiento o segundos sosteniendo una posición. */
+export const DOSE_TYPES = ['reps', 'tiempo', 'sostener'] as const;
+export type DoseType = (typeof DOSE_TYPES)[number];
+export const DOSE_LABELS: Record<DoseType, string> = { reps: 'Repeticiones', tiempo: 'Por tiempo', sostener: 'Sostener' };
+
+/** Medidas que la cámara sabe tomar (las claves de MEASURES en apps/web/public/tecnica/coach.js). */
+export const MEASURE_KEYS = ['rodilla', 'cadera', 'codo', 'abduccionHombro', 'tronco', 'brazo'] as const;
+export type MeasureKey = (typeof MEASURE_KEYS)[number];
+export const LIMIT_KINDS = ['max', 'min', 'maxCambio'] as const;
+export type LimitKind = (typeof LIMIT_KINDS)[number];
+
+const degrees = z.number().min(0).max(180);
+
+/**
+ * Reglas del tratante para la figura y la cámara, en el formato de EXERCISES de coach.js.
+ * coach.js valida lo mismo en el celular (`parseRules`): si cambia un límite aquí, cambia allá.
+ */
+export const cameraRules = z
+  .object({
+    reposo: z.number().int().min(0).max(180),
+    meta: z.number().int().min(0).max(180),
+    tempo: z.object({
+      ida: z.number().min(0.3).max(10),
+      vuelta: z.number().min(0.3).max(10),
+      pausa: z.number().min(0).max(10).default(0),
+    }),
+    troncoTibia: z.number().min(0).max(3).optional(),
+    limites: z
+      .array(
+        z
+          .object({
+            medida: z.enum(MEASURE_KEYS),
+            max: degrees.optional(),
+            min: degrees.optional(),
+            maxCambio: degrees.optional(),
+            aviso: z.string().trim().min(1).max(24),
+            detalle: z.string().trim().max(80),
+          })
+          .refine((l) => LIMIT_KINDS.filter((k) => l[k] !== undefined).length === 1, 'Cada aviso lleva una sola regla'),
+      )
+      .max(4),
+    msgRango: z.string().trim().max(40),
+  })
+  .refine((r) => Math.abs(r.meta - r.reposo) >= 15, {
+    path: ['meta'],
+    message: 'El inicio y la meta deben separarse al menos 15°',
+  });
+export type CameraRules = z.infer<typeof cameraRules>;
+
 export const exerciseInput = z
   .object({
     title: z.string().trim().min(3).max(80),
@@ -32,12 +81,20 @@ export const exerciseInput = z
     phase_label: z.string().trim().max(30).nullish(),
     default_sets: optInt(1, 50),
     default_reps: optInt(1, 50),
+    dose_type: z.enum(DOSE_TYPES).default('reps'),
+    /** Segundos por serie, solo con dosis por tiempo. */
+    default_duration_seconds: optInt(5, 3600),
+    /** Con repeticiones, la pausa de cada una; con "sostener", lo que se sostiene. */
     hold_seconds: optInt(0, 300),
     execution_hint: z.string().trim().max(80).nullish(),
     instructions: z.array(z.string().trim().min(1).max(200)).max(10).nullish(),
     media_type: z.enum(['video_upload', 'video_link', 'image']),
     media_url: z.string().trim().nullish(),
+    /** Movimiento de la figura; vacío = sin figura. */
     camera_key: z.enum(CAMERA_KEYS).nullish(),
+    camera_check: z.boolean().default(false),
+    camera_rules: cameraRules.nullish(),
+    ai_assisted: z.boolean().default(false),
   })
   .superRefine((v, ctx) => {
     if (v.media_type === 'video_link' && (!v.media_url || !parseVideoLink(v.media_url))) {
@@ -47,7 +104,20 @@ export const exerciseInput = z
         message: 'Usa un link https de YouTube o Google Drive',
       });
     }
-  });
+    const issue = (path: string, message: string) => ctx.addIssue({ code: z.ZodIssueCode.custom, path: [path], message });
+    if (v.dose_type === 'tiempo' && v.default_duration_seconds == null) issue('default_duration_seconds', 'Escribe los segundos por serie');
+    if (v.dose_type === 'sostener' && !v.hold_seconds) issue('hold_seconds', 'Escribe los segundos que sostiene (1 a 300)');
+    if (v.camera_key && v.dose_type !== 'reps') issue('camera_key', 'La figura y la cámara solo van con repeticiones');
+    if (v.camera_check && !v.camera_key) issue('camera_check', 'La revisión con cámara necesita la figura');
+  })
+  // Solo quedan los números del tipo elegido, y no hay reglas sin figura.
+  .transform((v) => ({
+    ...v,
+    default_reps: v.dose_type === 'reps' ? v.default_reps : null,
+    default_duration_seconds: v.dose_type === 'tiempo' ? v.default_duration_seconds : null,
+    hold_seconds: v.dose_type === 'tiempo' ? null : v.hold_seconds,
+    camera_rules: v.camera_key ? v.camera_rules : null,
+  }));
 export type ExerciseInput = z.infer<typeof exerciseInput>;
 
 const RUT = /\d{1,2}\.?\d{3}\.?\d{3}-[\dkK]/;

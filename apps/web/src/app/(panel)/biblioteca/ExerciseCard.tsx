@@ -5,7 +5,7 @@ import type { ExerciseRow } from '@/lib/db';
 
 export function ExerciseCard({ exercise: e, thumbUrl }: { exercise: ExerciseRow; thumbUrl?: string | null }) {
   const zone = [e.body_region, e.phase_label].filter(Boolean).join(' · ');
-  const dose = doseParts({ sets: e.default_sets, reps: e.default_reps, hold_seconds: e.hold_seconds });
+  const dose = doseParts({ sets: e.default_sets, reps: e.default_reps, duration_seconds: e.default_duration_seconds, hold_seconds: e.hold_seconds });
   return (
     <Link
       href={`/biblioteca/${e.id}`}
@@ -24,8 +24,8 @@ export function ExerciseCard({ exercise: e, thumbUrl }: { exercise: ExerciseRow;
           <h2 className="text-title-md text-on-surface">{e.title}</h2>
           {e.camera_key && (
             <p className="flex items-center gap-1 text-label-sm text-on-surface">
-              <Icon name="photo_camera" size={16} />
-              Con cámara
+              <Icon name={e.camera_check ? 'photo_camera' : 'accessibility_new'} size={16} />
+              {e.camera_check ? 'Con figura y cámara' : 'Con figura'}
             </p>
           )}
           {e.description && <p className="line-clamp-2 text-body-md text-on-surface-variant">{e.description}</p>}

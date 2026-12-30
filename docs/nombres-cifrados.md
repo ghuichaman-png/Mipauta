@@ -22,5 +22,5 @@ navegador; la base guarda solo texto ilegible y cada persona ve únicamente los 
 
 ## Antes de publicar
 1. Validación legal del centro y de `/privacidad`.
-2. Aplicar la migración 0009 en Supabase **antes** de publicar el panel (sin ella el panel sigue mostrando solo códigos).
+2. Aplicar la migración 0010 en Supabase **antes** de publicar el panel (sin ella el panel sigue mostrando solo códigos).
 3. Fusionar la rama `nombres-cifrados` en `main`.

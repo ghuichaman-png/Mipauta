@@ -1,6 +1,6 @@
 'use client';
 
-import { doseParts, formatDays, formatDose, type Weekday } from '@app/shared';
+import { doseParts, formatDays, formatDose, type DoseType, type Weekday } from '@app/shared';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { Badge, Button, Card, Chip, Icon, Input, MediaThumb, Textarea } from '@/components/ui';
@@ -14,8 +14,10 @@ export interface ExerciseOption {
   media_type?: 'video_upload' | 'video_link' | 'image' | null;
   media_url?: string | null;
   active: boolean;
+  dose_type: DoseType;
   default_sets: number | null;
   default_reps: number | null;
+  default_duration_seconds: number | null;
   hold_seconds: number | null;
 }
 
@@ -44,6 +46,9 @@ const EMPTY: Draft = { exerciseId: null, sets: '', reps: '', duration: '', hold:
 
 const toNum = (s: string) => (s.trim() === '' ? undefined : Number(s));
 
+type DoseField = 'reps' | 'duration' | 'hold';
+/** Campos de cada tipo de dosis, además de las series. */
+const DOSE_FIELDS: Record<DoseType, DoseField[]> = { reps: ['reps', 'hold'], tiempo: ['duration'], sostener: ['hold'] };
 
 export function PlanBuilder({
   planId,
@@ -67,6 +72,8 @@ export function PlanBuilder({
   const [search, setSearch] = useState('');
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [pending, setPending] = useState(false);
+  // Al editar: números que el ítem ya tenía. Se muestran aunque no sean del tipo del ejercicio, para no esconderlos.
+  const [kept, setKept] = useState<DoseField[]>([]);
 
   const byId = new Map(exercises.map((e) => [e.id, e]));
   const sorted = [...items].sort((a, b) => a.position - b.position);
@@ -77,6 +84,7 @@ export function PlanBuilder({
 
   function openAdd() {
     setEditingId(null);
+    setKept([]);
     setDraft(EMPTY);
     setSearch('');
     setErrors({});
@@ -85,6 +93,7 @@ export function PlanBuilder({
 
   function openEdit(item: PlanItemRow) {
     setEditingId(item.id);
+    setKept([...(item.reps ? ['reps' as const] : []), ...(item.duration_seconds ? ['duration' as const] : []), ...(item.hold_seconds ? ['hold' as const] : [])]);
     setDraft({
       exerciseId: item.exercise_id,
       sets: item.sets?.toString() ?? '',
@@ -99,12 +108,15 @@ export function PlanBuilder({
   }
 
   function pick(e: ExerciseOption) {
+    const fields = DOSE_FIELDS[e.dose_type];
+    const value = (f: DoseField, n: number | null) => (fields.includes(f) ? (n?.toString() ?? '') : '');
     setDraft((d) => ({
       ...d,
       exerciseId: e.id,
       sets: e.default_sets?.toString() ?? '',
-      reps: e.default_reps?.toString() ?? '',
-      hold: e.hold_seconds?.toString() ?? '',
+      reps: value('reps', e.default_reps),
+      duration: value('duration', e.default_duration_seconds),
+      hold: value('hold', e.hold_seconds),
     }));
   }
 
@@ -152,6 +164,8 @@ export function PlanBuilder({
   }
 
   const selected = draft.exerciseId ? byId.get(draft.exerciseId) : null;
+  const doseType = selected?.dose_type ?? 'reps';
+  const shows = (f: DoseField) => DOSE_FIELDS[doseType].includes(f) || kept.includes(f);
 
   return (
     <div className="flex flex-col gap-gutter-md">
@@ -279,9 +293,15 @@ export function PlanBuilder({
 
           <div className="grid grid-cols-2 gap-gutter-md 2xl:grid-cols-4">
             <Input label="Series" type="number" min={1} max={50} className="font-mono" value={draft.sets} onChange={(e) => setDraft({ ...draft, sets: e.target.value })} error={errors.sets} />
-            <Input label="Repeticiones" type="number" min={1} max={50} className="font-mono" value={draft.reps} onChange={(e) => setDraft({ ...draft, reps: e.target.value })} error={errors.reps} />
-            <Input label="Duración (s)" type="number" min={0} max={3600} className="font-mono" value={draft.duration} onChange={(e) => setDraft({ ...draft, duration: e.target.value })} error={errors.duration_seconds} />
-            <Input label="Pausa (s)" type="number" min={0} max={3600} className="font-mono" value={draft.hold} onChange={(e) => setDraft({ ...draft, hold: e.target.value })} error={errors.hold_seconds} />
+            {shows('reps') && (
+              <Input label="Repeticiones" type="number" min={1} max={50} className="font-mono" value={draft.reps} onChange={(e) => setDraft({ ...draft, reps: e.target.value })} error={errors.reps} />
+            )}
+            {shows('duration') && (
+              <Input label="Segundos por serie" type="number" min={0} max={3600} className="font-mono" value={draft.duration} onChange={(e) => setDraft({ ...draft, duration: e.target.value })} error={errors.duration_seconds} />
+            )}
+            {shows('hold') && (
+              <Input label={doseType === 'sostener' ? 'Sostener (s)' : 'Pausa (s)'} type="number" min={0} max={3600} className="font-mono" value={draft.hold} onChange={(e) => setDraft({ ...draft, hold: e.target.value })} error={errors.hold_seconds} />
+            )}
           </div>
 
           <fieldset className="flex flex-col gap-gutter-xs">

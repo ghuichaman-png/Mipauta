@@ -628,3 +628,44 @@ describe('Nombres cifrados', () => {
     expect((await ndb.query('select 1 from public.patient_names')).rows).toHaveLength(0);
   });
 });
+
+describe('creación de ejercicios (0009)', () => {
+  let edb: PGlite;
+  beforeAll(async () => {
+    edb = await createDb();
+    await edb.exec(`
+      insert into auth.users(id) values ('${U.kineA}'),('${U.kineB}'),('${U.jefe}'),('${U.inactivo}');
+      insert into public.team_members(user_id, display_name, role, active) values
+        ('${U.kineA}','Kine A','kinesiologo',true),('${U.kineB}','Kine B','kinesiologo',true),
+        ('${U.jefe}','Jefe','jefatura',true),('${U.inactivo}','Inactivo','kinesiologo',false);
+    `);
+  });
+  afterAll(() => edb.close());
+
+  const add = (cols: string, vals: string) =>
+    edb.query(`insert into exercises(title, media_type, created_by, ${cols}) values ('x', 'image', '${U.kineA}', ${vals})`);
+
+  it('límites de la dosis, la figura y las reglas', async () => {
+    await add('dose_type, default_duration_seconds', `'tiempo', 30`);
+    await expect(add('dose_type', `'otro'`)).rejects.toThrow();
+    await expect(add('default_duration_seconds', '4')).rejects.toThrow();
+    await expect(add('dose_type, camera_key', `'sostener', 'curl'`)).rejects.toThrow();
+    await add('camera_key, camera_rules', `'curl', '{"reposo":155}'`);
+    await expect(add('camera_rules', `'[1]'`)).rejects.toThrow();
+    // relleno que no se comprime: 200 md5 distintos
+    await expect(add('camera_rules', `(select jsonb_build_object('a', string_agg(md5(i::text), '')) from generate_series(1, 200) i)`)).rejects.toThrow();
+  });
+
+  it('ai_usage: cada miembro agrega y ve solo lo suyo, sin poner la fecha, editar ni borrar', async () => {
+    const use = (u: string, forUser = u) => asUser(edb, u, `insert into ai_usage(user_id, kind) values ($1, 'video')`, [forUser]);
+    await use(U.kineA);
+    await use(U.kineB);
+    expect((await asUser<{ user_id: string }>(edb, U.kineA, 'select user_id from ai_usage')).rows).toEqual([{ user_id: U.kineA }]);
+    await expect(use(U.kineA, U.kineB)).rejects.toThrow();
+    await expect(use(U.jefe)).rejects.toThrow();
+    await expect(use(U.inactivo)).rejects.toThrow();
+    await expect(asUser(edb, U.kineA, `insert into ai_usage(user_id, kind, at) values ($1, 'video', '2020-01-01')`, [U.kineA])).rejects.toThrow();
+    await expect(asUser(edb, U.kineA, `update ai_usage set kind = 'video'`)).rejects.toThrow();
+    await expect(asUser(edb, U.kineA, 'delete from ai_usage')).rejects.toThrow();
+  });
+});

@@ -69,6 +69,24 @@ th:first-child,td:first-child,td.f{text-align:left}td.f{white-space:normal;min-w
 .btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
 .btns button{background:#fff1;border:2px solid var(--line);border-radius:12px;min-height:44px;padding:0 14px;cursor:pointer}
 .btns .main{background:var(--sig);border-color:var(--sig);color:#16130f;font-weight:700}
+#loop{position:fixed;inset:0;background:#131B34;color:#fff}
+#loopFig{display:block;width:100%}
+#loopWord{font:900 72px/1 "Big Shoulders Display",system-ui,sans-serif}
+.demo #loopFig{height:100%;padding:0}
+.demo #loopWord{position:absolute;left:14px;bottom:10px;font-size:34px}
+.demo #loopSecs{position:absolute;right:14px;bottom:12px;font-size:15px;font-weight:700}
+.demo .solo-guia{display:none!important}
+.guia #loop{display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center;padding:var(--top,max(16px,env(safe-area-inset-top))) 16px var(--bottom,max(20px,env(safe-area-inset-bottom)))}
+.guia #loopFig{flex:1;min-height:0}
+#loopTop{width:100%;display:flex;align-items:center;justify-content:space-between;gap:10px}
+#loopSerie{background:var(--sig);color:#16130f}
+#loopName{font-size:20px;font-weight:800}
+#loopSecs{min-height:24px;font-size:18px;font-weight:600}
+#loopCount{font-size:20px;font-weight:700;margin-bottom:8px}
+#loopBtns{display:flex;gap:10px;width:100%;max-width:480px}
+#loopBtns button{flex:1;min-height:60px;border-radius:18px;border:2px solid #fff;background:transparent;color:#fff;font-size:18px;font-weight:800;cursor:pointer}
+#loopBtns #loopMain{background:var(--sig);border-color:var(--sig);color:#16130f}
+#loopBtns button:focus-visible{outline:3px solid #fff;outline-offset:2px}
 [hidden]{display:none!important}
 @media print{#stage,.noprint{display:none!important}html,body{overflow:visible;background:#fff;color:#000}#report{position:static;transform:none;background:#fff;color:#000;max-height:none;box-shadow:none}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
@@ -118,6 +136,19 @@ th:first-child,td:first-child,td.f{text-align:left}td.f{white-space:normal;min-w
   </div>
 </div>
 
+<div id="loop" hidden>
+  <div id="loopTop" class="solo-guia">
+    <span class="chip" id="loopSerie"></span>
+    <button class="ibtn" id="loopVoice" aria-label="Voz"><svg viewBox="0 0 24 24"><path d="M11 5 6 9H3v6h3l5 4z"/><path id="loopWave" d="M15.5 8.5a5 5 0 0 1 0 7"/><path id="loopMute" d="M16 9l5 6M21 9l-5 6" hidden/></svg></button>
+  </div>
+  <div id="loopName" class="solo-guia"></div>
+  <canvas id="loopFig" aria-hidden="true"></canvas>
+  <div id="loopWord">LISTO</div>
+  <div id="loopSecs"></div>
+  <div id="loopCount" class="solo-guia" role="status"></div>
+  <div id="loopBtns" class="solo-guia"><button id="loopEnd" hidden>Terminar</button><button id="loopMain">Iniciar</button></div>
+</div>
+
 <section class="sheet noprint" id="setSheet" aria-label="Ajustes" role="dialog">
   <div class="grab"></div>
   <h2>Ajustes</h2>
@@ -149,6 +180,6 @@ th:first-child,td:first-child,td.f{text-align:left}td.f{white-space:normal;min-w
     <button id="print">Guardar PDF</button>
   </div>
 </section>
-<script type="module" src="./app.js"></script>
+<script type="module" src="./inicio.js"></script>
 </body>
 </html>
