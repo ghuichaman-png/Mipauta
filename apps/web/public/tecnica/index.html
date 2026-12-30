@@ -32,6 +32,9 @@ button,select,input{font:inherit;color:inherit}
 .chip{padding:6px 12px;border-radius:999px;font-size:14px;font-weight:600}
 #cue{position:absolute;left:50%;top:var(--cue,38%);transform:translateX(-50%);width:max-content;max-width:88%;text-align:center;font-size:26px;font-weight:800;padding:12px 20px;border-radius:18px;color:#fff;background:var(--bad);opacity:0;transition:opacity .2s;pointer-events:none}
 #cue small{display:block;font-size:16px;font-weight:600;opacity:.92;margin-top:4px}
+/* Durante la serie el aviso va abajo, al lado de Terminar: no tapa el cuerpo ni la tarjeta */
+.running #cue{left:108px;right:12px;top:auto;bottom:var(--bottom,max(16px,env(safe-area-inset-bottom)));transform:none;width:auto;max-width:none;min-height:84px;display:flex;flex-direction:column;justify-content:center;padding:8px 14px;font-size:24px;line-height:1.15}
+.running #angle,.running #phase:not(.pausa),.running #fps{display:none}
 #cue.on{opacity:1}#cue.good{background:#0e8a52}#cue.info{background:var(--glass)}
 .row{display:flex;align-items:center;gap:12px}
 #guide{display:flex;flex-direction:column;align-items:center;width:136px;padding:10px 10px 8px;border-radius:20px;background:rgba(16,19,26,.72)}

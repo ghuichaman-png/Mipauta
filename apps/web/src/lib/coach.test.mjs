@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  AHEAD, bendSide, Ema, EXERCISES, facing, ghostPose, ghostProgress, guideAt, guideFigure, LM, MEASURES, RepTracker, smoothingFor, tempoCue, visibleRange,
+  AHEAD, bendSide, chooseSide, Ema, framing, JumpFilter, EXERCISES, facing, ghostPose, ghostProgress, guideAt, guideFigure, LM, MEASURES, RepTracker, smoothingFor, tempoCue, visibleRange,
 } from '../../public/tecnica/coach.js';
 
 /** Curl simulado: sube en 1,5 s, pausa 0,3 s, baja en 2,5 s y descansa 0,7 s. */
@@ -155,5 +155,72 @@ describe('guía de la repetición', () => {
     };
     expect(serie(0.7)).toEqual({ aviso: true, falla: true });
     expect(serie(1.6)).toEqual({ aviso: false, falla: false });
+  });
+});
+
+// Casos sacados de un video real: persona sentada, de frente, que sube los dos brazos.
+describe('persona sentada de frente', () => {
+  const ex = EXERCISES.abduccion;
+  // tramos: [segundos, ángulo final]; extra: otras medidas según el tiempo
+  const correr = (tramos, extra = () => ({}), desde = 35) => {
+    const tr = new RepTracker(ex), evs = [];
+    let t = 0, a = desde;
+    for (const [dur, fin] of tramos) {
+      const ini = a, n = Math.round(dur * 30);
+      for (let i = 1; i <= n; i++) { a = ini + (fin - ini) * i / n; t += 1 / 30; evs.push(...tr.feed(t, { abduccionHombro: a, codo: 170, tronco: 0, ...extra(t) })); }
+    }
+    return { tr, evs, reps: evs.filter((e) => e.tipo === 'rep').map((e) => e.rep) };
+  };
+
+  it('cuenta aunque el brazo descanse en 35° y no en los 20° de la regla', () => {
+    const { reps, tr } = correr([[1.5, 35], [1.8, 88], [2.3, 35], [1.5, 35], [1.8, 88], [2.3, 35], [1.5, 35]]);
+    expect(reps).toHaveLength(2);
+    expect(tr.phase).toBe('reposo');
+    for (const r of reps) expect(r.fallas).toEqual([]);
+  });
+
+  it('acomodar el brazo no cuenta ni deja la guía pegada en "sube"', () => {
+    const { reps, tr } = correr([[1, 20], [0.4, 36], [2, 36]], undefined, 20);
+    expect(reps).toHaveLength(0);
+    expect(tr.phase).toBe('reposo');
+  });
+
+  it('una subida y bajada de menos de 0,6 s es ruido', () => {
+    expect(correr([[1, 20], [0.2, 80], [0.2, 20], [1, 20]], undefined, 20).reps).toHaveLength(0);
+  });
+
+  it('una falla de un par de cuadros no avisa; una que se mantiene, sí', () => {
+    const tramos = [[1, 20], [1.8, 88], [2.3, 20], [1, 20]];
+    const codo = (a, b) => (t) => (t > a && t < b ? { codo: 110 } : {});
+    expect(correr(tramos, codo(2, 2.1), 20).reps[0].fallas).toEqual([]);
+    expect(correr(tramos, codo(2, 2.5), 20).reps[0].fallas.map((f) => f.medida)).toEqual(['codo']);
+  });
+
+  it('el error de medición no se cobra como falta de recorrido, pero quedarse corto sí', () => {
+    const tope = (m) => correr([[1, 20], [1.8, m], [2.3, 20], [1, 20]], undefined, 20).reps[0].fallas.map((f) => f.tipo);
+    expect(tope(83)).toEqual([]);
+    expect(tope(78)).toEqual(['rango']);
+  });
+
+  it('el brazo medido no salta de lado por diferencias chicas', () => {
+    expect(chooseSide([], ex, 'izq', { izq: 60, der: 66 })).toBe('izq');
+    expect(chooseSide([], ex, 'izq', { izq: 20, der: 60 })).toBe('der');
+    expect(chooseSide([], ex, null, { izq: 60, der: NaN })).toBe('izq');
+  });
+
+  it('descarta un salto imposible y acepta uno que se mantiene', () => {
+    const f = new JumpFilter();
+    expect(f.push(30, 0)).toBe(30);
+    expect(f.push(90, 1 / 30)).toBeNaN();
+    expect(f.push(33, 2 / 30)).toBe(33);
+    expect(f.push(90, 0.1)).toBeNaN();
+    expect(f.push(90, 0.4)).toBe(90);
+  });
+
+  it('muy cerca pide alejarse, no acercarse', () => {
+    const lms = Array.from({ length: 33 }, () => ({ x: 0.5, y: 0.5, visibility: 0.9 }));
+    const pon = (n, d, y) => { lms[LM[n][0]] = { x: 0.5 + d, y, visibility: 0.9 }; lms[LM[n][1]] = { x: 0.5 - d, y, visibility: 0.9 }; };
+    pon('hombro', 0.3, 0.5); pon('codo', 0.36, 0.6); pon('muneca', 0.39, 0.68); pon('cadera', 0.15, 0.7);
+    expect(framing(lms, ex, 'izq', { x0: 0, x1: 1 }, 384 / 848).msg).toBe('Aléjate un paso');
   });
 });

@@ -33,6 +33,21 @@ export const MEASURES = {
   brazo: (p, s) => tiltFromVertical(p[side('hombro', s)], p[side('codo', s)]),
 };
 
+// De frente se ven los dos lados: el tronco se mide por el centro, para no depender del brazo que se mueve.
+const mid = (a, b) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
+export const isFrontal = (ex) => ex.principal === 'abduccionHombro';
+export const measure = (k, p, s, ex) => (k === 'tronco' && isFrontal(ex)
+  ? tiltFromVertical(mid(p[23], p[24]), mid(p[11], p[12])) : MEASURES[k](p, s));
+
+// Los puntos de esa medida se ven y están dentro de la imagen: si no, MediaPipe los inventa y la medida no sirve.
+export function measureSeen(landmarks, k, s, ex, min = 0.5) {
+  const sides = k === 'tronco' && isFrontal(ex) ? ['izq', 'der'] : [s];
+  return sides.every((x) => MEASURE_SEGMENTS[k].flat().every((n) => {
+    const l = landmarks[side(n, x)];
+    return l && (l.visibility ?? 0) >= min && l.x > 0 && l.x < 1 && l.y > 0 && l.y < 1;
+  }));
+}
+
 export const MEASURE_LABEL = {
   rodilla: 'Rodilla', cadera: 'Cadera', codo: 'Codo', abduccionHombro: 'Abducción de hombro',
   tronco: 'Inclinación del tronco', brazo: 'Brazo respecto de la vertical',
@@ -94,8 +109,21 @@ export const EXERCISES = {
   },
 };
 
-// Elige el lado más visible para los puntos del ejercicio
-export function pickSide(landmarks, ex) {
+// Lado que se mide, sin saltar de uno a otro. De frente manda el brazo más levantado (angs: ángulo de cada lado);
+// de lado, el que mejor se ve. Solo cambia con una diferencia clara; durante la repetición quien llama no debe cambiarlo.
+export function chooseSide(landmarks, ex, prev, angs = {}) {
+  if (isFrontal(ex)) {
+    const { izq, der } = angs;
+    if (!Number.isFinite(izq) || !Number.isFinite(der)) return Number.isFinite(der) ? 'der' : Number.isFinite(izq) ? 'izq' : prev ?? 'izq';
+    if (prev && Math.abs(izq - der) < 8) return prev;
+    return (izq - der) * (ex.meta - ex.reposo) >= 0 ? 'izq' : 'der';
+  }
+  const { li, de, n } = sideVisibility(landmarks, ex);
+  if (prev && Math.abs(li - de) < 0.12 * n) return prev;
+  return li >= de ? 'izq' : 'der';
+}
+
+function sideVisibility(landmarks, ex) {
   const names = new Set();
   for (const m of [ex.principal, ...ex.limites.map((l) => l.medida)])
     for (const seg of MEASURE_SEGMENTS[m]) seg.forEach((n) => names.add(n));
@@ -104,7 +132,7 @@ export function pickSide(landmarks, ex) {
     li += landmarks[LM[n][0]]?.visibility ?? 0;
     de += landmarks[LM[n][1]]?.visibility ?? 0;
   }
-  return li >= de ? 'izq' : 'der';
+  return { li, de, n: names.size };
 }
 
 export function visibleEnough(landmarks, ex, s, min = 0.5) {
@@ -117,7 +145,7 @@ export function visibleEnough(landmarks, ex, s, min = 0.5) {
 // solo bloquea si falta un punto o la persona se ve muy chica; el centrado es solo una sugerencia.
 // landmarks normalizados (0-1). Devuelve { ok, msg, hint, box, parts } (parts: cada punto y si se ve).
 // view: franja horizontal de la imagen que se ve en pantalla (0-1), para sugerir el centrado.
-export function framing(landmarks, ex, s, view = { x0: 0, x1: 1 }) {
+export function framing(landmarks, ex, s, view = { x0: 0, x1: 1 }, aspect = 1) {
   const names = new Set();
   for (const m of [ex.principal, ...ex.limites.map((l) => l.medida)])
     for (const seg of MEASURE_SEGMENTS[m]) seg.forEach((n) => names.add(n));
@@ -136,7 +164,17 @@ export function framing(landmarks, ex, s, view = { x0: 0, x1: 1 }) {
     const hint = fuera.length ? 'Aléjate un paso o apunta el celular más abajo' : 'Ponte de lado y que nada te tape';
     return { ok: false, msg, hint, box, parts };
   }
-  if (box.y1 - box.y0 < 0.22) return { ok: false, msg: 'Te veo muy lejos', hint: 'Acércate un paso', box, parts };
+  if (box.y1 - box.y0 < 0.22 && !(isFrontal(ex) && Math.abs(landmarks[11].x - landmarks[12].x) > 0.25 * (view.x1 - view.x0))) return { ok: false, msg: 'Te veo muy lejos', hint: 'Acércate un paso', box, parts };
+  if (isFrontal(ex)) {
+    // ¿Cabrán los codos al levantar los brazos? Solo largo del brazo por ancho/alto de la imagen (aspect).
+    const out = ['izq', 'der'].some((x) => {
+      const h = landmarks[side('hombro', x)], c = landmarks[side('codo', x)], o = landmarks[side('hombro', x === 'izq' ? 'der' : 'izq')];
+      if (!h || !c || !o || (c.visibility ?? 0) < 0.35) return false;
+      const x1 = h.x + Math.sign(h.x - o.x) * Math.hypot(c.x - h.x, (c.y - h.y) / aspect);
+      return x1 < view.x0 || x1 > view.x1;
+    });
+    if (out) return { ok: false, msg: 'Aléjate un paso', hint: 'Al subir los brazos te sales de la pantalla', box, parts };
+  }
   const cx = (box.x0 + box.x1) / 2;
   const margin = 0.15 * (view.x1 - view.x0);
   const hint = cx < view.x0 + margin || cx > view.x1 - margin ? 'Si puedes, ponte más al centro' : '';
@@ -153,6 +191,18 @@ export function visibleRange(vw, vh, sw, sh) {
   return { x0: (1 - w) / 2, x1: (1 + w) / 2 };
 }
 
+// Descarta saltos imposibles: MediaPipe a veces confunde un punto por unos cuadros. Si el salto dura más de HOLD_T, se acepta.
+const MAX_SPEED = 600, HOLD_T = 0.25; // grados por segundo; segundos
+export class JumpFilter {
+  constructor() { this.v = null; this.t = null; }
+  push(a, t) {
+    if (!Number.isFinite(a)) return NaN;
+    if (this.v != null && t - this.t < HOLD_T && Math.abs(a - this.v) > Math.max(12, MAX_SPEED * (t - this.t))) return NaN;
+    this.v = a; this.t = t;
+    return a;
+  }
+}
+
 // Suavizado exponencial simple
 export class Ema {
   constructor(alpha = 0.45) { this.a = alpha; this.v = null; }
@@ -161,6 +211,12 @@ export class Ema {
 }
 
 const START = 0.12, TURN = 0.15, END = 0.1, MIN_COUNT = 0.5, HOLD = 0.05;
+// Quieto: el recorrido varía menos de STILL_P durante STILL_T s. REST_MAX: hasta dónde se acepta un reposo que no
+// llega al ángulo de la regla (sentado, brazo apoyado). Solo sirve para detectar; el rango se puntúa con la regla.
+const STILL_P = 0.05, STILL_T = 0.8, REST_MAX = 0.3;
+// MIN_REP: una repetición más corta (s) es ruido de la cámara. FAULT_T: lo que debe durar una falla para avisarla.
+// RANGE_TOL: error de medición (grados) que no se cobra como falta de recorrido.
+const MIN_REP = 0.6, FAULT_T = 0.2, RANGE_TOL = 3;
 
 // Contador de repeticiones con reglas. Se alimenta cuadro a cuadro con feed(t, medidas).
 // t en segundos. medidas: { principal: ángulo, [medida]: valor }.
@@ -174,6 +230,14 @@ export class RepTracker {
     this.rep = null;
     this.prevA = null; this.prevT = null;
     this.vel = new Ema(0.35);
+    this.rest = 0; // avance en que la persona descansa de verdad
+    this.stillP = null; this.stillT = null;
+  }
+
+  // Segundos que lleva quieta en el mismo punto
+  still(t, p) {
+    if (this.stillP == null || Math.abs(p - this.stillP) > STILL_P) { this.stillP = p; this.stillT = t; }
+    return t - this.stillT;
   }
 
   progress(a) { const { reposo, meta } = this.ex; return (a - reposo) / (meta - reposo); }
@@ -187,13 +251,19 @@ export class RepTracker {
     if (this.prevT != null && t > this.prevT) w = this.vel.push(Math.abs(a - this.prevA) / (t - this.prevT));
     this.prevA = a; this.prevT = t;
 
+    const quieta = this.still(t, p) >= STILL_T, nuevo = Math.max(0, Math.min(REST_MAX, p));
+    if (this.phase === 'reposo' && quieta) this.rest = nuevo;
+    // Movió algo y se quedó quieta cerca del reposo: no era una repetición
+    if (this.phase === 'ida' && quieta && this.rep.pMax < MIN_COUNT && p < REST_MAX + END) {
+      this.phase = 'reposo'; this.rep = null; this.rest = nuevo; ev.push({ tipo: 'cancelada' });
+    }
     if (this.phase === 'reposo') {
-      if (p < START) { this.lastRestT = t; this.baseline = { ...m }; }
-      else if (p > TURN + 0.05) {
+      if (p < this.rest + START) { this.lastRestT = t; this.baseline = { ...m }; }
+      else if (p > this.rest + TURN + 0.05) {
         this.phase = 'ida';
         this.rep = {
           t0: this.lastRestT ?? t, pMax: p, pFirst: p, tMax: t, tHoldEnd: t, aHoldEnd: a, aMin: a, aMax: a,
-          velIdaMax: 0, velVueltaMax: 0, fallas: new Set(), base: this.baseline ?? { ...m },
+          velIdaMax: 0, velVueltaMax: 0, fallas: new Set(), desde: {}, base: this.baseline ?? { ...m },
         };
         ev.push({ tipo: 'inicio' });
       }
@@ -209,12 +279,13 @@ export class RepTracker {
       } else if (this.phase === 'vuelta') {
         if (w != null) r.velVueltaMax = Math.max(r.velVueltaMax, w);
         if (p > r.pMax) { this.phase = 'ida'; r.pMax = p; r.tHoldEnd = t; r.aHoldEnd = a; } // volvió a profundizar
-        else if (p < END) {
-          r.t1 = t; r.a1 = a;
+        else if (p < this.rest + END || (quieta && p < REST_MAX + END)) {
+          r.t1 = p < this.rest + END ? t : this.stillT; r.a1 = a;
+          if (quieta) this.rest = nuevo;
           this.phase = 'reposo';
           this.lastRestT = t;
           this.rep = null;
-          if (r.pMax >= MIN_COUNT) ev.push({ tipo: 'rep', rep: this.finish(r) });
+          if (r.pMax >= MIN_COUNT && r.t1 - r.t0 >= MIN_REP) ev.push({ tipo: 'rep', rep: this.finish(r) });
         }
       }
       // Límites en vivo
@@ -224,7 +295,8 @@ export class RepTracker {
         const ref = r.base?.[l.medida];
         const bad = (l.max != null && v > l.max) || (l.min != null && v < l.min) ||
           (l.maxCambio != null && Number.isFinite(ref) && Math.abs(v - ref) > l.maxCambio);
-        if (bad && !r.fallas.has(l.medida)) { r.fallas.add(l.medida); ev.push({ tipo: 'limite', limite: l, valor: v }); }
+        if (!bad) delete r.desde[l.medida]; else r.desde[l.medida] ??= t;
+        if (bad && r.pMax > REST_MAX && t - r.desde[l.medida] >= FAULT_T && !r.fallas.has(l.medida)) { r.fallas.add(l.medida); ev.push({ tipo: 'limite', limite: l, valor: v }); }
       }
     }
     return ev;
@@ -237,8 +309,8 @@ export class RepTracker {
     for (const l of this.ex.limites) {
       const v = m[l.medida];
       const ref = base?.[l.medida];
-      out[l.medida] = Number.isFinite(v) && ((l.max != null && v > l.max) || (l.min != null && v < l.min) ||
-        (l.maxCambio != null && Number.isFinite(ref) && this.phase !== 'reposo' && Math.abs(v - ref) > l.maxCambio));
+      out[l.medida] = this.phase !== 'reposo' && Number.isFinite(v) && ((l.max != null && v > l.max) || (l.min != null && v < l.min) ||
+        (l.maxCambio != null && Number.isFinite(ref) && Math.abs(v - ref) > l.maxCambio));
     }
     return out;
   }
@@ -256,7 +328,7 @@ export class RepTracker {
     const velPico = conc === 'ida' ? r.velIdaMax : r.velVueltaMax;
     const fallas = [];
     let score = 100;
-    if (r.pMax < 1) { fallas.push({ tipo: 'rango', aviso: ex.msgRango, detalle: `Llegaste al ${Math.round(r.pMax * 100)}% del recorrido` }); score -= Math.round(40 * Math.min(1, (1 - r.pMax) / 0.5)); }
+    if (r.pMax < 1 - RANGE_TOL / Math.abs(ex.meta - ex.reposo)) { fallas.push({ tipo: 'rango', aviso: ex.msgRango, detalle: `Llegaste al ${Math.round(r.pMax * 100)}% del recorrido` }); score -= Math.round(40 * Math.min(1, (1 - r.pMax) / 0.5)); }
     for (const fase of ['ida', 'vuelta']) {
       const min = ex.tempo[fase];
       const dur = fase === 'ida' ? ida : vuelta;
@@ -379,7 +451,7 @@ export function ghostProgress(ini, ex, g) {
 
 // Figura de la tarjeta: cuerpo tipo (largos de la referencia) que mira a la derecha, con el tobillo en 0,0.
 const BODY = { tibia: 74, muslo: 78, tronco: 84, brazo: 50, antebrazo: 48, cabeza: 40 };
-export function guideFigure(ex, g) {
+export function guideFigure(ex, g, ambos = false) {
   const tobillo = { x: 0, y: 0 }, piernas = ex.principal === 'rodilla';
   const sentado = piernas && ex.meta > ex.reposo;
   const a = !piernas ? { tibia: 0, muslo: 0, tronco: 0 } : sentado ? { tibia: 0, muslo: ex.reposo - 180, tronco: 0 } : legsAt(ex.reposo, BODY, ex);
@@ -397,7 +469,7 @@ export function guideFigure(ex, g) {
     pose.codo = from(pose.hombro, BODY.brazo, mix(180, 120, k), 1);
     pose.muneca = from(pose.codo, BODY.antebrazo, mix(170, 80, k), 1);
   }
-  if (frente) pose.otro = Object.fromEntries(Object.entries(ini).map(([n, q]) => [n, { x: -q.x, y: q.y }])); // lado quieto
+  if (frente) pose.otro = Object.fromEntries(Object.entries(ambos ? pose : ini).map(([n, q]) => [n, { x: -q.x, y: q.y }]));
   return pose;
 }
 
