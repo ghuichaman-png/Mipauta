@@ -1,10 +1,11 @@
 import { MaterialIcons } from '@expo/vector-icons';
 import { formatDays, formatDose, itemsForDate, treatmentWeek, type Sensation } from '@app/shared';
-import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useRef, useState } from 'react';
+import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
+import { useCallback, useRef, useState } from 'react';
 import { StatusBar } from 'expo-status-bar';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { EvaScale } from '../../src/components/EvaScale';
+import { FigureDemo } from '../../src/components/FigureDemo';
 import { HoldTimer } from '../../src/components/HoldTimer';
 import { MediaPlayer } from '../../src/components/MediaPlayer';
 import { PatientGate } from '../../src/components/PatientGate';
@@ -13,6 +14,7 @@ import { Button, Screen, Text } from '../../src/components/ui';
 import { doseParts } from '@app/shared';
 import { usePatient } from '../../src/lib/patientData';
 import type { Snapshot } from '../../src/lib/queries';
+import { figureKey, takeGuidedSeries } from '../../src/lib/tecnica';
 import { fonts, radius, spacing, TOUCH, useTheme } from '../../src/theme';
 
 export default function Detalle() {
@@ -28,9 +30,19 @@ function DetalleContent({ snap, itemId }: { snap: Snapshot; itemId: string }) {
   const existing = snap.completions.find((c) => c.plan_item_id === itemId && c.session_date === snap.today);
   const [pain, setPain] = useState<number | null>(existing?.pain ?? null);
   const [seriesDone, setSeriesDone] = useState(0);
+  const [demo, setDemo] = useState<'figura' | 'video'>('figura');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const lock = useRef(false); // evita doble toque
+
+  // Al volver de "Hacer con la figura", las series hechas se suman al contador.
+  const sets = item?.sets ?? 0;
+  useFocusEffect(
+    useCallback(() => {
+      const n = takeGuidedSeries(itemId);
+      if (n) setSeriesDone((d) => Math.min(sets, d + n));
+    }, [itemId, sets]),
+  );
 
   if (!item) {
     return (
@@ -74,6 +86,8 @@ function DetalleContent({ snap, itemId }: { snap: Snapshot; itemId: string }) {
   const dose = doseParts(item);
   const serieLabel = item.sets ? `Serie ${Math.min(seriesDone + 1, item.sets)} de ${item.sets}` : undefined;
   const ink = c.onSignal;
+  const figure = figureKey(item.exercise) !== null;
+  const goTecnica = (modo: 'guia' | 'camara') => router.push({ pathname: '/tecnica/[itemId]', params: { itemId: item.id, modo, serie: String(seriesDone + 1) } });
 
   return (
     <Screen scroll={false} padded={false} background={c.signal}>
@@ -89,7 +103,22 @@ function DetalleContent({ snap, itemId }: { snap: Snapshot; itemId: string }) {
           </View>
         </View>
 
-        <MediaPlayer exercise={item.exercise} label={serieLabel} />
+        {figure ? (
+          <View style={[styles.tabs, { backgroundColor: c.ink }]}>
+            {(['figura', 'video'] as const).map((k) => (
+              <Pressable
+                key={k}
+                accessibilityRole="button"
+                accessibilityState={{ selected: demo === k }}
+                onPress={() => setDemo(k)}
+                style={[styles.tab, demo === k && { backgroundColor: c.onInk }]}
+              >
+                <Text variant="labelLg" color={demo === k ? c.ink : c.onInk}>{k === 'figura' ? 'Así se hace' : 'Video'}</Text>
+              </Pressable>
+            ))}
+          </View>
+        ) : null}
+        {figure && demo === 'figura' ? <FigureDemo exercise={item.exercise} /> : <MediaPlayer exercise={item.exercise} label={serieLabel} />}
 
         <View style={{ gap: 4 }}>
           <Text variant="labelSm" color={ink}>
@@ -103,6 +132,13 @@ function DetalleContent({ snap, itemId }: { snap: Snapshot; itemId: string }) {
           {dose.small ? <Text variant="labelMd" color={ink} style={{ paddingBottom: 14, flexShrink: 1 }}>{dose.small}</Text> : null}
         </View>
 
+        {figure ? (
+          <View style={{ gap: spacing.sm }}>
+            <Button kind="dark" label="Hacer con la figura" onPress={() => goTecnica('guia')} />
+            {item.exercise.camera_check ? <Button kind="secondary" label="Hacer con la cámara" onPress={() => goTecnica('camara')} /> : null}
+          </View>
+        ) : null}
+
         {item.sets ? <SeriesCounter sets={item.sets} done={seriesDone} onToggle={setSeriesDone} /> : null}
         {item.hold_seconds ? <HoldTimer seconds={item.hold_seconds} /> : null}
 
@@ -115,14 +151,6 @@ function DetalleContent({ snap, itemId }: { snap: Snapshot; itemId: string }) {
             {item.exercise.description ? <Text variant="bodyMd" color={ink}>{item.exercise.description}</Text> : null}
             {item.notes ? <Text variant="bodyMd" color={ink} style={{ fontFamily: fonts.bodySemi }}>{item.notes}</Text> : null}
           </View>
-        ) : null}
-
-        {item.exercise.camera_key ? (
-          <Button
-            kind="secondary"
-            label="Revisar mi técnica con la cámara"
-            onPress={() => router.push(`/tecnica/${item.id}`)}
-          />
         ) : null}
 
         <EvaScale value={pain} onChange={setPain} disabled={saving || !scheduledToday} outline={c.ink} />
@@ -153,6 +181,8 @@ const styles = StyleSheet.create({
   nav: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   back: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: TOUCH, paddingRight: spacing.sm },
   pill: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: radius.full },
+  tabs: { flexDirection: 'row', alignSelf: 'flex-start', borderRadius: radius.full, padding: 4 },
+  tab: { minHeight: TOUCH, justifyContent: 'center', paddingHorizontal: 18, borderRadius: radius.full },
   dose: { flexDirection: 'row', alignItems: 'flex-end', gap: 12 },
   notes: { gap: spacing.sm, borderTopWidth: 2, paddingTop: spacing.md },
   error: { borderRadius: radius.md, padding: spacing.sm },

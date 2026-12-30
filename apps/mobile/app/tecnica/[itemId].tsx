@@ -1,5 +1,5 @@
 import { MaterialIcons } from '@expo/vector-icons';
-import { CAMERA_KEYS, itemsForDate, type CameraKey, type Sensation } from '@app/shared';
+import { itemsForDate, type CameraKey, type Sensation } from '@app/shared';
 import { useCameraPermissions } from 'expo-camera';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import * as Speech from 'expo-speech';
@@ -12,15 +12,14 @@ import { PatientGate } from '../../src/components/PatientGate';
 import { Button, Screen, Text } from '../../src/components/ui';
 import { usePatient } from '../../src/lib/patientData';
 import type { CameraMetrics, CameraSeries, Snapshot } from '../../src/lib/queries';
+import { addGuidedSeries, figureKey, tecnicaUrl, WEB_URL } from '../../src/lib/tecnica';
 import { spacing, TOUCH, useTheme } from '../../src/theme';
 
-/** Página del modo cámara, servida por el panel web. Corre todo en el celular: no se graba ni envía video. */
-const WEB_URL = (process.env.EXPO_PUBLIC_WEB_URL || 'https://mipauta.vercel.app').replace(/\/$/, '');
 const MAX_SERIES = 10;
 
 export default function Tecnica() {
-  const { itemId } = useLocalSearchParams<{ itemId: string }>();
-  return <PatientGate>{(snap) => <TecnicaContent snap={snap} itemId={String(itemId)} />}</PatientGate>;
+  const { itemId, modo, serie } = useLocalSearchParams<{ itemId: string; modo?: string; serie?: string }>();
+  return <PatientGate>{(snap) => <TecnicaContent snap={snap} itemId={String(itemId)} guide={modo === 'guia'} serie={Number(serie) || 1} />}</PatientGate>;
 }
 
 const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : 0);
@@ -48,7 +47,8 @@ function toSeries(msg: Record<string, unknown>, key: CameraKey): CameraSeries | 
   };
 }
 
-function TecnicaContent({ snap, itemId }: { snap: Snapshot; itemId: string }) {
+/** `guide`: serie siguiendo la figura, sin cámara y sin medir nada. `serie`: la que sigue según el contador del ejercicio. */
+function TecnicaContent({ snap, itemId, guide, serie: nextSerie }: { snap: Snapshot; itemId: string; guide: boolean; serie: number }) {
   const router = useRouter();
   const { c } = useTheme();
   const { save } = usePatient();
@@ -57,7 +57,7 @@ function TecnicaContent({ snap, itemId }: { snap: Snapshot; itemId: string }) {
   const saving = useRef(false);
   const insets = useSafeAreaInsets();
   const item = snap.items.find((i) => i.id === itemId);
-  const key = item?.exercise.camera_key ?? null;
+  const key = item ? figureKey(item.exercise) : null;
   const scheduledToday = itemsForDate(snap.items, snap.today).some((i) => i.id === itemId);
   const existing = snap.completions.find((x) => x.plan_item_id === itemId && x.session_date === snap.today);
 
@@ -65,22 +65,26 @@ function TecnicaContent({ snap, itemId }: { snap: Snapshot; itemId: string }) {
 
   // Fija al abrir: si cambiara al guardar una serie, la página se recargaría en medio de la sesión.
   const [uri] = useState(() => {
-    const q = [`ejercicio=${encodeURIComponent(key ?? '')}`, 'app=1', `top=${Math.round(insets.top)}`, `bottom=${Math.round(insets.bottom)}`];
-    if (item?.reps) q.push(`reps=${item.reps}`);
-    if (item?.sets) q.push(`series=${item.sets}`, `serie=${(existing?.camera_metrics?.series.length ?? 0) + 1}`);
-    return `${WEB_URL}/tecnica/index.html?${q.join('&')}`;
+    if (!item) return WEB_URL;
+    const q: Record<string, string | number> = { modo: guide ? 'guia' : 'camara', app: 1, top: Math.round(insets.top), bottom: Math.round(insets.bottom) };
+    if (item.reps) q.reps = item.reps;
+    if (item.sets) {
+      q.series = item.sets;
+      q.serie = guide ? nextSerie : (existing?.camera_metrics?.series.length ?? 0) + 1;
+    }
+    return tecnicaUrl(item.exercise, q);
   });
 
-  if (!item || !key || !(CAMERA_KEYS as readonly string[]).includes(key)) {
+  if (!item || !key || (!guide && !item.exercise.camera_check)) {
     return (
       <Screen>
-        <Text variant="displaySm">Este ejercicio no tiene revisión con cámara</Text>
+        <Text variant="displaySm">{guide ? 'Este ejercicio no tiene figura' : 'Este ejercicio no tiene revisión con cámara'}</Text>
         <Button label="Volver" onPress={() => router.back()} />
       </Screen>
     );
   }
 
-  if (!permission?.granted) {
+  if (!guide && !permission?.granted) {
     return (
       <Screen>
         <Text variant="displaySm">Revisar tu técnica con la cámara</Text>
@@ -100,6 +104,11 @@ function TecnicaContent({ snap, itemId }: { snap: Snapshot; itemId: string }) {
     if (msg.tipo === 'voz' && typeof msg.texto === 'string') {
       Speech.stop();
       Speech.speak(msg.texto.slice(0, 120), { language: 'es-CL', rate: 1.05 });
+      return;
+    }
+    if (guide) {
+      // No se midió nada: no se guardan cifras. La serie se suma al contador de la pantalla del ejercicio.
+      if (msg.tipo === 'serie' && msg.modo === 'guia' && num(msg.reps) > 0) addGuidedSeries(itemId);
       return;
     }
     if (msg.tipo !== 'serie' || !scheduledToday || saving.current) return;
@@ -126,7 +135,7 @@ function TecnicaContent({ snap, itemId }: { snap: Snapshot; itemId: string }) {
     }
   }
 
-  const notice = status ?? (scheduledToday ? null : 'No está programado para hoy: puedes practicar, pero no se guarda.');
+  const notice = status ?? (guide || scheduledToday ? null : 'No está programado para hoy: puedes practicar, pero no se guarda.');
 
   return (
     <View style={styles.root}>

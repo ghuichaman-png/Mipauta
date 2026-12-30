@@ -1,4 +1,4 @@
-import type { CameraKey, Completion, PlanItem, Sensation } from '@app/shared';
+import type { CameraKey, CameraRules, Completion, DoseType, PlanItem, Sensation } from '@app/shared';
 import { addDays, todayCL } from './dates';
 import { ensureSession } from './device';
 import { supabase } from './supabase';
@@ -13,7 +13,13 @@ export type ExerciseRow = {
   storage_path: string | null;
   execution_hint: string | null;
   instructions: string[] | null;
+  dose_type: DoseType;
+  /** Movimiento de la figura; null = sin figura. */
   camera_key: CameraKey | null;
+  /** Además de la figura, se puede revisar con la cámara. */
+  camera_check: boolean;
+  /** Reglas del tratante; null = valores de partida del movimiento. */
+  camera_rules: CameraRules | null;
 };
 
 export type ItemRow = PlanItem & {
@@ -97,7 +103,7 @@ export async function loadSnapshot(): Promise<LoadResult> {
   const { data: items, error: iErr } = await supabase
     .from('plan_items')
     .select(
-      'id, plan_id, exercise_id, sets, reps, duration_seconds, hold_seconds, schedule, notes, position, exercise:exercises(id, title, description, body_region, media_type, media_url, storage_path, execution_hint, instructions, camera_key)',
+      'id, plan_id, exercise_id, sets, reps, duration_seconds, hold_seconds, schedule, notes, position, exercise:exercises(id, title, description, body_region, media_type, media_url, storage_path, execution_hint, instructions, dose_type, camera_key, camera_check, camera_rules)',
     )
     .eq('plan_id', plan.id)
     .order('position', { ascending: true });
