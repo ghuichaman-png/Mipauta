@@ -13,6 +13,10 @@ export interface CoachExercise extends Omit<CameraRules, 'tempo'> {
 }
 export type Point = { x: number; y: number };
 export type Pose = Record<string, Point>;
+export type Landmark = Point & { visibility?: number };
+/** Puntos del cuerpo en un cuadro del video; null si no se ve a nadie. */
+export type VideoFrame = { t: number; lms: Landmark[] | null };
+export type AngleSample = { t: number; a: number };
 export interface RepFrame {
   g: number;
   palabra: string;
@@ -32,7 +36,12 @@ export interface Coach {
   repLoop(ex: CoachExercise, t: number): RepFrame;
   poseAngle(pose: Pose, ex: CoachExercise): number;
   mainJoints(ex: CoachExercise): [string, string, string];
+  videoAngles(frames: VideoFrame[], ex: CoachExercise, w: number, h: number): { samples: AngleSample[]; seen: number };
+  measureReps(samples: AngleSample[], tpl: CoachExercise): { reposo: number; meta: number; tempo: { ida: number; vuelta: number; pausa: number }; reps: number } | null;
 }
+
+/** El hombro se mira de frente; los demás movimientos, de lado. */
+export const isFrontal = (ex: CoachExercise) => ex.principal === 'abduccionHombro';
 
 const COACH_URL = '/tecnica/coach.js';
 let loading: Promise<Coach> | null = null;

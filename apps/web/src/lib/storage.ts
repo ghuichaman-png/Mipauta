@@ -30,6 +30,13 @@ export function storagePathFor(exerciseId: string, _fileName: string, mime: stri
   return { ok: true, path: `exercises/${exerciseId}/${crypto.randomUUID()}.${EXT_BY_MIME[mime]}` };
 }
 
+/** Carpeta temporal del usuario: el video pasa por aquí camino al análisis y se borra al terminar. */
+export const tmpPathFor = (userId: string, mime: string) => `tmp/${userId}/${crypto.randomUUID()}.${EXT_BY_MIME[mime]}`;
+export function isOwnTmpPath(userId: string, path: string): boolean {
+  const m = /^tmp\/([0-9a-f-]{36})\/([0-9a-f-]{36})\.(mp4|webm)$/i.exec(path);
+  return !!m && m[1] === userId && UUID.test(m[2]!);
+}
+
 /** ¿Esta ruta pertenece a este ejercicio y tiene una extensión permitida para el tipo de medio? */
 export function isOwnMediaPath(exerciseId: string, path: string, mediaType: 'video_upload' | 'image'): boolean {
   const m = /^exercises\/([0-9a-f-]{36})\/[0-9a-f-]{36}\.(mp4|webm|jpg|png|webp)$/i.exec(path);

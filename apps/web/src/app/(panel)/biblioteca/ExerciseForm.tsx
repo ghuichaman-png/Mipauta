@@ -10,10 +10,12 @@ import type { ExerciseRow } from '@/lib/db';
 import { draftFrom, draftProblems, draftToExercise, draftToInput, hasFigure, rulesToDraft, SECTIONS, type ExerciseDraft } from '@/lib/exerciseDraft';
 import { ACCEPTED_IMAGE, ACCEPTED_VIDEO, MEDIA_BUCKET, storagePathFor, validateMediaFile } from '@/lib/storage';
 import { createClient } from '@/lib/supabase/client';
+import { applySuggestion } from '@/lib/videoSuggestion';
 import { attachExerciseMedia, createExercise, updateExercise } from './actions';
 import { CameraSection } from './CameraSection';
 import { choiceClasses, ErrorText, Hint, Label, Section, Switch } from './formParts';
 import { PatientPhone } from './PatientPhone';
+import { VideoStart, type VideoResult } from './VideoStart';
 
 const MEDIA_OPTIONS: { value: ExerciseRow['media_type']; label: string }[] = [
   { value: 'video_link', label: 'Link' },
@@ -34,9 +36,11 @@ interface Props {
   cancelHref: string;
   /** URL firmada del archivo ya subido, para la vista previa. */
   savedFileUrl?: string | null;
+  /** Muestra "Empezar desde un video" (requiere la clave de Gemini en el servidor). */
+  fromVideo?: boolean;
 }
 
-export function ExerciseForm({ exercise, camera, cancelHref, savedFileUrl }: Props) {
+export function ExerciseForm({ exercise, camera, cancelHref, savedFileUrl, fromVideo = false }: Props) {
   const router = useRouter();
   const coach = useCoach();
   const [d, setD] = useState<ExerciseDraft>(() => draftFrom(exercise, camera));
@@ -93,6 +97,13 @@ export function ExerciseForm({ exercise, camera, cancelHref, savedFileUrl }: Pro
     setFileError(problem);
     setFile(problem ? null : f);
     touch('file');
+  }
+
+  function fillFromVideo({ suggestion, source, tpl, measured }: VideoResult) {
+    setD((x) => applySuggestion(x, suggestion, source, tpl, measured));
+    setFile('file' in source ? source.file : null);
+    setFileError(null);
+    setFailed({});
   }
 
   function showMissing() {
@@ -341,6 +352,11 @@ export function ExerciseForm({ exercise, camera, cancelHref, savedFileUrl }: Pro
       }}
       noValidate
     >
+      {fromVideo && (
+        <div className="mb-gutter-lg max-w-6xl">
+          <VideoStart onResult={fillFromVideo} />
+        </div>
+      )}
       <div className="grid max-w-6xl items-start gap-gutter-lg min-[980px]:grid-cols-[minmax(0,1fr)_340px]">
         <Card className="flex flex-col gap-gutter-lg max-sm:p-gutter-md">
           {SECTIONS.map((s, i) => (

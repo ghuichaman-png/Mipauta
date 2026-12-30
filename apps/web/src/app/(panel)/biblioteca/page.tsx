@@ -6,6 +6,7 @@ import { getCurrentMember } from '@/lib/currentMember';
 import { MEDIA_BUCKET } from '@/lib/storage';
 import { createClient } from '@/lib/supabase/server';
 import { ExerciseCard } from './ExerciseCard';
+import { geminiEnabled } from '@/lib/gemini';
 import { ExerciseForm } from './ExerciseForm';
 
 type SearchParams = Promise<{ q?: string; zona?: string; nuevo?: string; inactivos?: string; camara?: string }>;
@@ -18,6 +19,9 @@ function href(p: { q?: string; zona?: string; inactivos?: string }) {
   const s = sp.toString();
   return s ? `/biblioteca?${s}` : '/biblioteca';
 }
+
+// El análisis de un video corre como acción de esta página y puede tardar.
+export const maxDuration = 300;
 
 export default async function BibliotecaPage({ searchParams }: { searchParams: SearchParams }) {
   const { q = '', zona = '', nuevo, inactivos, camara } = await searchParams;
@@ -34,7 +38,7 @@ export default async function BibliotecaPage({ searchParams }: { searchParams: S
           Biblioteca
         </Link>
         <h1 className="font-headline text-headline-lg max-sm:text-[40px] text-on-surface">Crear ejercicio</h1>
-        <ExerciseForm key={camera ?? 'nuevo'} camera={camera} cancelHref="/biblioteca" />
+        <ExerciseForm key={camera ?? 'nuevo'} camera={camera} cancelHref="/biblioteca" fromVideo={geminiEnabled()} />
       </div>
     );
   }

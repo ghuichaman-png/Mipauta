@@ -545,3 +545,65 @@ export function applyRules(tpl, r) {
 // Aviso de ritmo: la persona va más de 15 % del recorrido por delante del fantasma en la ida.
 export const AHEAD = 0.15;
 export const tempoCue = (ex, fase = 'ida') => ((fase === 'ida') === (ex.ida === 'excentrica') ? 'Más lento al bajar' : 'Sube más controlado');
+
+// ---------- Medir un video del equipo ----------
+// Se usa en el panel para proponer las reglas. No guarda cuadros: recibe solo los puntos del cuerpo.
+const median = (v) => { const s = [...v].sort((a, b) => a - b), m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
+
+// Ángulo principal en el tiempo, del lado que corresponde: de lado, el que mejor se ve; de frente, el brazo que más se mueve.
+// frames: [{ t, lms }], con lms los puntos normalizados de ese cuadro o null. w, h: tamaño del video.
+// Devuelve { samples: [{ t, a }], seen }, con seen = parte de los cuadros en que se vio la articulación (0-1).
+export function videoAngles(frames, ex, w, h) {
+  const sides = ['izq', 'der'].map((s) => {
+    const jump = new JumpFilter(), ema = new Ema(), samples = [];
+    let last = null, vis = 0;
+    for (const { t, lms } of frames) {
+      if (!lms || !visibleEnough(lms, ex, s, 0.35)) continue;
+      for (const n of TRIO[ex.principal]) vis += lms[side(n, s)].visibility ?? 0;
+      const pts = lms.map((l) => ({ x: l.x * w, y: l.y * h }));
+      const a = ema.push(jump.push(measure(ex.principal, pts, s, ex), t), smoothingFor(last === null ? 0 : t - last));
+      last = t;
+      if (a !== null) samples.push({ t, a });
+    }
+    const v = samples.map((x) => x.a);
+    return { samples, seen: frames.length ? samples.length / frames.length : 0, rank: isFrontal(ex) ? Math.max(...v) - Math.min(...v) : vis };
+  });
+  const best = sides[1].rank > sides[0].rank ? sides[1] : sides[0];
+  return { samples: best.samples, seen: best.seen };
+}
+
+// Recorrido y ritmo de una serie de ángulos [{ t, a }]: { reposo, meta, tempo, reps }, o null con menos de 2 repeticiones.
+// El recorrido con que se separan las repeticiones sale del propio video, no de la plantilla: así también se mide uno más corto.
+export function measureReps(samples, tpl) {
+  if (samples.length < 10) return null;
+  const sorted = samples.map((s) => s.a).sort((x, y) => x - y);
+  const at = (q) => sorted[Math.round(q * (sorted.length - 1))];
+  const lo = at(0.03), hi = at(0.97), sube = tpl.meta > tpl.reposo;
+  if (hi - lo < 15) return null;
+  const raw = [];
+  class Meter extends RepTracker {
+    finish(r) { raw.push(r); return super.finish(r); }
+  }
+  const tracker = new Meter({ ...tpl, reposo: sube ? lo : hi, meta: sube ? hi : lo, limites: [] });
+  for (const { t, a } of samples) tracker.feed(t, { [tpl.principal]: a });
+  if (tracker.reps.length < 2) return null;
+
+  const band = Math.max(2, 0.025 * (hi - lo)); // cerca del extremo: lo que se mueve quien "sostiene"
+  const cycles = raw.map((r, i) => {
+    const from = i ? raw[i - 1].tHoldEnd : -Infinity;
+    const before = samples.filter((s) => s.t > from && s.t <= r.tMax).map((s) => s.a);
+    const fin = sube ? r.aMax : r.aMin;
+    const held = samples.filter((s) => s.t >= r.t0 && s.t <= r.t1 && Math.abs(s.a - fin) <= band);
+    return { ini: sube ? Math.min(...before) : Math.max(...before), fin, pausa: held.length ? held[held.length - 1].t - held[0].t : 0, dura: r.t1 - r.t0 };
+  });
+  // En una serie las repeticiones se parecen. Si no, el video tiene otra cosa o la pose se ve mal: mejor no proponer números.
+  const finMed = median(cycles.map((c) => c.fin)), duraMed = median(cycles.map((c) => c.dura));
+  const parecidas = cycles.filter((c) => Math.abs(c.fin - finMed) <= Math.max(8, 0.15 * (hi - lo)) && Math.abs(c.dura - duraMed) <= 0.4 * duraMed);
+  if (parecidas.length < 2 || parecidas.length < 0.7 * cycles.length) return null;
+  const reposo = Math.round(median(cycles.map((c) => c.ini))), meta = Math.round(median(cycles.map((c) => c.fin)));
+  if (Math.abs(meta - reposo) < 15) return null;
+  const half = (s) => Math.round(s * 2) / 2;
+  const fase = (k) => Math.min(10, Math.max(0.5, half(median(tracker.reps.map((r) => r[k])))));
+  const pausa = median(cycles.map((c) => c.pausa));
+  return { reposo, meta, tempo: { ida: fase('ida'), vuelta: fase('vuelta'), pausa: pausa >= 0.5 ? Math.min(10, half(pausa)) : 0 }, reps: tracker.reps.length };
+}
