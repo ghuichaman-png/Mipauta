@@ -1,4 +1,4 @@
-import type { Role, Schedule } from '@app/shared';
+import type { CameraRules, DoseType, Role, Schedule } from '@app/shared';
 
 /** Filas tal como las devuelve Supabase (sin tipos generados). */
 export interface ExerciseRow {
@@ -15,7 +15,14 @@ export interface ExerciseRow {
   default_reps: number | null;
   hold_seconds: number | null;
   execution_hint: string | null;
+  dose_type: DoseType;
+  default_duration_seconds: number | null;
+  /** Movimiento de la figura (null = sin figura). */
   camera_key: string | null;
+  camera_check: boolean;
+  /** null = valores de partida del movimiento. */
+  camera_rules: CameraRules | null;
+  ai_assisted: boolean;
   instructions: string[] | null;
   active: boolean;
 }

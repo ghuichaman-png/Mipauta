@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BODY_REGIONS, exerciseInput, patientInput, planInput, planItemInput } from './validation';
+import { BODY_REGIONS, cameraRules, exerciseInput, patientInput, planInput, planItemInput } from './validation';
 
 const UUID = '3f2b8c1e-5a4d-4e6f-8a9b-0c1d2e3f4a5b';
 const okExercise = { title: 'Sentadilla asistida', body_region: 'Rodilla', media_type: 'image' as const };
@@ -52,6 +52,62 @@ describe('exerciseInput', () => {
   it('BODY_REGIONS', () => {
     expect(BODY_REGIONS).toContain('Muñeca/Mano');
     expect(BODY_REGIONS).toHaveLength(9);
+  });
+});
+
+const okRules = {
+  reposo: 170, meta: 95, tempo: { ida: 2, vuelta: 1, pausa: 0 }, troncoTibia: 1,
+  limites: [{ medida: 'tronco', max: 45, aviso: 'Pecho arriba', detalle: 'Tronco erguido' }], msgRango: 'Baja un poco más',
+};
+
+describe('exerciseInput: tipo de dosis', () => {
+  const parse = (o: object) => exerciseInput.safeParse({ ...okExercise, ...o });
+  it('sin tipo son repeticiones, con la pausa opcional', () => {
+    expect(parse({ default_reps: 10, hold_seconds: 3 }).data).toMatchObject({ dose_type: 'reps', default_reps: 10, hold_seconds: 3, camera_check: false, ai_assisted: false });
+  });
+  it('por tiempo exige la duración y deja repeticiones y pausa en null', () => {
+    expect(parse({ dose_type: 'tiempo' }).success).toBe(false);
+    expect(parse({ dose_type: 'tiempo', default_duration_seconds: 4 }).success).toBe(false);
+    expect(parse({ dose_type: 'tiempo', default_duration_seconds: 30, default_reps: 10, hold_seconds: 3 }).data).toMatchObject({ default_duration_seconds: 30, default_reps: null, hold_seconds: null });
+  });
+  it('sostener exige de 1 a 300 segundos y deja las repeticiones en null', () => {
+    for (const hold_seconds of [undefined, 0, 301]) expect(parse({ dose_type: 'sostener', hold_seconds }).success).toBe(false);
+    expect(parse({ dose_type: 'sostener', hold_seconds: 20, default_reps: 10 }).data).toMatchObject({ hold_seconds: 20, default_reps: null });
+  });
+  it('la cámara exige la figura, y la figura exige repeticiones', () => {
+    expect(parse({ camera_check: true }).success).toBe(false);
+    expect(parse({ camera_check: true, camera_key: 'curl' }).success).toBe(true);
+    expect(parse({ camera_key: 'curl', dose_type: 'sostener', hold_seconds: 20 }).success).toBe(false);
+    expect(parse({ camera_rules: okRules }).data?.camera_rules).toBeNull();
+    expect(parse({ camera_key: 'sentadilla', camera_rules: okRules }).data?.camera_rules).toEqual(okRules);
+  });
+});
+
+describe('cameraRules', () => {
+  const ok = (o: object) => cameraRules.safeParse({ ...okRules, ...o }).success;
+  const lim = (o: object) => ok({ limites: [{ ...okRules.limites[0], ...o }] });
+  it('acepta las reglas y descarta lo que sale de la plantilla', () => {
+    expect(cameraRules.parse({ ...okRules, principal: 'codo', nombre: 'x' })).toEqual(okRules);
+    expect(ok({ limites: [], troncoTibia: undefined })).toBe(true);
+  });
+  it('rechaza recorridos y tiempos fuera de rango', () => {
+    expect(ok({ meta: 156 })).toBe(false);
+    expect(ok({ meta: 155 })).toBe(true);
+    expect(ok({ meta: 90.5 })).toBe(false);
+    expect(ok({ reposo: 181 })).toBe(false);
+    for (const t of [{ ida: 0.2 }, { vuelta: 10.5 }, { pausa: -1 }, { pausa: 11 }]) expect(ok({ tempo: { ...okRules.tempo, ...t } })).toBe(false);
+    expect(ok({ troncoTibia: 3.1 })).toBe(false);
+    expect(ok({ msgRango: 'x'.repeat(41) })).toBe(false);
+  });
+  it('avisos: una sola regla, medida conocida y textos cortos', () => {
+    expect(lim({ min: 10 })).toBe(false);
+    expect(lim({ max: undefined })).toBe(false);
+    expect(lim({ max: 181 })).toBe(false);
+    expect(lim({ medida: 'cuello' })).toBe(false);
+    expect(lim({ aviso: ' ' })).toBe(false);
+    expect(lim({ aviso: 'x'.repeat(25) })).toBe(false);
+    expect(lim({ detalle: 'x'.repeat(81) })).toBe(false);
+    expect(ok({ limites: Array(5).fill(okRules.limites[0]) })).toBe(false);
   });
 });
 

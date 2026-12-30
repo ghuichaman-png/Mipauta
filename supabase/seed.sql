@@ -62,6 +62,9 @@ values
    'Cervical', 'image', null, 'Fase 1', 2, null, 20, 'Sin dolor, solo tirantez',
    array['Sentado y erguido', 'Lleva la oreja al hombro', 'Mantén'], '11111111-1111-4111-8111-111111111111');
 
+-- Mismo criterio que la migración 0009 para los isométricos.
+update public.exercises set dose_type = 'sostener' where default_reps is null and hold_seconds is not null;
+
 -- ── Pacientes, pautas y registros ─────────────────────────────────────────────
 do $$
 declare
