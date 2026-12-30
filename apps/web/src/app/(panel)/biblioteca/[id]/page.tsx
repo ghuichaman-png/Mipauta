@@ -1,13 +1,14 @@
-import { CAMERA_KEYS, CAMERA_LABELS, doseParts } from '@app/shared';
+import { CAMERA_KEYS, DOSE_LABELS, doseParts } from '@app/shared';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { MediaPreview } from '@/components/MediaPreview';
-import { Badge, buttonClasses, Card, Icon } from '@/components/ui';
+import { Badge, buttonClasses, Icon } from '@/components/ui';
 import { getCurrentMember } from '@/lib/currentMember';
 import type { ExerciseRow } from '@/lib/db';
 import { MEDIA_BUCKET } from '@/lib/storage';
 import { createClient } from '@/lib/supabase/server';
 import { ExerciseForm } from '../ExerciseForm';
+import { FigureSummary } from '../FigureSummary';
 import { ToggleActive } from '../ToggleActive';
 
 type Params = Promise<{ id: string }>;
@@ -33,13 +34,13 @@ export default async function ExerciseDetailPage({ params, searchParams }: { par
     signedUrl = s?.signedUrl ?? null;
   }
 
-  const dose = doseParts({ sets: e.default_sets, reps: e.default_reps, hold_seconds: e.hold_seconds });
+  const dose = doseParts({ sets: e.default_sets, reps: e.default_reps, duration_seconds: e.default_duration_seconds, hold_seconds: e.hold_seconds });
   const zone = [e.body_region, e.phase_label].filter(Boolean).join(' · ');
   const camera = CAMERA_KEYS.find((k) => k === e.camera_key);
   const editing = canEdit && !!editar;
 
   return (
-    <div className="flex max-w-4xl flex-col gap-gutter-lg">
+    <div className={`flex flex-col ${editing ? '' : 'max-w-4xl'} gap-gutter-lg`}>
       <Link href="/biblioteca" className="inline-flex min-h-10 items-center gap-1 self-start text-label-md text-on-surface-variant hover:text-on-surface">
         <Icon name="arrow_back" size={16} />
         Biblioteca
@@ -49,6 +50,7 @@ export default async function ExerciseDetailPage({ params, searchParams }: { par
         <div className="flex flex-col gap-gutter-sm">
           <div className="flex items-center gap-gutter-sm">
             {zone && <Badge>{zone}</Badge>}
+            <Badge>{DOSE_LABELS[e.dose_type]}</Badge>
             {!e.active && <Badge tone="warning">Desactivado</Badge>}
           </div>
           <h1 className="font-headline text-headline-lg max-sm:text-[40px] text-on-surface">{e.title}</h1>
@@ -69,17 +71,10 @@ export default async function ExerciseDetailPage({ params, searchParams }: { par
       </header>
 
       {editing ? (
-        <Card>
-          <ExerciseForm exercise={e} cancelHref={`/biblioteca/${e.id}`} />
-        </Card>
+        <ExerciseForm exercise={e} cancelHref={`/biblioteca/${e.id}`} savedFileUrl={signedUrl} />
       ) : (
         <>
           <MediaPreview mediaType={e.media_type} mediaUrl={e.media_url} signedUrl={signedUrl} title={e.title} region={e.body_region} />
-          {e.description && <p className="text-body-lg text-on-surface">{e.description}</p>}
-          <p className="flex items-center gap-gutter-sm text-body-md text-on-surface-variant">
-            <Icon name="photo_camera" size={18} />
-            {camera ? `Revisión con cámara: ${CAMERA_LABELS[camera]}` : 'Sin revisión con cámara. Se activa en Editar.'}
-          </p>
           {e.execution_hint && (
             <p className="flex items-center gap-gutter-sm text-body-md text-on-surface-variant">
               <Icon name="info" size={18} />
@@ -99,6 +94,20 @@ export default async function ExerciseDetailPage({ params, searchParams }: { par
               </ol>
             </section>
           )}
+          {e.description && (
+            <section className="flex flex-col gap-gutter-sm">
+              <h2 className="text-title-lg text-on-surface">Precauciones</h2>
+              <p className="text-body-md text-on-surface">{e.description}</p>
+            </section>
+          )}
+          <section className="flex flex-col gap-gutter-sm">
+            <h2 className="text-title-lg text-on-surface">Figura y cámara</h2>
+            {camera ? (
+              <FigureSummary move={camera} rules={e.camera_rules} camera={e.camera_check} />
+            ) : (
+              <p className="text-body-md text-on-surface-variant">{e.dose_type === 'reps' ? 'Sin figura ni cámara. Se activan en Editar.' : 'Sin figura ni cámara: solo se usan con repeticiones.'}</p>
+            )}
+          </section>
         </>
       )}
     </div>

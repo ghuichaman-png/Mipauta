@@ -1,8 +1,7 @@
 'use server';
 
-import { exerciseInput } from '@app/shared';
+import { exerciseInput, type ExerciseInput } from '@app/shared';
 import { revalidatePath } from 'next/cache';
-import { parseExerciseForm } from '@/lib/exerciseForm';
 import { fieldErrors } from '@/lib/formErrors';
 import { isOwnMediaPath } from '@/lib/storage';
 import { createClient } from '@/lib/supabase/server';
@@ -13,8 +12,30 @@ const NO_SESSION: ExerciseResult = { ok: false, errors: { _form: 'Tu sesión exp
 const DENIED: ExerciseResult = { ok: false, errors: { _form: 'No tienes permiso para esta acción.' } };
 const FAILED: ExerciseResult = { ok: false, errors: { _form: 'No se pudo guardar. Inténtalo de nuevo.' } };
 
-export async function createExercise(formData: FormData): Promise<ExerciseResult> {
-  const parsed = exerciseInput.safeParse(parseExerciseForm(formData));
+function columns(v: ExerciseInput) {
+  return {
+    title: v.title,
+    description: v.description ?? null,
+    body_region: v.body_region,
+    phase_label: v.phase_label ?? null,
+    dose_type: v.dose_type,
+    default_sets: v.default_sets ?? null,
+    default_reps: v.default_reps ?? null,
+    default_duration_seconds: v.default_duration_seconds ?? null,
+    hold_seconds: v.hold_seconds ?? null,
+    execution_hint: v.execution_hint ?? null,
+    instructions: v.instructions ?? null,
+    media_type: v.media_type,
+    media_url: v.media_type === 'video_link' ? v.media_url : null,
+    camera_key: v.camera_key ?? null,
+    camera_check: v.camera_check,
+    camera_rules: v.camera_rules ?? null,
+    ai_assisted: v.ai_assisted,
+  };
+}
+
+export async function createExercise(input: unknown): Promise<ExerciseResult> {
+  const parsed = exerciseInput.safeParse(input);
   if (!parsed.success) return { ok: false, errors: fieldErrors(parsed.error) };
 
   const supabase = await createClient();
@@ -23,22 +44,10 @@ export async function createExercise(formData: FormData): Promise<ExerciseResult
   } = await supabase.auth.getUser();
   if (!user) return NO_SESSION;
 
-  const v = parsed.data;
   const { data, error } = await supabase
     .from('exercises')
     .insert({
-      title: v.title,
-      description: v.description ?? null,
-      body_region: v.body_region,
-      phase_label: v.phase_label ?? null,
-      default_sets: v.default_sets ?? null,
-      default_reps: v.default_reps ?? null,
-      hold_seconds: v.hold_seconds ?? null,
-      execution_hint: v.execution_hint ?? null,
-      instructions: v.instructions ?? null,
-      media_type: v.media_type,
-      media_url: v.media_type === 'video_link' ? v.media_url : null,
-      camera_key: v.camera_key ?? null,
+      ...columns(parsed.data),
       created_by: user.id,
     })
     .select('id')
@@ -48,8 +57,8 @@ export async function createExercise(formData: FormData): Promise<ExerciseResult
   return { ok: true, id: data.id as string };
 }
 
-export async function updateExercise(id: string, formData: FormData): Promise<ExerciseResult> {
-  const parsed = exerciseInput.safeParse(parseExerciseForm(formData));
+export async function updateExercise(id: string, input: unknown): Promise<ExerciseResult> {
+  const parsed = exerciseInput.safeParse(input);
   if (!parsed.success) return { ok: false, errors: fieldErrors(parsed.error) };
 
   const supabase = await createClient();
@@ -58,22 +67,10 @@ export async function updateExercise(id: string, formData: FormData): Promise<Ex
   } = await supabase.auth.getUser();
   if (!user) return NO_SESSION;
 
-  const v = parsed.data;
   const patch: Record<string, unknown> = {
-    title: v.title,
-    description: v.description ?? null,
-    body_region: v.body_region,
-    phase_label: v.phase_label ?? null,
-    default_sets: v.default_sets ?? null,
-    default_reps: v.default_reps ?? null,
-    hold_seconds: v.hold_seconds ?? null,
-    execution_hint: v.execution_hint ?? null,
-    instructions: v.instructions ?? null,
-    media_type: v.media_type,
-    media_url: v.media_type === 'video_link' ? v.media_url : null,
-    camera_key: v.camera_key ?? null,
+    ...columns(parsed.data),
   };
-  if (v.media_type === 'video_link') patch.storage_path = null;
+  if (parsed.data.media_type === 'video_link') patch.storage_path = null;
 
   // RLS solo deja actualizar al creador, coordinador o admin: 0 filas = sin permiso.
   const { data, error } = await supabase.from('exercises').update(patch).eq('id', id).select('id');

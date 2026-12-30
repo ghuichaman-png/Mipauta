@@ -491,6 +491,57 @@ export function guideAt(ex, fase, { ida = 0, vuelta = 0, p = 0 } = {}) {
   return { g: 1, palabra: VOLVER, detalle: seg(tempo.vuelta) };
 }
 
+// Repetición tras repetición al ritmo de la regla, sin cámara: la usan "Así se hace", "Hacer con la figura" y el panel.
+// t: segundos desde que partió. Devuelve lo de guideAt más el número de repetición (desde 1) y la fase.
+export const LOOP_REST = 0.8;
+export function repLoop(ex, t) {
+  const { ida, vuelta, pausa = 0 } = ex.tempo, total = LOOP_REST + ida + pausa + vuelta;
+  const rep = Math.floor(t / total) + 1;
+  let s = t % total;
+  if (s < LOOP_REST) return { ...guideAt(ex, 'reposo'), rep, fase: 'reposo' };
+  s -= LOOP_REST;
+  if (s < ida + pausa) {
+    const now = guideAt(ex, 'ida', { ida: s, p: 1 });
+    return s < ida ? { ...now, rep, fase: 'ida' } : { ...now, detalle: `sostén ${Math.ceil(ida + pausa - s - 1e-6)} s`, rep, fase: 'pausa' };
+  }
+  return { ...guideAt(ex, 'vuelta', { vuelta: s - ida - pausa }), rep, fase: 'vuelta' };
+}
+
+// Cómo se dibuja la figura: segmentos y articulaciones de las poses de guideFigure y ghostPose.
+export const JOINTS = ['hombro', 'codo', 'muneca', 'cadera', 'rodilla', 'tobillo'];
+export const BONES = [['tobillo', 'rodilla'], ['rodilla', 'cadera'], ['cadera', 'hombro'], ['hombro', 'codo'], ['codo', 'muneca']];
+export const mainJoints = (ex) => TRIO[ex.principal];
+export const poseAngle = (pose, ex) => angle3(...trio(pose, ex.principal));
+
+// ---------- Reglas del tratante ----------
+// Llegan en la dirección de la página, como JSON en base64url. Mismos límites que `cameraRules` en packages/shared.
+export function decodeRules(text) {
+  const bin = atob(text.replace(/-/g, '+').replace(/_/g, '/'));
+  return JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(Uint8Array.from(bin, (c) => c.charCodeAt(0))));
+}
+
+// Reglas validadas y combinadas con la plantilla del movimiento; lanza un error si algo no cumple.
+export function applyRules(tpl, r) {
+  const need = (ok, what) => { if (!ok) throw new Error(`Regla inválida: ${what}`); };
+  const num = (v, lo, hi, what) => { need(typeof v === 'number' && v >= lo && v <= hi, what); return v; };
+  const deg = (v, what) => { need(Number.isInteger(v), what); return num(v, 0, 180, what); };
+  const text = (v, lo, hi, what) => { need(typeof v === 'string', what); const s = v.trim(); need(s.length >= lo && s.length <= hi, what); return s; };
+  need(r && typeof r === 'object' && r.tempo && typeof r.tempo === 'object', 'formato');
+  const reposo = deg(r.reposo, 'reposo'), meta = deg(r.meta, 'meta');
+  need(Math.abs(meta - reposo) >= 15, 'recorrido');
+  const tempo = { ida: num(r.tempo.ida, 0.3, 10, 'ida'), vuelta: num(r.tempo.vuelta, 0.3, 10, 'vuelta'), pausa: num(r.tempo.pausa ?? 0, 0, 10, 'pausa') };
+  need(Array.isArray(r.limites) && r.limites.length <= 4, 'avisos');
+  const limites = r.limites.map((l) => {
+    need(l && Object.hasOwn(MEASURES, l.medida), 'medida');
+    const kinds = ['max', 'min', 'maxCambio'].filter((k) => l[k] !== undefined);
+    need(kinds.length === 1, 'tipo de aviso');
+    return { medida: l.medida, [kinds[0]]: num(l[kinds[0]], 0, 180, 'grados'), aviso: text(l.aviso, 1, 24, 'aviso'), detalle: text(l.detalle, 0, 80, 'detalle') };
+  });
+  const out = { ...tpl, reposo, meta, tempo, limites, msgRango: text(r.msgRango, 0, 40, 'mensaje') || tpl.msgRango };
+  if (r.troncoTibia !== undefined) out.troncoTibia = num(r.troncoTibia, 0, 3, 'troncoTibia');
+  return out;
+}
+
 // Aviso de ritmo: la persona va más de 15 % del recorrido por delante del fantasma en la ida.
 export const AHEAD = 0.15;
 export const tempoCue = (ex, fase = 'ida') => ((fase === 'ida') === (ex.ida === 'excentrica') ? 'Más lento al bajar' : 'Sube más controlado');
