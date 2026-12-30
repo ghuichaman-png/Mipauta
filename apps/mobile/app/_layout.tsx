@@ -6,6 +6,7 @@ import {
 } from '@expo-google-fonts/archivo';
 import { BigShouldersDisplay_900Black } from '@expo-google-fonts/big-shoulders-display';
 import { useFonts } from 'expo-font';
+import { NavigationBar } from 'expo-navigation-bar';
 import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
@@ -37,7 +38,7 @@ function Gate() {
   return (
     <>
       {ready ? <Routes phase={phase} background={c.bg} /> : null}
-      {splash ? <AnimatedSplash ready={ready} fontsLoaded={fontsLoaded} onDone={() => setSplash(false)} /> : null}
+      {splash ? <AnimatedSplash ready={ready} onDone={() => setSplash(false)} /> : null}
     </>
   );
 }
@@ -71,6 +72,7 @@ export default function RootLayout() {
     <SafeAreaProvider>
       <AppStateProvider>
         <StatusBar style={isDark ? 'light' : 'dark'} />
+        <NavigationBar style={isDark ? 'light' : 'dark'} />
         <Gate />
       </AppStateProvider>
     </SafeAreaProvider>

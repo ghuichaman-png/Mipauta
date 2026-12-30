@@ -2,7 +2,7 @@
   "expo": {
     "name": "MiPauta",
     "slug": "mipauta",
-    "version": "0.2.0",
+    "version": "0.3.0",
     "scheme": "mipauta",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
@@ -24,6 +24,8 @@
       "versionCode": 1,
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundImage": "./assets/adaptive-background.png",
+        "monochromeImage": "./assets/adaptive-monochrome.png",
         "backgroundColor": "#FF5B1F"
       },
       "permissions": [
@@ -38,9 +40,15 @@
         "expo-splash-screen",
         {
           "image": "./assets/splash-icon.png",
-          "imageWidth": 200,
+          "imageWidth": 192,
           "resizeMode": "contain",
           "backgroundColor": "#FF5B1F"
+        }
+      ],
+      [
+        "expo-navigation-bar",
+        {
+          "enforceContrast": false
         }
       ],
       "expo-secure-store",
