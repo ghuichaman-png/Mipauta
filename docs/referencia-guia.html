@@ -1,0 +1,396 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MiPauta · guía de la repetición</title>
+<meta name="claude:search" content="Vista previa animada de propuestas para el indicador que guía el ritmo de cada repetición en un modo cámara de una app de ejercicios: barra vertical de profundidad, figura guía que hace el movimiento, arco sobre la rodilla y un fantasma dibujado sobre la persona. Una persona simulada hace sentadillas con un error de ritmo y uno de profundidad para ver cómo responde cada indicador.">
+<link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@800;900&family=Archivo:wght@500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  *{box-sizing:border-box;margin:0;min-width:0}
+  html,body{background:#0d0f14;color:#fff;font-family:Archivo,system-ui,sans-serif}
+  body{display:flex;flex-direction:column;align-items:center;gap:14px;padding:14px 10px 28px}
+  .bar{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;max-width:760px}
+  .bar button{font:600 14px Archivo,sans-serif;border:0;border-radius:999px;padding:0 16px;min-height:44px;background:#252a36;color:#fff;cursor:pointer}
+  .bar button.on{background:#FF5B1F;color:#131B34}
+  .phone{position:relative;width:min(92vw,380px);aspect-ratio:390/845;border-radius:34px;overflow:hidden;box-shadow:0 0 0 8px #1b1f29;background:#151922}
+  .phone svg{position:absolute;inset:0;width:100%;height:100%}
+  .note{max-width:420px;font-size:14px;line-height:1.5;color:#c3c9d6;text-align:center}
+  .small{font-size:12.5px;color:#8a93a8;max-width:420px;text-align:center}
+  @media (prefers-reduced-motion:reduce){.phone{outline:2px solid #FF5B1F}}
+</style>
+</head>
+<body>
+  <div class="bar"><span id="opts" style="display:contents"></span><button id="slow">Lento</button></div>
+  <div class="phone"><svg id="svg" viewBox="0 0 390 845" preserveAspectRatio="xMidYMid slice"></svg></div>
+  <p class="note" id="note"></p>
+  <p class="small">Persona simulada haciendo 3 sentadillas: la 1 bien, la 2 bajando muy rápido y la 3 sin llegar a la profundidad. Meta: bajar en 2 s y subir en 1 s.</p>
+<script>
+{
+const NS = 'http://www.w3.org/2000/svg';
+const svg = document.getElementById('svg'), note = document.getElementById('note');
+const el = (tag, attrs = {}, parent = svg) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); parent.appendChild(e); return e; };
+const C = { signal: '#FF5B1F', ink: '#131B34', white: '#FFFFFF', track: 'rgba(19,27,52,.18)', soft: 'rgba(255,255,255,.55)' };
+const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+const lerp = (a, b, t) => a + (b - a) * t;
+const ease = {
+  inOut: (t) => t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2,
+  out: (t) => 1 - Math.pow(1 - t, 3),
+  back: (t) => { const c = 1.7; return 1 + (c + 1) * Math.pow(t - 1, 3) + c * Math.pow(t - 1, 2); },
+  spring: (t) => 1 - Math.exp(-6 * t) * Math.cos(10 * t),
+};
+const seg = (t, a, b) => clamp((t - a) / (b - a));
+// Una repetición: 0..1 → profundidad 0 (arriba) a 1 (abajo). 60% bajando lento, 40% subiendo rápido.
+const rep = (u) => u <= 0 || u >= 1 ? 0 : u < .6 ? ease.inOut(u / .6) : 1 - ease.inOut((u - .6) / .4);
+
+/* Marca "MiPauta" letra por letra: Mi en blanco, Pauta en tinta (como en el PIN). */
+function letters(parent, cx, baseline, size) {
+  const word = 'MiPauta';
+  const probe = el('text', { x: 0, y: -999, 'font-family': 'Big Shoulders Display', 'font-weight': 900, 'font-size': size, 'letter-spacing': 1 }, parent);
+  probe.textContent = word;
+  const total = probe.getComputedTextLength();
+  const xs = [...word].map((_, i) => probe.getSubStringLength(0, i));
+  const ws = [...word].map((_, i) => probe.getSubStringLength(i, 1));
+  probe.remove();
+  const x0 = cx - total / 2;
+  return [...word].map((ch, i) => {
+    const g = el('g', {}, parent);
+    const t = el('text', { x: 0, y: 0, 'font-family': 'Big Shoulders Display', 'font-weight': 900, 'font-size': size, 'letter-spacing': 1, fill: i < 2 ? C.white : C.ink }, g);
+    t.textContent = ch;
+    return { g, t, x: x0 + xs[i], w: ws[i], cx: x0 + xs[i] + ws[i] / 2, y: baseline };
+  });
+}
+const place = (L, dx = 0, dy = 0, sx = 1, sy = 1, op = 1) => {
+  // escala desde la base de la letra, para que "se agache" sobre el piso
+  L.g.setAttribute('transform', `translate(${L.cx + dx} ${L.y + dy}) scale(${sx} ${sy}) translate(${-L.w / 2} 0)`);
+  L.g.setAttribute('opacity', op);
+};
+
+
+/* ---------- Muñeco articulado con cinemática inversa (de perfil, mirando a la derecha) ---------- */
+const go = ([x, y], len, deg) => { const a = deg * Math.PI / 180; return [x + len * Math.sin(a), y - len * Math.cos(a)]; };
+const sub = (a, b) => [a[0] - b[0], a[1] - b[1]];
+function ik(a, b, l1, l2, bend) {
+  const v = sub(b, a); const d = Math.min(Math.hypot(...v), (l1 + l2) * .999);
+  const base = Math.atan2(v[1], v[0]);
+  const ang = Math.acos(clamp((l1 * l1 + d * d - l2 * l2) / (2 * l1 * d), -1, 1));
+  return [a[0] + l1 * Math.cos(base + bend * ang), a[1] + l1 * Math.sin(base + bend * ang)];
+}
+const RL = { thigh: 78, shank: 74, torso: 84, upper: 50, fore: 48, head: 21, neck: 19, foot: 28 };
+function rig(parent, s = 1, o = {}) {
+  const ink = o.color || C.ink, jf = o.joint || C.white, js = o.jointStroke || C.ink;
+  const g = el('g', {}, parent);
+  let plate = null;
+  if (o.plate) { plate = el('g', {}, g); el('circle', { r: 24 * s, fill: ink }, plate); el('circle', { r: 16 * s, fill: 'none', stroke: 'rgba(255,255,255,.4)', 'stroke-width': 2 * s }, plate); el('circle', { r: 6 * s, fill: C.white }, plate); }
+  const bone = (w) => el('line', { stroke: ink, 'stroke-width': w * s, 'stroke-linecap': 'round' }, g);
+  const far = { thigh: bone(11), shank: bone(11), foot: bone(10), upper: bone(9), fore: bone(9) };
+  const near = { thigh: bone(13), shank: bone(13), foot: bone(12), torso: bone(14), upper: bone(11), fore: bone(11) };
+  const head = el('circle', { r: RL.head * s, fill: ink }, g);
+  const dot = () => el('circle', { r: 6.5 * s, fill: jf, stroke: js, 'stroke-width': 4 * s }, g);
+  const D = { knee: dot(), hip: dot(), sh: dot(), elbow: dot(), ankle: dot(), hand: dot() };
+  const ln = (e, a, b) => { e.setAttribute('x1', a[0]); e.setAttribute('y1', a[1]); e.setAttribute('x2', b[0]); e.setAttribute('y2', b[1]); };
+  const pt = (e, a) => { e.setAttribute('cx', a[0]); e.setAttribute('cy', a[1]); };
+  // R: { hip, torso (grados desde la vertical, + adelante), feet: [cerca, lejos], hands: [cerca, lejos] }
+  return (R) => {
+    const sh = go(R.hip, RL.torso * s, R.torso);
+    const hd = go(sh, (RL.neck + RL.head) * s, R.head ?? R.torso * .7);
+    const legs = R.feet.map((f, i) => ({ f, k: ik(R.hip, f, RL.thigh * s, RL.shank * s, R.bends?.[i] ?? -1), toe: [f[0] + RL.foot * s, f[1]] }));
+    const arms = R.hands.map((h) => ({ h, e: ik(sh, h, RL.upper * s, RL.fore * s, 1) }));
+    ln(far.thigh, R.hip, legs[1].k); ln(far.shank, legs[1].k, legs[1].f); ln(far.foot, legs[1].f, legs[1].toe);
+    ln(far.upper, sh, arms[1].e); ln(far.fore, arms[1].e, arms[1].h);
+    ln(near.thigh, R.hip, legs[0].k); ln(near.shank, legs[0].k, legs[0].f); ln(near.foot, legs[0].f, legs[0].toe);
+    ln(near.torso, R.hip, sh); ln(near.upper, sh, arms[0].e); ln(near.fore, arms[0].e, arms[0].h);
+    pt(head, hd);
+    pt(D.knee, legs[0].k); pt(D.hip, R.hip); pt(D.sh, sh); pt(D.elbow, arms[0].e); pt(D.ankle, legs[0].f); pt(D.hand, arms[0].h);
+    if (plate) { const b = go(go(sh, -15 * s, R.torso), 22 * s, R.torso - 90); plate.setAttribute('transform', `translate(${b[0]} ${b[1]})`); }
+    return { g, sh };
+  };
+}
+// Sentadilla con peso corporal: k 0 = de pie, 1 = abajo
+function squatPose(k, foot, s = 1) {
+  const hip = [foot[0] - 44 * k * s, foot[1] - (148 - 72 * k) * s];
+  const torso = lerp(3, 40, k);
+  const sh = go(hip, RL.torso * s, torso);
+  const hang = [sh[0] + 14 * s, sh[1] + 92 * s], front = [sh[0] + 94 * s, sh[1] + 4 * s];
+  const hand = [lerp(hang[0], front[0], ease.inOut(k)), lerp(hang[1], front[1], ease.inOut(k))];
+  return { hip, torso, feet: [foot, [foot[0] + 8 * s, foot[1]]], hands: [hand, [hand[0] + 6 * s, hand[1]]] };
+}
+
+const CX = 195, FL = 660;
+function capsule(a, b, wa, wb) {
+  // cuadrilátero que se afina + círculos en ambos extremos (sin arcos, para que no queden muescas)
+  const dx = b[0] - a[0], dy = b[1] - a[1], L = Math.hypot(dx, dy) || 1, nx = -dy / L, ny = dx / L;
+  const c = (p, r) => `M${p[0] - r} ${p[1]} a${r} ${r} 0 1 0 ${2 * r} 0 a${r} ${r} 0 1 0 ${-2 * r} 0Z`;
+  return `M${a[0] + nx * wa} ${a[1] + ny * wa} L${b[0] + nx * wb} ${b[1] + ny * wb} L${b[0] - nx * wb} ${b[1] - ny * wb} L${a[0] - nx * wa} ${a[1] - ny * wa}Z ${c(a, wa)} ${c(b, wb)}`;
+}
+function solidFront(parent, s = 1, o = {}) {
+  const ink = o.color || C.ink;
+  const g = el('g', {}, parent);
+  const shadow = el('ellipse', { rx: 70, ry: 7, fill: 'rgba(19,27,52,.16)' }, g);
+  const part = () => el('path', { fill: ink, 'fill-rule': 'nonzero' }, g);
+  const P = { thighL: part(), thighR: part(), shankL: part(), shankR: part(), footL: part(), footR: part(), torso: part(), neck: part(), upperL: part(), upperR: part(), foreL: part(), foreR: part() };
+  const head = el('circle', { r: 23 * s, fill: ink }, g);
+  const hands = [0, 1].map(() => el('circle', { r: 8 * s, fill: ink }, g));
+  const dot = () => el('circle', { r: 5 * s, fill: C.white, stroke: ink, 'stroke-width': 3 * s }, g);
+  const D = {}; for (const n of ['kneeL', 'kneeR', 'hipL', 'hipR', 'shL', 'shR', 'elbowL', 'elbowR']) D[n] = dot();
+  const pt = (e, a) => { e.setAttribute('cx', a[0]); e.setAttribute('cy', a[1]); };
+  return (Q) => {
+    const hipW = 20 * s, shW = 38 * s, cx = Q.cx;
+    const hip = { L: [cx - hipW, Q.hipY], R: [cx + hipW, Q.hipY] }, sh = { L: [cx - shW, Q.shY], R: [cx + shW, Q.shY] };
+    const foot = { L: Q.feet[0], R: Q.feet[1] }, hand = { L: Q.hands[0], R: Q.hands[1] };
+    const knee = Q.knees ? { L: Q.knees[0], R: Q.knees[1] } : { L: ik(hip.L, foot.L, 78 * s, 74 * s, 1), R: ik(hip.R, foot.R, 78 * s, 74 * s, -1) };
+    const ab = Q.armBend ?? [-1, 1];
+    const elbow = Q.elbows ? { L: Q.elbows[0], R: Q.elbows[1] } : { L: ik(sh.L, hand.L, 50 * s, 48 * s, ab[0]), R: ik(sh.R, hand.R, 50 * s, 48 * s, ab[1]) };
+    for (const sd of ['L', 'R']) {
+      const m = sd === 'L' ? -1 : 1;
+      P['thigh' + sd].setAttribute('d', capsule(hip[sd], knee[sd], 14 * s, 10 * s));
+      P['shank' + sd].setAttribute('d', capsule(knee[sd], foot[sd], 10 * s, 7 * s));
+      P['foot' + sd].setAttribute('d', Q.toes ? capsule([foot[sd][0], foot[sd][1] - 4 * s], [foot[sd][0] + m * 12 * s, foot[sd][1] + 2 * s], 7 * s, 8 * s) : capsule([foot[sd][0], foot[sd][1] - 3 * s], [foot[sd][0] + m * 18 * s, foot[sd][1] - 1 * s], 6 * s, 5 * s));
+      P['upper' + sd].setAttribute('d', capsule(sh[sd], elbow[sd], 10 * s, 8 * s));
+      P['fore' + sd].setAttribute('d', capsule(elbow[sd], hand[sd], 8 * s, 6.5 * s));
+      pt(D['knee' + sd], knee[sd]); pt(D['hip' + sd], hip[sd]); pt(D['sh' + sd], sh[sd]); pt(D['elbow' + sd], elbow[sd]);
+    }
+    pt(hands[0], hand.L); pt(hands[1], hand.R);
+    // tronco en V: hombros anchos, cintura más angosta, cadera
+    const wY = lerp(Q.shY, Q.hipY, .62);
+    P.torso.setAttribute('d', `M${sh.L[0] - 10 * s} ${Q.shY - 6 * s} Q${cx} ${Q.shY - 14 * s} ${sh.R[0] + 10 * s} ${Q.shY - 6 * s} L${cx + 22 * s} ${wY} L${hip.R[0] + 9 * s} ${Q.hipY + 8 * s} Q${cx} ${Q.hipY + 16 * s} ${hip.L[0] - 9 * s} ${Q.hipY + 8 * s} L${cx - 22 * s} ${wY} Z`);
+    P.neck.setAttribute('d', capsule([cx, Q.shY - 6 * s], [cx, Q.shY - 24 * s], 8 * s, 8 * s));
+    pt(head, [cx, Q.shY - 42 * s]);
+    pt(shadow, [cx, FL + 4]); shadow.setAttribute('rx', 60 + 30 * (Q.kneesOut ?? 0));
+  };
+}
+
+function squatFrontNatural(k) {
+  const e = ease.inOut(clamp(k));
+  const P = (a, b) => [lerp(a[0], b[0], e), lerp(a[1], b[1], e)];
+  const hipY = lerp(512, 588, e), shY = hipY - lerp(100, 82, e);
+  const knee = (m) => P([CX + m * 30, 588], [CX + m * 60, 572]);
+  const foot = (m) => [CX + m * 46, FL];
+  const by = shY - 6;
+  const hand = (m) => [CX + m * 72, by];
+  const elbow = (m) => P([CX + m * 60, shY + 30], [CX + m * 62, shY + 26]);
+  return { cx: CX, hipY, shY, by, toes: true, kneesOut: e, feet: [foot(-1), foot(1)], knees: [knee(-1), knee(1)], hands: [hand(-1), hand(1)], elbows: [elbow(-1), elbow(1)] };
+}
+
+const G = { ok: '#2BD67B', bad: '#FF3B3B', sig: '#FF5B1F', glass: 'rgba(16,19,26,.72)' };
+/* ---------- Persona simulada (vista de lado, como el modo cámara) ---------- */
+const TARGET = { d: 2.0, hold: .25, a: 1.0 };
+const REPS = [{ d: 2.0, a: 1.0, depth: 1 }, { d: 1.1, a: 1.0, depth: 1 }, { d: 2.0, a: 1.0, depth: .78 }];
+const T0 = .8, REST = .9, LOOP = T0 + REPS.reduce((s, r) => s + r.d + TARGET.hold + r.a + REST, 0) + .8;
+function sim(t) {
+  t = t % LOOP;
+  let start = T0;
+  for (let i = 0; i < REPS.length; i++) {
+    const r = REPS[i], end = start + r.d + TARGET.hold + r.a;
+    if (t < start) return { k: 0, g: 0, phase: 'reposo', i, done: i, since: 0 };
+    if (t < end + REST) {
+      const u = t - start;
+      let k, g, phase;
+      if (u < r.d) { k = r.depth * ease.inOut(u / r.d); phase = 'baja'; }
+      else if (u < r.d + TARGET.hold) { k = r.depth; phase = 'abajo'; }
+      else if (u < r.d + TARGET.hold + r.a) { k = r.depth * (1 - ease.inOut((u - r.d - TARGET.hold) / r.a)); phase = 'sube'; }
+      else { k = 0; phase = 'reposo'; }
+      // meta: arranca junto con la persona y avanza al ritmo indicado
+      if (u < TARGET.d) g = ease.inOut(u / TARGET.d);
+      else if (u < TARGET.d + TARGET.hold) g = 1;
+      else if (u < TARGET.d + TARGET.hold + TARGET.a) g = 1 - ease.inOut((u - TARGET.d - TARGET.hold) / TARGET.a);
+      else g = 0;
+      const fast = phase === 'baja' && k - g * r.depth > .14;
+      const shallow = (phase === 'abajo' || phase === 'sube') && r.depth < .9;
+      return { k, g, phase, i, u, done: t >= end ? i + 1 : i, fast, shallow, depth: r.depth, remain: phase === 'baja' ? Math.max(0, TARGET.d - u) : phase === 'sube' ? Math.max(0, TARGET.d + TARGET.hold + TARGET.a - u) : 0 };
+    }
+    start = end + REST;
+  }
+  return { k: 0, g: 0, phase: 'reposo', i: 3, done: 3 };
+}
+const FOOT = [150, 712], S = 1.25;
+function kneeOf(k) { const P = squatPose(k, FOOT, S); return { P, knee: ik(P.hip, FOOT, RL.thigh * S, RL.shank * S, -1) }; }
+const angleAt = (k) => { const { P, knee } = kneeOf(k); const a = sub(P.hip, knee), b = sub(FOOT, knee); return Math.acos((a[0] * b[0] + a[1] * b[1]) / (Math.hypot(...a) * Math.hypot(...b))) * 180 / Math.PI; };
+const TARGET_ANGLE = Math.round(angleAt(1)), START_ANGLE = Math.round(angleAt(0));
+
+function scene() {
+  svg.innerHTML = '';
+  const defs = el('defs');
+  const gr = el('linearGradient', { id: 'room', x1: 0, y1: 0, x2: 0, y2: 1 }, defs);
+  el('stop', { offset: 0, 'stop-color': '#2a2f3a' }, gr); el('stop', { offset: .7, 'stop-color': '#1d2129' }, gr); el('stop', { offset: 1, 'stop-color': '#14171d' }, gr);
+  el('rect', { x: 0, y: 0, width: 390, height: 845, fill: 'url(#room)' });
+  el('rect', { x: 0, y: 718, width: 390, height: 127, fill: '#101318' });
+  // persona (siluetas difusas, como en la cámara)
+  const body = rig(svg, S, { color: 'rgba(160,170,190,.18)', joint: 'transparent', jointStroke: 'transparent' });
+  const skel = rig(svg, S, { color: G.ok, joint: '#fff', jointStroke: G.ok });
+  // HUD fijo
+  const count = el('text', { x: 22, y: 92, 'font-family': 'Archivo', 'font-weight': 800, 'font-size': 64, fill: '#fff' });
+  const chip = el('g'); el('rect', { x: 22, y: 106, width: 112, height: 30, rx: 15, fill: G.glass }, chip);
+  const chipT = el('text', { x: 78, y: 126, 'text-anchor': 'middle', 'font-family': 'Archivo', 'font-weight': 700, 'font-size': 14, fill: '#fff' }, chip);
+  el('circle', { cx: 330, cy: 790, r: 36, fill: '#fff' }); el('rect', { x: 316, y: 776, width: 28, height: 28, rx: 5, fill: '#16130f' });
+  const cueG = el('g', { opacity: 0 }); const cueR = el('rect', { x: 45, y: 210, width: 300, height: 52, rx: 16, fill: G.bad }, cueG);
+  const cueT = el('text', { x: 195, y: 244, 'text-anchor': 'middle', 'font-family': 'Archivo', 'font-weight': 800, 'font-size': 22, fill: '#fff' }, cueG);
+  return (t) => {
+    const s = sim(t);
+    const P = squatPose(s.k, FOOT, S);
+    body(P); const sk = skel(P);
+    const bad = s.fast || s.shallow;
+    sk.g.querySelectorAll('line').forEach((l) => l.setAttribute('stroke', bad ? G.bad : G.ok));
+    sk.g.querySelectorAll('circle').forEach((c, i) => { if (i) c.setAttribute('stroke', bad ? G.bad : G.ok); else c.setAttribute('fill', bad ? G.bad : G.ok); });
+    count.textContent = s.done;
+    chipT.textContent = { baja: 'Bajando', abajo: 'Abajo', sube: 'Subiendo', reposo: 'Arriba' }[s.phase];
+    const msg = s.fast ? 'Más lento al bajar' : s.shallow ? 'Baja un poco más' : '';
+    cueG.setAttribute('opacity', msg ? 1 : 0); cueT.textContent = msg;
+    return s;
+  };
+}
+
+const V = {};
+/* Actual: la pista horizontal de hoy */
+V.actual = { name: 'Actual', note: 'Lo que hay hoy: una pista horizontal con tu punto (naranjo) y el fantasma (círculo punteado). El movimiento es vertical pero la pista es horizontal, y los dos puntos se confunden.', build() {
+  const base = scene();
+  const g = el('g'); el('rect', { x: 16, y: 676, width: 280, height: 62, rx: 16, fill: G.glass }, g);
+  el('text', { x: 30, y: 698, 'font-family': 'Archivo', 'font-size': 13, fill: '#eee' }, g).textContent = 'Ritmo: bajar 2 s · subir 1 s';
+  el('rect', { x: 30, y: 712, width: 252, height: 12, rx: 6, fill: 'rgba(255,255,255,.2)' }, g);
+  const ghost = el('circle', { r: 9, fill: 'none', stroke: '#fff', 'stroke-width': 3, 'stroke-dasharray': '4 3', cy: 718 }, g);
+  const you = el('circle', { r: 10, fill: G.sig, cy: 718 }, g);
+  return (t) => { const s = base(t); you.setAttribute('cx', 30 + 252 * s.k); ghost.setAttribute('cx', 30 + 252 * s.g); };
+} };
+
+/* A: barra vertical de profundidad */
+V.A = { name: 'Barra vertical', note: 'Una barra vertical al costado que baja y sube igual que tu cuerpo. La línea "META" marca cuánto bajar; el anillo blanco va al ritmo correcto y tu marcador naranjo te sigue. Si vas más rápido que el anillo o no llegas a la meta, tu marcador se pone rojo.', build() {
+  const base = scene();
+  const X = 350, TOP = 300, BOT = 610;
+  const g = el('g');
+  el('rect', { x: X - 26, y: TOP - 62, width: 52, height: BOT - TOP + 104, rx: 26, fill: G.glass }, g);
+  el('rect', { x: X - 6, y: TOP, width: 12, height: BOT - TOP, rx: 6, fill: 'rgba(255,255,255,.18)' }, g);
+  const fill = el('rect', { x: X - 6, y: TOP, width: 12, height: 0, rx: 6, fill: G.sig, opacity: .55 }, g);
+  el('line', { x1: X - 18, x2: X + 18, y1: BOT, y2: BOT, stroke: '#fff', 'stroke-width': 3, 'stroke-linecap': 'round' }, g);
+  el('text', { x: X, y: BOT + 26, 'text-anchor': 'middle', 'font-family': 'Archivo', 'font-weight': 800, 'font-size': 11, fill: '#fff', 'letter-spacing': 1.5 }, g).textContent = 'META';
+  const ph = el('text', { x: X, y: TOP - 30, 'text-anchor': 'middle', 'font-family': 'Archivo', 'font-weight': 800, 'font-size': 12, fill: '#fff', 'letter-spacing': 1 }, g);
+  const sec = el('text', { x: X, y: TOP - 12, 'text-anchor': 'middle', 'font-family': 'Big Shoulders Display', 'font-weight': 900, 'font-size': 18, fill: '#fff' }, g);
+  const ghost = el('circle', { cx: X, r: 14, fill: 'none', stroke: '#fff', 'stroke-width': 3, 'stroke-dasharray': '5 3' }, g);
+  const you = el('circle', { cx: X, r: 11, fill: G.sig, stroke: '#fff', 'stroke-width': 3 }, g);
+  return (t) => {
+    const s = base(t);
+    const y = lerp(TOP, BOT, s.k), gy = lerp(TOP, BOT, s.g);
+    fill.setAttribute('height', y - TOP); ghost.setAttribute('cy', gy); you.setAttribute('cy', y);
+    const bad = s.fast || s.shallow;
+    you.setAttribute('fill', bad ? G.bad : G.sig); fill.setAttribute('fill', bad ? G.bad : G.sig);
+    ph.textContent = { baja: 'BAJA', abajo: 'ABAJO', sube: 'SUBE', reposo: 'LISTO' }[s.phase];
+    sec.textContent = s.remain ? `${Math.ceil(s.remain)} s` : '';
+  };
+} };
+
+/* B: figura guía que hace el movimiento */
+V.B = { name: 'Figura guía', note: 'Una figura en la esquina hace la sentadilla bien hecha al ritmo de la meta, y tú la sigues. Debajo dice qué toca ("BAJA", "SUBE") con los segundos que faltan, en grande para leerlo de lejos.', build() {
+  const base = scene();
+  const g = el('g');
+  el('rect', { x: 226, y: 486, width: 148, height: 232, rx: 20, fill: G.glass }, g);
+  el('rect', { x: 246, y: 620, width: 108, height: 4, rx: 2, fill: 'rgba(255,255,255,.25)' }, g);
+  const guide = el('g', { transform: 'translate(300 619) scale(.42) translate(-150 -712)' }, g);
+  const fig = rig(guide, S, { color: '#fff', joint: G.sig, jointStroke: '#fff' });
+  const word = el('text', { x: 300, y: 666, 'text-anchor': 'middle', 'font-family': 'Big Shoulders Display', 'font-weight': 900, 'font-size': 34, fill: '#fff' }, g);
+  const num = el('text', { x: 300, y: 700, 'text-anchor': 'middle', 'font-family': 'Archivo', 'font-weight': 700, 'font-size': 15, fill: '#c9cfdc' }, g);
+  const sync = el('circle', { cx: 360, cy: 502, r: 6, fill: G.ok }, g);
+  return (t) => {
+    const s = base(t);
+    const gk = s.phase === 'reposo' && !s.u ? 0 : s.g;
+    fig(squatPose(gk, FOOT, S));
+    const left = s.remain ? Math.ceil(s.remain) : 0;
+    word.textContent = { baja: 'BAJA', abajo: 'ABAJO', sube: 'SUBE', reposo: 'LISTO' }[s.phase];
+    num.textContent = left ? `${left} s` : s.phase === 'abajo' ? 'sostén' : '';
+    sync.setAttribute('fill', s.fast || s.shallow ? G.bad : G.ok);
+  };
+} };
+
+/* C: arco sobre la rodilla */
+V.C = { name: 'Arco en la rodilla', note: `Un arco sobre la rodilla, que es la articulación que mide el ejercicio. Va de ${START_ANGLE}° a la meta de ${TARGET_ANGLE}°: el relleno naranjo es tu ángulo, la línea blanca punteada es la meta y el punto blanco avanza al ritmo correcto.`, build() {
+  const base = scene();
+  const g = el('g');
+  const R = 62;
+  const wedge = el('path', { fill: G.sig, 'fill-opacity': .35, stroke: G.sig, 'stroke-width': 3 }, g);
+  const track = el('path', { fill: 'none', stroke: 'rgba(255,255,255,.25)', 'stroke-width': 10, 'stroke-linecap': 'round' }, g);
+  const goal = el('line', { stroke: '#fff', 'stroke-width': 3, 'stroke-dasharray': '6 5', 'stroke-linecap': 'round' }, g);
+  const gdot = el('circle', { r: 7, fill: '#fff' }, g);
+  const tag = el('g', {}, g); el('rect', { x: -38, y: -18, width: 76, height: 36, rx: 12, fill: G.glass }, tag);
+  const ang = el('text', { x: 0, y: 8, 'text-anchor': 'middle', 'font-family': 'Big Shoulders Display', 'font-weight': 900, 'font-size': 26, fill: '#fff' }, tag);
+  const meta = el('text', { 'font-family': 'Archivo', 'font-weight': 800, 'font-size': 13, fill: '#fff' }, g);
+  const pol = (c, r, a) => [c[0] + r * Math.cos(a), c[1] + r * Math.sin(a)];
+  const arc = (c, r, a0, a1) => { const p0 = pol(c, r, a0), p1 = pol(c, r, a1); const large = Math.abs(a1 - a0) > Math.PI ? 1 : 0; const sw = a1 > a0 ? 1 : 0; return `M${p0[0]} ${p0[1]} A${r} ${r} 0 ${large} ${sw} ${p1[0]} ${p1[1]}`; };
+  return (t) => {
+    const s = base(t);
+    const { P, knee } = kneeOf(s.k);
+    const aShank = Math.atan2(FOOT[1] - knee[1], FOOT[0] - knee[0]);
+    const aThigh = Math.atan2(P.hip[1] - knee[1], P.hip[0] - knee[0]);
+    // el muslo gira hacia atrás (sentido horario visto de lado mirando a la derecha); medimos desde la tibia
+    const sv = sub(FOOT, knee), tv = sub(P.hip, knee);
+    const dir = Math.sign(sv[0] * tv[1] - sv[1] * tv[0]) || 1;
+    const cur = angleAt(s.k), tgt = TARGET_ANGLE, start = START_ANGLE, gh = angleAt(s.g);
+    const toA = (deg) => aShank + dir * deg * Math.PI / 180;
+    wedge.setAttribute('d', `M${knee[0]} ${knee[1]} L${pol(knee, R, aShank)[0]} ${pol(knee, R, aShank)[1]} ${arc(knee, R, aShank, toA(cur)).replace('M', 'L')} Z`);
+    track.setAttribute('d', arc(knee, R + 14, toA(start), toA(tgt)));
+    const gp = pol(knee, R + 30, toA(tgt)); goal.setAttribute('x1', knee[0]); goal.setAttribute('y1', knee[1]); goal.setAttribute('x2', gp[0]); goal.setAttribute('y2', gp[1]);
+    const gd = pol(knee, R + 14, toA(gh)); gdot.setAttribute('cx', gd[0]); gdot.setAttribute('cy', gd[1]);
+    const bad = s.fast || s.shallow;
+    wedge.setAttribute('fill', bad ? G.bad : G.sig); wedge.setAttribute('stroke', bad ? G.bad : G.sig);
+    tag.setAttribute('transform', `translate(${knee[0] + 92} ${knee[1] - 64})`);
+    ang.textContent = `${Math.round(cur)}°`;
+    meta.setAttribute('x', gp[0] - 70); meta.setAttribute('y', gp[1] - 6); meta.textContent = `meta ${tgt}°`;
+  };
+} };
+
+/* D: fantasma sobre ti */
+V.D = { name: 'Fantasma sobre ti', note: 'La figura guía va dibujada encima de ti, en la cámara: un esqueleto blanco y transparente, con tus mismas medidas y parado en tus pies, que hace la repetición al ritmo correcto. Tus segmentos (verde o rojo) se mueven encima; si te separas del fantasma, ves dónde y cuánto.', build() {
+  // el fantasma va detrás de tus segmentos: se crea antes que la escena y se reubica
+  const base = scene();
+  const skelG = svg.querySelectorAll(':scope > g')[1];
+  const holder = el('g'); svg.insertBefore(holder, skelG);
+  const ghost = rig(holder, S, { color: 'rgba(255,255,255,.55)', joint: 'rgba(255,255,255,.9)', jointStroke: 'rgba(255,255,255,.55)' });
+  holder.setAttribute('opacity', .9);
+  const g = el('g'); el('rect', { x: 198, y: 56, width: 176, height: 66, rx: 18, fill: G.glass }, g);
+  const word = el('text', { x: 212, y: 98, 'font-family': 'Big Shoulders Display', 'font-weight': 900, 'font-size': 34, fill: '#fff' }, g);
+  const num = el('text', { x: 360, y: 98, 'text-anchor': 'end', 'font-family': 'Archivo', 'font-weight': 700, 'font-size': 16, fill: '#c9cfdc' }, g);
+  return (t) => {
+    const s = base(t);
+    ghost(squatPose(s.g, FOOT, S));
+    word.textContent = { baja: 'BAJA', abajo: 'ABAJO', sube: 'SUBE', reposo: 'LISTO' }[s.phase];
+    num.textContent = s.remain ? `${Math.ceil(s.remain)} s` : s.phase === 'abajo' ? 'sostén' : '';
+  };
+} };
+
+/* E: ambos (tarjeta + fantasma) */
+V.E = { name: 'Ambos', note: 'La tarjeta muestra cómo se hace la repetición (figura completa, "BAJA" o "SUBE" y los segundos) y el fantasma va sobre tu cuerpo para marcar dónde te separas. La tarjeta se lee de reojo; el fantasma, donde estás mirando.', build() {
+  const base = scene();
+  const skelG = svg.querySelectorAll(':scope > g')[1];
+  const holder = el('g'); svg.insertBefore(holder, skelG);
+  const ghost = rig(holder, S, { color: 'rgba(255,255,255,.55)', joint: 'rgba(255,255,255,.9)', jointStroke: 'rgba(255,255,255,.55)' });
+  svg.querySelector('g[opacity]').setAttribute('transform', 'translate(0 80)'); // aviso más abajo, bajo la tarjeta
+  const g = el('g');
+  el('rect', { x: 238, y: 30, width: 136, height: 238, rx: 20, fill: G.glass }, g);
+  el('rect', { x: 256, y: 196, width: 100, height: 4, rx: 2, fill: 'rgba(255,255,255,.25)' }, g);
+  const guide = el('g', { transform: 'translate(306 195) scale(.38) translate(-150 -712)' }, g);
+  const fig = rig(guide, S, { color: '#fff', joint: G.sig, jointStroke: '#fff' });
+  const word = el('text', { x: 306, y: 232, 'text-anchor': 'middle', 'font-family': 'Big Shoulders Display', 'font-weight': 900, 'font-size': 32, fill: '#fff' }, g);
+  const num = el('text', { x: 306, y: 258, 'text-anchor': 'middle', 'font-family': 'Archivo', 'font-weight': 700, 'font-size': 15, fill: '#c9cfdc' }, g);
+  return (t) => {
+    const s = base(t);
+    ghost(squatPose(s.g, FOOT, S));
+    fig(squatPose(s.g, FOOT, S));
+    word.textContent = { baja: 'BAJA', abajo: 'ABAJO', sube: 'SUBE', reposo: 'LISTO' }[s.phase];
+    num.textContent = s.remain ? `${Math.ceil(s.remain)} s` : s.phase === 'abajo' ? 'sostén' : '';
+  };
+} };
+
+let mode = 'E', speed = 1, start = 0, raf = 0, draw = null;
+const KEYS = ['actual', 'A', 'B', 'C', 'D', 'E'];
+function run() {
+  cancelAnimationFrame(raf); draw = V[mode].build(); note.textContent = V[mode].note; start = performance.now();
+  const frame = (now) => { draw((now - start) / 1000 / speed); raf = requestAnimationFrame(frame); };
+  raf = requestAnimationFrame(frame);
+}
+window.paintAt = (m, t) => { mode = m; cancelAnimationFrame(raf); V[m].build()(t); };
+const opts = document.getElementById('opts');
+opts.innerHTML = KEYS.map((k) => `<button data-m="${k}" class="${k === mode ? 'on' : ''}">${V[k].name}</button>`).join('');
+opts.addEventListener('click', (e) => { const m = e.target.dataset.m; if (!m) return; mode = m; opts.querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.m === m)); run(); });
+document.getElementById('slow').onclick = (e) => { speed = speed === 1 ? 3 : 1; e.target.classList.toggle('on', speed !== 1); run(); };
+document.fonts.ready.then(run);
+}
+</script>
+</body>
+</html>

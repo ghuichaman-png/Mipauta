@@ -14,6 +14,17 @@ El paciente abre un ejercicio marcado con cámara y toca **Revisar mi técnica c
 - `apps/mobile`: pantalla `app/tecnica/[itemId].tsx`, botón en `app/ejercicio/[itemId].tsx`, `expo-speech`,
   texto del permiso de cámara actualizado.
 
+## Guía de la repetición
+Aspecto aprobado: `docs/referencia-guia.html`, opción "Ambos". Se prende y apaga en Ajustes (**Figura guía** y
+**Fantasma sobre ti**); con las dos apagadas queda solo el texto. La geometría y el ritmo son funciones puras de `coach.js`
+(`ghostPose`, `guideFigure`, `guideAt`) y nada se guarda.
+- El fantasma usa los largos de la persona medidos en reposo al inicio de cada repetición. En sentadilla y sentarse y
+  pararse se ancla al tobillo; en curl y elevación lateral, al hombro.
+- `meta` y `tempo` definen la pose final y el ritmo. `tempo.pausa` (opcional) sostiene la guía al final del recorrido.
+- `troncoTibia` reparte el ángulo entre tibia y tronco (1 = paralelos). La inclinación sale de dejar el hombro sobre el
+  tobillo, sin pasar el límite de tronco de la regla.
+- Si en la ida la persona va más de 15 % por delante (`AHEAD`), sus segmentos se ponen rojos y aparece el aviso de tempo.
+
 ## Parámetros que manda la app
 `ejercicio`, `reps` (meta: al llegar avisa y cierra la serie), `series` y `serie` (número actual), `top` y `bottom`
 (márgenes en px, porque la app dibuja "Volver" sobre la cámara). Sin ellos la página funciona sin meta.

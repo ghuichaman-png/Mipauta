@@ -2,7 +2,7 @@
 import { PoseLandmarker, FilesetResolver } from 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.3.0/vision_bundle.mjs';
 const WASM = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.3.0/wasm';
 const MODEL = (w) => `https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_${w}/float16/1/pose_landmarker_${w}.task`;
-import { EXERCISES, MEASURES, MEASURE_LABEL, MEASURE_SEGMENTS, LM, RepTracker, Ema, pickSide, framing, visibleEnough, visibleRange, smoothingFor, phaseName } from './coach.js';
+import { EXERCISES, MEASURES, MEASURE_LABEL, MEASURE_SEGMENTS, LM, RepTracker, Ema, pickSide, framing, visibleEnough, visibleRange, smoothingFor, phaseName, ghostPose, ghostProgress, guideFigure, guideAt, bendSide, facing, tempoCue, AHEAD } from './coach.js';
 
 {
   const $ = (id) => document.getElementById(id);
@@ -33,7 +33,7 @@ import { EXERCISES, MEASURES, MEASURE_LABEL, MEASURE_SEGMENTS, LM, RepTracker, E
   let rules = clone(EXERCISES);
   const savedRules = load(KEY);
   if (savedRules) for (const k in savedRules) if (rules[k]) rules[k] = { ...rules[k], ...savedRules[k] };
-  const pref = { ejercicio: 'sentadilla', lado: 'auto', voz: 'todo', cam: 'environment', metro: false, modelo: 'lite', ...(load(PREF) || {}) };
+  const pref = { ejercicio: 'sentadilla', lado: 'auto', voz: 'todo', cam: 'environment', metro: false, figura: true, fantasma: true, modelo: 'lite', ...(load(PREF) || {}) };
   if (EXERCISES[params.get('ejercicio')]) pref.ejercicio = params.get('ejercicio');
   const savePref = () => store(PREF, pref);
   const ex = () => rules[pref.ejercicio];
@@ -52,6 +52,8 @@ import { EXERCISES, MEASURES, MEASURE_LABEL, MEASURE_SEGMENTS, LM, RepTracker, E
     opts($('sideOpts'), SIDES, pref.lado, (v) => { pref.lado = v; savePref(); renderSettings(); });
     opts($('voiceOpts'), VOICES, pref.voz, (v) => { pref.voz = v; savePref(); renderSettings(); renderVoice(); });
     $('metro').setAttribute('aria-pressed', String(pref.metro));
+    $('figOn').setAttribute('aria-pressed', String(pref.figura));
+    $('ghostOn').setAttribute('aria-pressed', String(pref.fantasma));
     $('model').setAttribute('aria-pressed', String(pref.modelo === 'full'));
     renderRules();
   }
@@ -63,7 +65,9 @@ import { EXERCISES, MEASURES, MEASURE_LABEL, MEASURE_SEGMENTS, LM, RepTracker, E
       `<label>${L}: ángulo a alcanzar (°)<input type="number" data-k="meta" value="${e.meta}"></label>`,
       `<label>Tiempo mínimo ${exc ? 'excéntrica' : 'concéntrica'} (s)<input type="number" step="0.1" data-t="ida" value="${e.tempo.ida}"></label>`,
       `<label>Tiempo mínimo ${exc ? 'concéntrica' : 'excéntrica'} (s)<input type="number" step="0.1" data-t="vuelta" value="${e.tempo.vuelta}"></label>`,
+      `<label>Guía: pausa al final del recorrido (s)<input type="number" step="0.1" min="0" data-t="pausa" value="${e.tempo.pausa ?? 0}"></label>`,
     ];
+    if (e.troncoTibia != null) f.push(`<label>Guía: grados de tronco por grado de tibia<input type="number" step="0.1" min="0" data-k="troncoTibia" value="${e.troncoTibia}"></label>`);
     e.limites.forEach((l, i) => {
       const kind = l.max != null ? 'max' : l.min != null ? 'min' : 'maxCambio';
       const txt = kind === 'max' ? 'máximo (°)' : kind === 'min' ? 'mínimo (°)' : 'cambio máximo desde el inicio (°)';
@@ -81,6 +85,8 @@ import { EXERCISES, MEASURES, MEASURE_LABEL, MEASURE_SEGMENTS, LM, RepTracker, E
   });
   $('reset').onclick = () => { rules[pref.ejercicio] = clone(EXERCISES[pref.ejercicio]); store(KEY, rules); renderRules(); };
   $('metro').onclick = () => { pref.metro = !pref.metro; savePref(); renderSettings(); };
+  $('figOn').onclick = () => { pref.figura = !pref.figura; savePref(); renderSettings(); layoutGuide(); };
+  $('ghostOn').onclick = () => { pref.fantasma = !pref.fantasma; savePref(); renderSettings(); };
   $('model').onclick = () => { pref.modelo = pref.modelo === 'full' ? 'lite' : 'full'; savePref(); renderSettings(); loadModel(); };
   const openSheet = (id, on) => $(id).classList.toggle('open', on);
   $('settings').onclick = () => { if (state !== 'idle') return; renderSettings(); openSheet('setSheet', true); };
@@ -90,8 +96,8 @@ import { EXERCISES, MEASURES, MEASURE_LABEL, MEASURE_SEGMENTS, LM, RepTracker, E
   function onExercise() {
     const e = ex();
     $('exName').textContent = `${e.nombre} · ${e.vista.toLowerCase()}`;
-    $('tempoLabel').textContent = `Ritmo: ${e.ida === 'excentrica' ? 'bajar' : 'subir'} ${e.tempo.ida} s · ${e.ida === 'excentrica' ? 'subir' : 'bajar'} ${e.tempo.vuelta} s`;
     for (const k in smooth) delete smooth[k];
+    resetGuide(); layoutGuide();
   }
 
   // ---------- Voz y sonido: sin repetir lo mismo ----------
@@ -188,8 +194,87 @@ import { EXERCISES, MEASURES, MEASURE_LABEL, MEASURE_SEGMENTS, LM, RepTracker, E
   let finishTimer, lastT = 0;
   let state = 'idle', tracker = null, sideNow = 'izq', wakeLock = null;
   const smooth = {};
-  let frames = 0, fpsT = performance.now(), lastVideoTime = -1, lastTick = 0, phaseStart = 0, lastPhase = 'reposo';
+  let frames = 0, fpsT = performance.now(), lastVideoTime = -1, lastTick = 0;
   let okSince = 0, lostSince = 0, lastFrameMsg = '', loopOn = false, framingStart = 0;
+
+  // ---------- Guía de la repetición: tarjeta y fantasma ----------
+  // rest: puntos en reposo (suavizados); rep: la repetición en curso { ini, giro, t0, ahead, warned }. Nada se guarda.
+  let rest = null, guide = null, look = 1;
+  const PARTS = ['hombro', 'codo', 'muneca', 'cadera', 'rodilla', 'tobillo'];
+  function bodyPoints(pts) {
+    const s = sideNow === 'izq' ? 0 : 1, out = {};
+    for (const n of PARTS) out[n] = { x: pts[LM[n][s]].x, y: pts[LM[n][s]].y };
+    const L = pts[7], R = pts[8], ear = ex().principal === 'abduccionHombro' ? { x: (L.x + R.x) / 2, y: (L.y + R.y) / 2, visibility: Math.min(L.visibility, R.visibility) } : pts[7 + s];
+    if (ear.visibility > 0.4) out.cabeza = { x: ear.x, y: ear.y };
+    return out;
+  }
+  function resetGuide() { rest = null; guide = null; showGuide(guideAt(ex(), 'reposo')); }
+
+  // Avanza la guía con la fase del contador. Devuelve la pose del fantasma, o null en reposo.
+  function stepGuide(pts, p, t, side) {
+    const e = ex(), fase = tracker.phase;
+    if (fase === 'reposo') {
+      const now = bodyPoints(pts);
+      if (rest?.side !== side || guide) rest = { side, pts: now };
+      else for (const n in now) {
+        const a = rest.pts[n];
+        rest.pts[n] = a ? { x: a.x + 0.3 * (now[n].x - a.x), y: a.y + 0.3 * (now[n].y - a.y) } : now[n];
+      }
+      guide = null; showGuide(guideAt(e, fase));
+      return null;
+    }
+    if (!guide) {
+      const now = bodyPoints(pts), giro = bendSide(now, e); // con la articulación ya doblada se sabe hacia dónde mira
+      guide = { ini: rest?.side === side ? rest.pts : now, giro, t0: Math.max(tracker.rep.t0, t - 0.5), warned: false };
+      look = facing(giro, e);
+    }
+    const now = guideAt(e, fase, { ida: t - guide.t0, vuelta: t - tracker.rep.tHoldEnd, p });
+    guide.ahead = fase === 'ida' && Math.min(1, p) - ghostProgress(guide.ini, e, now.g) > AHEAD;
+    if (guide.ahead && !guide.warned) {
+      guide.warned = true;
+      const aviso = tempoCue(e);
+      cue(aviso, 'bad', 1600); say(aviso, { gap: 8000 });
+    }
+    showGuide(now);
+    return pref.fantasma ? ghostPose(guide.ini, e, now.g, guide.giro) : null;
+  }
+
+  function bones(c, P, list) {
+    c.beginPath(); // un solo trazo: así la transparencia no se suma en las uniones
+    for (const [a, b] of list) if (P[a] && P[b]) { c.moveTo(P[a].x, P[a].y); c.lineTo(P[b].x, P[b].y); }
+    c.stroke();
+  }
+  const BONES = [['tobillo', 'rodilla'], ['rodilla', 'cadera'], ['cadera', 'hombro'], ['hombro', 'codo'], ['codo', 'muneca']];
+  const fig = $('figure'), fctx = fig.getContext('2d');
+  function showGuide(now) {
+    $('word').textContent = now.palabra; $('secs').textContent = now.detalle;
+    if (!pref.figura) return;
+    const W = 116, H = fig.clientHeight || 156, d = devicePixelRatio || 1, e = ex();
+    if (fig.width !== Math.round(W * d) || fig.height !== Math.round(H * d)) { fig.width = Math.round(W * d); fig.height = Math.round(H * d); }
+    const k = (H - 14) / 300, dir = pref.cam === 'user' ? -look : look;
+    const P = guideFigure(e, now.g);
+    const cx = e.principal === 'rodilla' ? (e.meta > e.reposo ? 40 : -12) : e.principal === 'codo' ? -14 : -30; // centra el recorrido en la tarjeta
+    fctx.setTransform(d, 0, 0, d, 0, 0); fctx.clearRect(0, 0, W, H);
+    fctx.fillStyle = 'rgba(255,255,255,.25)'; fctx.fillRect(8, H - 6, W - 16, 3);
+    fctx.setTransform(d * k * dir, 0, 0, d * k, d * (W / 2 + dir * cx * k), d * (H - 9));
+    fctx.lineCap = 'round'; fctx.lineJoin = 'round'; fctx.strokeStyle = '#fff'; fctx.fillStyle = '#fff'; fctx.lineWidth = 15;
+    bones(fctx, P, BONES);
+    if (P.otro) {
+      bones(fctx, P.otro, BONES);
+      bones(fctx, { a: P.hombro, b: P.otro.hombro, c: P.cadera, d: P.otro.cadera }, [['a', 'b'], ['c', 'd']]);
+    } else { fctx.lineWidth = 11; fctx.beginPath(); fctx.moveTo(0, 0); fctx.lineTo(26, 0); fctx.stroke(); }
+    fctx.beginPath(); fctx.arc(P.cabeza.x, P.cabeza.y, 21, 0, Math.PI * 2); fctx.fill();
+    fctx.fillStyle = '#FF5B1F';
+    for (const n of PARTS) { fctx.beginPath(); fctx.arc(P[n].x, P[n].y, 5.5, 0, Math.PI * 2); fctx.fill(); }
+  }
+  // Tarjeta completa o solo texto, y el aviso siempre debajo de ella.
+  function layoutGuide() {
+    fig.hidden = !pref.figura; $('guide').classList.toggle('text', !pref.figura);
+    showGuide(guideAt(ex(), 'reposo'));
+    const y = Math.max(innerHeight * 0.34, $('angle').getBoundingClientRect().bottom + 12);
+    $('stage').style.setProperty('--cue', `${Math.round(Math.min(y, innerHeight - 170))}px`);
+  }
+  addEventListener('resize', layoutGuide);
 
   async function boot() {
     renderVoice(); onExercise(); showCount(0);
@@ -212,7 +297,7 @@ import { EXERCISES, MEASURES, MEASURE_LABEL, MEASURE_SEGMENTS, LM, RepTracker, E
     if (!stream || !landmarker) { await boot(); if (!stream || !landmarker) return; }
     openSheet('report', false); openSheet('setSheet', false);
     try { wakeLock = await navigator.wakeLock?.request('screen'); } catch {}
-    tracker = new RepTracker(ex());
+    tracker = new RepTracker(ex()); resetGuide();
     clearTimeout(finishTimer); showCount(0);
     state = 'framing'; okSince = 0; lastFrameMsg = '';
     $('go').textContent = 'Terminar'; $('go').classList.add('stop');
@@ -227,7 +312,7 @@ import { EXERCISES, MEASURES, MEASURE_LABEL, MEASURE_SEGMENTS, LM, RepTracker, E
     state = 'idle'; $('force').hidden = true; $('exName').hidden = false;
     try { wakeLock?.release(); } catch {}
     $('go').textContent = 'Iniciar'; $('go').classList.remove('stop');
-    $('phase').textContent = 'Listo'; hideCue();
+    $('phase').textContent = 'Listo'; hideCue(); resetGuide();
     showReport();
   }
   $('go').onclick = () => {
@@ -267,7 +352,7 @@ import { EXERCISES, MEASURES, MEASURE_LABEL, MEASURE_SEGMENTS, LM, RepTracker, E
       m[k] = smooth[k].push(MEASURES[k](pts, sideNow), alpha);
     }
     if (Number.isFinite(m[e.principal])) $('angle').textContent = `${MEASURE_LABEL[e.principal]} ${Math.round(m[e.principal])}°`;
-    let live = {};
+    let live = {}, ghost = null;
     if (state === 'running' && trackable) {
       const evs = tracker.feed(t, m);
       live = tracker.liveFaults(m);
@@ -275,22 +360,17 @@ import { EXERCISES, MEASURES, MEASURE_LABEL, MEASURE_SEGMENTS, LM, RepTracker, E
         if (ev.tipo === 'limite') { cue(ev.limite.aviso, 'bad', 2200, ev.limite.detalle); say(ev.limite.aviso, { gap: 6000 }); }
         if (ev.tipo === 'rep') onRep(ev.rep);
       }
-      if (tracker.phase !== lastPhase) { phaseStart = t; lastPhase = tracker.phase; }
       $('phase').textContent = phaseName(e, tracker.phase);
-      const p = Math.max(0, Math.min(1, tracker.progress(m[e.principal])));
-      let g = 0;
-      if (tracker.phase === 'ida') g = Math.min(1, (t - phaseStart) / e.tempo.ida);
-      else if (tracker.phase === 'vuelta') g = Math.max(0, 1 - (t - phaseStart) / e.tempo.vuelta);
-      $('you').style.left = `${p * 100}%`; $('ghost').style.left = `${g * 100}%`;
+      if (state === 'running') ghost = stepGuide(pts, tracker.progress(m[e.principal]), t, sideNow);
       if (pref.metro && tracker.phase !== 'reposo' && t - lastTick >= 1) { lastTick = t; tick(tracker.phase === 'ida' ? 880 : 660); }
     }
-    drawFrame(pts, live, m, fr);
+    drawFrame(pts, live, m, fr, ghost);
   }
 
   // Encuadre: antes de partir pide ver todo; durante la serie basta con la articulación principal.
   // Cada aviso se muestra y se dice una vez cuando cambia, no en cada cuadro.
   function beginSet() {
-    state = 'running'; tracker.reset(); lastPhase = 'reposo'; $('force').hidden = true;
+    state = 'running'; tracker.reset(); resetGuide(); $('force').hidden = true;
     tick(988, 0.15); cue('¡Comienza!', 'good'); say('Comienza', { always: true });
   }
   $('force').onclick = () => { if (state === 'framing') beginSet(); };
@@ -316,7 +396,7 @@ import { EXERCISES, MEASURES, MEASURE_LABEL, MEASURE_SEGMENTS, LM, RepTracker, E
     }
     lostSince ||= t;
     if (t - lostSince < 1.5) return; // pérdidas breves: no interrumpir
-    tracker.reset(); $('phase').textContent = 'Pausa';
+    tracker.reset(); resetGuide(); $('phase').textContent = 'Pausa';
     if (lastFrameMsg !== 'lost') { lastFrameMsg = 'lost'; cue(fr.msg, 'info', 0, fr.hint); say(fr.msg, { gap: 15000 }); }
   }
 
@@ -333,7 +413,7 @@ import { EXERCISES, MEASURES, MEASURE_LABEL, MEASURE_SEGMENTS, LM, RepTracker, E
 
   // Llegó a la meta: avisa, deja de contar y cierra la serie sola.
   function finishSet(rep) {
-    state = 'done';
+    state = 'done'; resetGuide();
     RN?.postMessage(JSON.stringify({ tipo: 'rep', ejercicio: pref.ejercicio, rep }));
     const last = totalSeries && serie >= totalSeries;
     tick(1320, 0.25);
@@ -343,7 +423,7 @@ import { EXERCISES, MEASURES, MEASURE_LABEL, MEASURE_SEGMENTS, LM, RepTracker, E
   }
 
   // ---------- Dibujo ----------
-  function drawFrame(pts, live = {}, m = {}, fr = null) {
+  function drawFrame(pts, live = {}, m = {}, fr = null, ghost = null) {
     const mirror = pref.cam === 'user';
     ctx.save();
     if (mirror) { ctx.translate(canvas.width, 0); ctx.scale(-1, 1); }
@@ -370,11 +450,22 @@ import { EXERCISES, MEASURES, MEASURE_LABEL, MEASURE_SEGMENTS, LM, RepTracker, E
         ctx.beginPath(); ctx.arc(x, y, w * 1.6, 0, Math.PI * 2); ctx.fill();
       }
     }
-    ctx.lineCap = 'round';
+    ctx.lineCap = 'round'; ctx.lineJoin = 'round';
     ctx.lineWidth = w * 0.6; ctx.strokeStyle = 'rgba(255,255,255,.45)';
-    for (const [a, b] of [[11, 12], [11, 23], [12, 24], [23, 24], [11, 13], [13, 15], [12, 14], [14, 16], [23, 25], [25, 27], [24, 26], [26, 28]]) {
+    // con el fantasma en pantalla no se dibuja el resto del cuerpo: serían dos esqueletos blancos
+    if (!ghost) for (const [a, b] of [[11, 12], [11, 23], [12, 24], [23, 24], [11, 13], [13, 15], [12, 14], [14, 16], [23, 25], [25, 27], [24, 26], [26, 28]]) {
       if (pts[a].visibility < 0.4 || pts[b].visibility < 0.4) continue;
       ctx.beginPath(); ctx.moveTo(X(pts[a]), pts[a].y); ctx.lineTo(X(pts[b]), pts[b].y); ctx.stroke();
+    }
+    if (ghost) {
+      const G = {};
+      for (const n in ghost) G[n] = { x: X(ghost[n]), y: ghost[n].y };
+      ctx.lineWidth = w * 3; ctx.strokeStyle = 'rgba(255,255,255,.55)';
+      bones(ctx, G, BONES);
+      ctx.fillStyle = 'rgba(255,255,255,.55)';
+      if (G.cabeza) { ctx.beginPath(); ctx.arc(G.cabeza.x, G.cabeza.y, Math.hypot(G.cadera.x - G.hombro.x, G.cadera.y - G.hombro.y) * 0.25, 0, Math.PI * 2); ctx.fill(); }
+      ctx.fillStyle = '#fff';
+      for (const n of PARTS) if (G[n]) { ctx.beginPath(); ctx.arc(G[n].x, G[n].y, w * 1.1, 0, Math.PI * 2); ctx.fill(); }
     }
     const segs = [];
     for (const l of e.limites) for (const sg of MEASURE_SEGMENTS[l.medida]) segs.push([sg, live[l.medida]]);
@@ -382,7 +473,7 @@ import { EXERCISES, MEASURES, MEASURE_LABEL, MEASURE_SEGMENTS, LM, RepTracker, E
     ctx.lineWidth = w;
     for (const [[a, b], bad] of segs) {
       const A = pts[idx(a)], B = pts[idx(b)];
-      ctx.strokeStyle = bad ? '#e5262b' : '#14d07a';
+      ctx.strokeStyle = bad || (state === 'running' && guide?.ahead) ? '#e5262b' : '#14d07a';
       ctx.beginPath(); ctx.moveTo(X(A), A.y); ctx.lineTo(X(B), B.y); ctx.stroke();
     }
     const J = pts[idx(MEASURE_SEGMENTS[e.principal][0][1])];

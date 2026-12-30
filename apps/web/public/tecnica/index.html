@@ -7,6 +7,8 @@
 <meta name="theme-color" content="#000000">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Ccircle cx=%2216%22 cy=%2216%22 r=%2216%22 fill=%22%23FF5B1F%22/%3E%3C/svg%3E">
 <style>
+/* Big Shoulders Display, licencia SIL OFL 1.1 */
+@font-face{font-family:"Big Shoulders Display";font-weight:900;font-display:swap;src:url(./big-shoulders-900.ttf) format("truetype")}
 :root{--sig:#FF5B1F;--ok:#14d07a;--bad:#e5262b;--glass:rgba(10,8,6,.58);--sheet:#1b1714;--line:#3a3229;--txt:#f5f1ea;--mute:#b3a99c}
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0;height:100%;background:#000;color:var(--txt);font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow:hidden;-webkit-tap-highlight-color:transparent}
@@ -28,14 +30,15 @@ button,select,input{font:inherit;color:inherit}
 #count small{font-size:.5em;opacity:.85}
 #count{font-size:72px;font-weight:800;line-height:.9;text-shadow:0 2px 10px #000;padding:0 4px}
 .chip{padding:6px 12px;border-radius:999px;font-size:14px;font-weight:600}
-#cue{position:absolute;left:50%;top:38%;transform:translate(-50%,-50%);max-width:88%;text-align:center;font-size:26px;font-weight:800;padding:12px 20px;border-radius:18px;color:#fff;background:var(--bad);opacity:0;transition:opacity .2s;pointer-events:none}
+#cue{position:absolute;left:50%;top:var(--cue,38%);transform:translateX(-50%);width:max-content;max-width:88%;text-align:center;font-size:26px;font-weight:800;padding:12px 20px;border-radius:18px;color:#fff;background:var(--bad);opacity:0;transition:opacity .2s;pointer-events:none}
 #cue small{display:block;font-size:16px;font-weight:600;opacity:.92;margin-top:4px}
 #cue.on{opacity:1}#cue.good{background:#0e8a52}#cue.info{background:var(--glass)}
 .row{display:flex;align-items:center;gap:12px}
-.tempo{padding:10px 14px;font-size:13px;color:#eee}
-.track{position:relative;height:12px;background:#ffffff33;border-radius:6px;margin-top:8px}
-.track i{position:absolute;top:-4px;width:20px;height:20px;border-radius:50%;margin-left:-10px}
-#you{background:var(--sig)}#ghost{border:3px dashed #fff}
+#guide{display:flex;flex-direction:column;align-items:center;width:136px;padding:10px 10px 8px;border-radius:20px;background:rgba(16,19,26,.72)}
+#figure{display:block;width:116px;height:min(156px,18.5vh)}
+#word{font:900 34px/1.1 "Big Shoulders Display",system-ui,sans-serif;letter-spacing:.5px}
+#secs{font-size:15px;font-weight:700;color:#c9cfdc;min-height:21px;white-space:nowrap}
+#guide.text{flex-direction:row;justify-content:space-between;align-items:baseline;gap:12px;width:auto;min-width:150px;padding:8px 14px}
 #go{flex:none;width:84px;height:84px;border-radius:50%;border:5px solid #fff;background:var(--sig);color:#16130f;font-weight:800;font-size:15px;cursor:pointer}
 #go.stop{background:#fff;color:#16130f}
 #exName{flex:1;justify-content:flex-start;background:var(--glass);backdrop-filter:blur(10px)}
@@ -85,6 +88,11 @@ th:first-child,td:first-child,td.f{text-align:left}td.f{white-space:normal;min-w
         <button class="ibtn" id="flip" aria-label="Cambiar cámara"><svg viewBox="0 0 24 24"><path d="M4 7h3l2-2h6l2 2h3v12H4z"/><path d="M9 13a3 3 0 0 0 5.5 1.5M15 12a3 3 0 0 0-5.5-1.5"/></svg></button>
         <button class="ibtn" id="settings" aria-label="Ajustes"><svg viewBox="0 0 24 24"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg></button>
       </div>
+      <div class="glass" id="guide">
+        <canvas id="figure" aria-hidden="true"></canvas>
+        <div id="word">LISTO</div>
+        <div id="secs"></div>
+      </div>
       <span class="chip glass" id="angle">–</span>
       <span class="meta" id="fps"></span>
     </div>
@@ -99,10 +107,6 @@ th:first-child,td:first-child,td.f{text-align:left}td.f{white-space:normal;min-w
   </div>
 
   <div class="hud" id="bottom">
-    <div class="tempo glass" id="tempoBox">
-      <div id="tempoLabel">Guía de ritmo</div>
-      <div class="track"><i id="ghost" style="left:0%"></i><i id="you" style="left:0%"></i></div>
-    </div>
     <div class="row">
       <button class="pillbtn" id="exName" aria-label="Cambiar ejercicio"></button>
       <button class="pillbtn" id="force" hidden style="background:#fff;color:#16130f">Empezar igual</button>
@@ -117,6 +121,8 @@ th:first-child,td:first-child,td.f{text-align:left}td.f{white-space:normal;min-w
   <div id="exBox"><div class="label">Ejercicio</div><div class="opts" id="exOpts"></div></div>
   <div class="label">Lado que mira a la cámara</div><div class="opts" id="sideOpts"></div>
   <div class="label">Voz</div><div class="opts" id="voiceOpts"></div>
+  <div class="label">Guía de la repetición</div>
+  <div class="opts"><button class="opt" id="figOn" aria-pressed="true">Figura guía</button><button class="opt" id="ghostOn" aria-pressed="true">Fantasma sobre ti</button></div>
   <div class="label">Otros</div>
   <div class="opts"><button class="opt" id="metro" aria-pressed="false">Tic de ritmo</button><button class="opt" id="model" aria-pressed="false">Modelo preciso (más lento)</button></div>
   <details id="rulesBox"><summary class="label" style="cursor:pointer;min-height:44px;display:flex;align-items:center">Reglas del ejercicio (las defines tú)</summary>

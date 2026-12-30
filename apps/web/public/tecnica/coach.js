@@ -51,10 +51,12 @@ export const MEASURE_SEGMENTS = {
 // Ejercicios iniciales. Valores por defecto = propuesta a revisar por el tratante.
 // reposo/meta: ángulo del movimiento principal al inicio y al final del recorrido de ida.
 // ida/vuelta: qué fase es concéntrica o excéntrica (solo para nombrarla y para la velocidad).
+// tempo.pausa (opcional): segundos que la guía sostiene al final del recorrido.
+// troncoTibia: grados que se inclina el tronco del fantasma por cada grado de la tibia (1 = paralelos).
 export const EXERCISES = {
   sentadilla: {
     nombre: 'Sentadilla', vista: 'De lado, cuerpo entero', principal: 'rodilla',
-    reposo: 170, meta: 95, ida: 'excentrica',
+    reposo: 170, meta: 95, ida: 'excentrica', troncoTibia: 1,
     tempo: { ida: 2.0, vuelta: 1.0 },
     limites: [
       { medida: 'tronco', max: 45, aviso: 'Pecho arriba', detalle: 'Mantén el tronco más erguido al bajar' },
@@ -63,7 +65,7 @@ export const EXERCISES = {
   },
   sentarsePararse: {
     nombre: 'Sentarse y pararse de una silla', vista: 'De lado, cuerpo entero', principal: 'rodilla',
-    reposo: 95, meta: 165, ida: 'concentrica',
+    reposo: 95, meta: 165, ida: 'concentrica', troncoTibia: 1,
     tempo: { ida: 1.0, vuelta: 2.0 },
     limites: [
       { medida: 'tronco', max: 50, aviso: 'Menos impulso', detalle: 'Párate usando las piernas, sin lanzar el tronco' },
@@ -259,8 +261,7 @@ export class RepTracker {
       const min = ex.tempo[fase];
       const dur = fase === 'ida' ? ida : vuelta;
       if (min && dur < min * 0.8) {
-        const exc = (fase === 'ida') === (ex.ida === 'excentrica');
-        fallas.push({ tipo: 'tempo', fase, aviso: exc ? 'Más lento al bajar' : 'Sube más controlado', detalle: `Tardaste ${dur.toFixed(1)} s; la meta es ${min} s o más` });
+        fallas.push({ tipo: 'tempo', fase, aviso: tempoCue(ex, fase), detalle: `Tardaste ${dur.toFixed(1)} s; la meta es ${min} s o más` });
         score -= 15;
       }
     }
@@ -300,3 +301,124 @@ export function phaseName(ex, phase) {
   const exc = (phase === 'ida') === (ex.ida === 'excentrica');
   return exc ? 'Excéntrica' : 'Concéntrica';
 }
+
+// ---------- Guía de la repetición: fantasma y figura ----------
+// ini: puntos de partida en píxeles { hombro, codo, muneca, cadera, rodilla, tobillo, cabeza? } del lado que se mide.
+// g: avance de la repetición, 0 (partida) a 1 (meta).
+
+const RAD = Math.PI / 180;
+const mix = (a, b, g) => a + (b - a) * g;
+const TRIO = {
+  rodilla: ['cadera', 'rodilla', 'tobillo'],
+  codo: ['hombro', 'codo', 'muneca'],
+  abduccionHombro: ['cadera', 'hombro', 'codo'],
+};
+const trio = (pts, medida) => TRIO[medida].map((n) => pts[n]);
+
+// Hacia qué lado se dobla la articulación principal (1 o -1). Dice si la persona mira a la derecha o a la izquierda.
+const giroDe = ([a, b, c]) => ((a.x - b.x) * (c.y - b.y) - (a.y - b.y) * (c.x - b.x) >= 0 ? 1 : -1);
+export const bendSide = (pts, ex) => giroDe(trio(pts, ex.principal));
+export const facing = (giro, ex) => (ex.principal === 'codo' ? giro : -giro); // 1 = derecha de la imagen
+
+// Inclinación con signo de A->B: 0 = vertical hacia arriba, positiva = hacia donde mira la persona (f)
+const tilt = (a, b, f) => Math.atan2(f * (b.x - a.x), a.y - b.y) / RAD;
+const from = (o, len, deg, f) => ({ x: o.x + f * len * Math.sin(deg * RAD), y: o.y - len * Math.cos(deg * RAD) });
+const dist = (a, b) => Math.hypot(b.x - a.x, b.y - a.y);
+
+// Final del recorrido de pie o agachado: con la rodilla en la meta y el tronco según la tibia (sin pasar su límite),
+// busca la inclinación que deja el hombro sobre el tobillo, para que la figura quede en equilibrio.
+function legsAt(rodilla, L, ex) {
+  const flex = 180 - rodilla;
+  const max = ex.limites.find((l) => l.medida === 'tronco' && l.max != null)?.max ?? 90;
+  const trunk = (tibia) => Math.min(max, tibia * (ex.troncoTibia ?? 1));
+  let lo = 0, hi = Math.max(0, Math.min(90, flex));
+  for (let i = 0; i < 30; i++) {
+    const s = (lo + hi) / 2;
+    const x = L.tibia * Math.sin(s * RAD) + L.muslo * Math.sin((s - flex) * RAD) + L.tronco * Math.sin(trunk(s) * RAD);
+    if (x > 0) hi = s; else lo = s;
+  }
+  return { tibia: lo, muslo: lo - flex, tronco: trunk(lo) };
+}
+
+// Gira C alrededor de B desde su ángulo de partida hasta `meta` (ángulo interno ABC), con BA como referencia.
+function turn([a, b, c], a2, b2, meta, g, giro) {
+  const abs = (p, q) => Math.atan2(q.y - p.y, q.x - p.x) / RAD;
+  let ini = (((abs(b, c) - abs(b, a)) * giro) % 360 + 360) % 360;
+  if (ini > 270) ini -= 360;
+  const ang = (abs(b2, a2) + giro * mix(ini, meta, g)) * RAD, len = dist(b, c);
+  return { x: b2.x + len * Math.cos(ang), y: b2.y + len * Math.sin(ang) };
+}
+
+// Pose del fantasma con las medidas de la propia persona. Solo usa las reglas del ejercicio.
+export function ghostPose(ini, ex, g, giro = bendSide(ini, ex)) {
+  if (ex.principal === 'rodilla') { // de lado, anclado al tobillo
+    const f = -giro;
+    const L = { tibia: dist(ini.tobillo, ini.rodilla), muslo: dist(ini.rodilla, ini.cadera), tronco: dist(ini.cadera, ini.hombro) };
+    const fin = legsAt(ex.meta, L, ex);
+    const rodilla = from(ini.tobillo, L.tibia, mix(tilt(ini.tobillo, ini.rodilla, f), fin.tibia, g), f);
+    const cadera = from(rodilla, L.muslo, mix(tilt(ini.rodilla, ini.cadera, f), fin.muslo, g), f);
+    const t0 = tilt(ini.cadera, ini.hombro, f), tronco = mix(t0, fin.tronco, g);
+    const hombro = from(cadera, L.tronco, tronco, f);
+    const pose = { tobillo: ini.tobillo, rodilla, cadera, hombro };
+    if (ini.cabeza) pose.cabeza = from(hombro, dist(ini.hombro, ini.cabeza), tilt(ini.hombro, ini.cabeza, f) + tronco - t0, f);
+    return pose;
+  }
+  const { hombro, cadera, cabeza } = ini; // anclado al hombro, con el cuerpo quieto
+  const base = cabeza ? { hombro, cadera, cabeza } : { hombro, cadera };
+  if (ex.principal === 'codo') return { ...base, codo: ini.codo, muneca: turn(trio(ini, 'codo'), hombro, ini.codo, ex.meta, g, giro) };
+  const codo = turn(trio(ini, 'abduccionHombro'), cadera, hombro, ex.meta, g, giro);
+  const recto = Math.max(angle3(hombro, ini.codo, ini.muneca), ex.limites.find((l) => l.medida === 'codo')?.min ?? 0);
+  return { ...base, codo, muneca: turn(trio(ini, 'codo'), hombro, codo, recto, g, giroDe(trio(ini, 'codo'))) };
+}
+
+// Avance del fantasma en la misma escala que RepTracker.progress, para comparar persona y guía.
+export function ghostProgress(ini, ex, g) {
+  const p0 = (angle3(...trio(ini, ex.principal)) - ex.reposo) / (ex.meta - ex.reposo);
+  return mix(p0, 1, g);
+}
+
+// Figura de la tarjeta: cuerpo tipo (largos de la referencia) que mira a la derecha, con el tobillo en 0,0.
+const BODY = { tibia: 74, muslo: 78, tronco: 84, brazo: 50, antebrazo: 48, cabeza: 40 };
+export function guideFigure(ex, g) {
+  const tobillo = { x: 0, y: 0 }, piernas = ex.principal === 'rodilla';
+  const sentado = piernas && ex.meta > ex.reposo;
+  const a = !piernas ? { tibia: 0, muslo: 0, tronco: 0 } : sentado ? { tibia: 0, muslo: ex.reposo - 180, tronco: 0 } : legsAt(ex.reposo, BODY, ex);
+  const rodilla = from(tobillo, BODY.tibia, a.tibia, 1), cadera = from(rodilla, BODY.muslo, a.muslo, 1);
+  const hombro = from(cadera, BODY.tronco, a.tronco, 1), cabeza = from(hombro, BODY.cabeza, a.tronco, 1);
+  const frente = ex.principal === 'abduccionHombro';
+  if (frente) { tobillo.x = rodilla.x = 15; cadera.x = 13; hombro.x = 24; } // de frente se ven los dos lados
+  const brazo = frente ? 180 - ex.reposo + tilt(cadera, hombro, 1) : 180;
+  const codo = from(hombro, BODY.brazo, brazo, 1);
+  const muneca = from(codo, BODY.antebrazo, frente ? brazo : ex.principal === 'codo' ? ex.reposo : 170, 1);
+  const ini = { tobillo, rodilla, cadera, hombro, cabeza, codo, muneca };
+  const pose = { ...ini, ...ghostPose(ini, ex, g) };
+  if (piernas) { // los brazos acompañan; en la sentadilla van al frente, como en la referencia aprobada
+    const k = sentado ? 0 : g;
+    pose.codo = from(pose.hombro, BODY.brazo, mix(180, 120, k), 1);
+    pose.muneca = from(pose.codo, BODY.antebrazo, mix(170, 80, k), 1);
+  }
+  if (frente) pose.otro = Object.fromEntries(Object.entries(ini).map(([n, q]) => [n, { x: -q.x, y: q.y }])); // lado quieto
+  return pose;
+}
+
+// Avanza parejo y frena al llegar. Sin arranque lento: cuando parte el reloj la persona ya viene en movimiento,
+// y así el aviso en vivo coincide con el puntaje de tempo de RepTracker.
+const ease = (u) => { const v = Math.max(0, Math.min(1, u)); return (v + Math.sin((Math.PI / 2) * v)) / 2; };
+
+// Qué toca ahora según el ritmo de la regla. fase: la de RepTracker; ida y vuelta: segundos desde que empezó cada una;
+// p: avance de la persona. Al terminar la ida, el fantasma espera en la meta hasta que la persona se devuelve.
+export function guideAt(ex, fase, { ida = 0, vuelta = 0, p = 0 } = {}) {
+  const baja = ex.ida === 'excentrica', { tempo } = ex, pausa = tempo.pausa ?? 0;
+  const IR = baja ? 'BAJA' : 'SUBE', VOLVER = baja ? 'SUBE' : 'BAJA';
+  const seg = (s) => (s > 0 ? `${Math.ceil(s - 1e-6)} s` : '');
+  if (fase === 'reposo') return { g: 0, palabra: 'LISTO', detalle: '' };
+  if (fase === 'vuelta') return { g: 1 - ease(vuelta / tempo.vuelta), palabra: VOLVER, detalle: seg(tempo.vuelta - vuelta) };
+  if (ida < tempo.ida) return { g: ease(ida / tempo.ida), palabra: IR, detalle: seg(tempo.ida - ida) };
+  if (p < 1 - HOLD) return { g: 1, palabra: IR, detalle: '' };
+  if (ida < tempo.ida + pausa) return { g: 1, palabra: baja ? 'ABAJO' : 'ARRIBA', detalle: 'sostén' };
+  return { g: 1, palabra: VOLVER, detalle: seg(tempo.vuelta) };
+}
+
+// Aviso de ritmo: la persona va más de 15 % del recorrido por delante del fantasma en la ida.
+export const AHEAD = 0.15;
+export const tempoCue = (ex, fase = 'ida') => ((fase === 'ida') === (ex.ida === 'excentrica') ? 'Más lento al bajar' : 'Sube más controlado');
