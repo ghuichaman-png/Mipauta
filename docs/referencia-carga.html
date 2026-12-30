@@ -1,0 +1,1188 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,">
+<title>MiPauta · pantalla de carga</title>
+<meta name="claude:search" content="Vista previa animada de variantes de pantalla de carga para una app de ejercicios donde el nombre de la app se llena como barra de carga mientras una figura de palitos hace ejercicio: con llenado de líquido con ola y una figura de frente haciendo sentadilla con barra: versión final con figura sólida, contador de repeticiones, líneas de velocidad y piernas en una postura natural. Debajo, propuestas de ícono de la app en grande y sobre una pantalla de inicio. Fondo naranjo con tinta azul oscuro y un telón que sube hacia la pantalla de ingreso. Botones para cambiar de opción, repetir y ver en cámara lenta.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@800;900&family=Archivo:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{--signal:#FF5B1F;--ink:#131B34;--white:#fff}
+  *{box-sizing:border-box;margin:0}
+  html,body{height:100%;background:#0d0f14;font-family:Archivo,system-ui,sans-serif;color:#fff}
+  body{display:flex;flex-direction:column;align-items:center;gap:14px;padding:14px 10px 24px}
+  .bar{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+  .bar button{font:600 14px Archivo,sans-serif;border:0;border-radius:999px;padding:10px 16px;background:#252a36;color:#fff}
+  .bar button.on{background:var(--signal);color:var(--ink)}
+  .phone{position:relative;width:min(92vw,380px);aspect-ratio:9/19.5;border-radius:34px;overflow:hidden;background:#fff;box-shadow:0 0 0 8px #1b1f29}
+  /* Pantalla siguiente (PIN), solo de referencia */
+  .next{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;padding-top:16%;gap:10px;color:var(--ink)}
+  .logo{font:900 40px/1 'Big Shoulders Display',sans-serif;letter-spacing:.5px}
+  .logo b{color:var(--signal);font-weight:900}
+  .next p{font-size:13px;color:#56607a}
+  .pins{display:flex;gap:12px;margin-top:6px}.pins i{width:14px;height:14px;border-radius:50%;border:2px solid #c9cfdc}
+  .keys{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;width:86%;margin-top:18px}
+  .keys span{height:52px;border-radius:14px;background:#f1f3f7;display:grid;place-items:center;font:800 22px 'Big Shoulders Display'}
+  /* Telón naranjo de la carga */
+  .curtain{position:absolute;inset:0;background:var(--signal);overflow:hidden;will-change:transform}
+  .curtain svg{position:absolute;inset:0;width:100%;height:100%}
+  .icons{width:min(96vw,760px);display:flex;flex-direction:column;gap:14px;margin-top:10px}
+  .icons h2{font:900 30px/1.05 'Big Shoulders Display',sans-serif;color:#fff;margin:0}
+  .icons p{margin:0;color:#aab2c5;font-size:14px;line-height:1.45}
+  .igrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:14px}
+  .icard{background:#181c26;border-radius:18px;padding:14px;display:flex;flex-direction:column;align-items:center;gap:10px}
+  .icard b{font:700 15px Archivo,sans-serif;color:#fff}
+  .icard span{font-size:12.5px;color:#aab2c5;text-align:center;line-height:1.35}
+  .big{width:112px;height:112px;border-radius:26px;overflow:hidden;display:block}
+  .home{display:flex;gap:18px;flex-wrap:wrap;padding:18px;border-radius:20px;background:radial-gradient(circle at 70% 20%,#9fd3b1,#2f5b46 55%,#1d3b2e)}
+  .app{display:flex;flex-direction:column;align-items:center;gap:6px;width:64px}
+  .app svg{width:52px;height:52px;border-radius:14px;display:block}
+  .app i{font-style:normal;font-size:12px;color:#fff;text-shadow:0 1px 2px #0008}
+  .note{max-width:380px;font-size:13px;line-height:1.45;color:#aab2c5;text-align:center}
+</style>
+</head>
+<body>
+  <div class="bar">
+    <span id="opts" style="display:contents"></span>
+    <button id="again">Repetir</button>
+    <button id="slow">Lento</button>
+  </div>
+  <div class="phone">
+    <div class="next">
+      <div class="logo">Mi<b>Pauta</b></div>
+      <p>Ingresa tu PIN para ver tu pauta</p>
+      <div class="pins"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+      <div class="keys"><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span><span>9</span></div>
+    </div>
+    <div class="curtain" id="curtain"><svg id="svg" viewBox="0 0 390 845" preserveAspectRatio="xMidYMid slice"></svg></div>
+  </div>
+  <p class="note" id="note"></p>
+  <section class="icons">
+    <h2>Ícono de la app</h2>
+    <p>Mismos colores y figura que la pantalla de carga. Arriba en grande; abajo, como se vería en tu pantalla de inicio. El ícono actual va primero para comparar.</p>
+    <div class="igrid" id="igrid"></div>
+    <div class="home" id="home"></div>
+  </section>
+<script>
+{
+const NS = 'http://www.w3.org/2000/svg';
+const svg = document.getElementById('svg'), curtain = document.getElementById('curtain'), note = document.getElementById('note');
+const el = (tag, attrs = {}, parent = svg) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); parent.appendChild(e); return e; };
+const C = { signal: '#FF5B1F', ink: '#131B34', white: '#FFFFFF', track: 'rgba(19,27,52,.18)', soft: 'rgba(255,255,255,.55)' };
+const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+const lerp = (a, b, t) => a + (b - a) * t;
+const ease = {
+  inOut: (t) => t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2,
+  out: (t) => 1 - Math.pow(1 - t, 3),
+  back: (t) => { const c = 1.7; return 1 + (c + 1) * Math.pow(t - 1, 3) + c * Math.pow(t - 1, 2); },
+  spring: (t) => 1 - Math.exp(-6 * t) * Math.cos(10 * t),
+};
+const seg = (t, a, b) => clamp((t - a) / (b - a));
+// Una repetición: 0..1 → profundidad 0 (arriba) a 1 (abajo). 60% bajando lento, 40% subiendo rápido.
+const rep = (u) => u <= 0 || u >= 1 ? 0 : u < .6 ? ease.inOut(u / .6) : 1 - ease.inOut((u - .6) / .4);
+let speed = 1, mode = 'B1', start = 0, raf = 0;
+
+/* Marca "MiPauta" letra por letra: Mi en blanco, Pauta en tinta (como en el PIN). */
+function letters(parent, cx, baseline, size) {
+  const word = 'MiPauta';
+  const probe = el('text', { x: 0, y: -999, 'font-family': 'Big Shoulders Display', 'font-weight': 900, 'font-size': size, 'letter-spacing': 1 }, parent);
+  probe.textContent = word;
+  const total = probe.getComputedTextLength();
+  const xs = [...word].map((_, i) => probe.getSubStringLength(0, i));
+  const ws = [...word].map((_, i) => probe.getSubStringLength(i, 1));
+  probe.remove();
+  const x0 = cx - total / 2;
+  return [...word].map((ch, i) => {
+    const g = el('g', {}, parent);
+    const t = el('text', { x: 0, y: 0, 'font-family': 'Big Shoulders Display', 'font-weight': 900, 'font-size': size, 'letter-spacing': 1, fill: i < 2 ? C.white : C.ink }, g);
+    t.textContent = ch;
+    return { g, t, x: x0 + xs[i], w: ws[i], cx: x0 + xs[i] + ws[i] / 2, y: baseline };
+  });
+}
+const place = (L, dx = 0, dy = 0, sx = 1, sy = 1, op = 1) => {
+  // escala desde la base de la letra, para que "se agache" sobre el piso
+  L.g.setAttribute('transform', `translate(${L.cx + dx} ${L.y + dy}) scale(${sx} ${sy}) translate(${-L.w / 2} 0)`);
+  L.g.setAttribute('opacity', op);
+};
+
+const V = {};
+
+/* B1 · Ritmo: la base que elegiste */
+V.B1 = { name: 'Ritmo', end: 2.5, note: 'La que elegiste: la marca aparece desde abajo y el punto recorre la guía de ritmo, bajando lento y subiendo rápido, mientras la línea se llena.', build() {
+  const Ls = letters(svg, 195, 420, 84);
+  const trackW = 170, x0 = 195 - trackW / 2, y = 512;
+  el('rect', { x: x0, y: y - 3, width: trackW, height: 6, rx: 3, fill: C.track });
+  const fill = el('rect', { x: x0, y: y - 3, width: 0, height: 6, rx: 3, fill: C.ink });
+  const path = el('path', { fill: 'none', stroke: C.soft, 'stroke-width': 3, 'stroke-linecap': 'round', 'stroke-dasharray': '2 7' });
+  let d = ''; for (let i = 0; i <= 60; i++) { const u = i / 60; d += `${i ? 'L' : 'M'}${x0 + trackW * u} ${y - 46 + 40 * rep(u)}`; }
+  path.setAttribute('d', d);
+  const dot = el('circle', { r: 9, fill: C.white, stroke: C.ink, 'stroke-width': 4 });
+  const label = el('text', { x: 195, y: 560, 'text-anchor': 'middle', 'font-family': 'Archivo', 'font-weight': 700, 'font-size': 15, fill: C.ink, 'letter-spacing': 2.5 });
+  return (t) => {
+    Ls.forEach((L, i) => { const r = ease.out(seg(t, .08 + i * .04, .5 + i * .04)); place(L, 0, 30 * (1 - r), 1, 1, r); });
+    const u = seg(t, .55, 2.35);
+    dot.setAttribute('cx', x0 + trackW * u); dot.setAttribute('cy', y - 46 + 40 * rep(u));
+    fill.setAttribute('width', trackW * u);
+    path.setAttribute('opacity', seg(t, .45, .7)); dot.setAttribute('opacity', seg(t, .45, .6));
+    label.textContent = u <= 0 ? '' : u < .6 ? 'BAJA' : u < 1 ? 'SUBE' : 'LISTO';
+    label.setAttribute('opacity', seg(t, .55, .75));
+  };
+} };
+
+/* B2 · Ola: el punto pasa bajo la marca y cada letra hace su sentadilla al paso */
+V.B2 = { name: 'Ola', end: 2.4, note: 'El punto corre bajo la marca y cada letra hace una pequeña sentadilla cuando pasa, como una ola. Juguetona, pero se lee al instante.', build() {
+  const Ls = letters(svg, 195, 430, 88);
+  const x0 = Ls[0].x - 14, x1 = Ls[6].x + Ls[6].w + 14, y = 452;
+  el('rect', { x: x0, y: y - 2.5, width: x1 - x0, height: 5, rx: 2.5, fill: C.track });
+  const fill = el('rect', { x: x0, y: y - 2.5, width: 0, height: 5, rx: 2.5, fill: C.ink });
+  const dot = el('circle', { r: 8, fill: C.white, stroke: C.ink, 'stroke-width': 4, cy: y });
+  return (t) => {
+    const u = ease.inOut(seg(t, .2, 1.9));
+    const dx = lerp(x0, x1, u);
+    dot.setAttribute('cx', dx); dot.setAttribute('opacity', seg(t, .1, .3) * (1 - seg(t, 1.95, 2.2)));
+    fill.setAttribute('width', dx - x0);
+    Ls.forEach((L) => {
+      const d = (dx - L.cx) / 70; // -1..1 alrededor del punto
+      const k = Math.abs(d) < 1 ? Math.cos(d * Math.PI / 2) ** 2 : 0;
+      const seen = dx > L.x - 10 ? 1 : 0;
+      const pop = ease.out(clamp((dx - L.x + 10) / 50));
+      place(L, 0, 10 * k, 1 + .08 * k, 1 - .22 * k, seen * pop);
+    });
+  };
+} };
+
+/* B3 · Barra: la marca carga una barra y hace dos sentadillas */
+V.B3 = { name: 'Barra', end: 2.6, note: 'Una barra con discos se apoya sobre la marca y la palabra entera hace dos sentadillas, con el tempo de la app: baja lento, sube rápido.', build() {
+  const g = el('g');
+  const Ls = letters(g, 195, 440, 84);
+  const bx0 = Ls[0].x - 44, bx1 = Ls[6].x + Ls[6].w + 44;
+  const bar = el('g', {}, g);
+  el('rect', { x: bx0, y: -4, width: bx1 - bx0, height: 8, rx: 4, fill: C.ink }, bar);
+  for (const x of [bx0 + 6, bx1 - 20]) el('rect', { x, y: -22, width: 14, height: 44, rx: 5, fill: C.ink }, bar);
+  for (const x of [bx0 + 22, bx1 - 30]) el('rect', { x, y: -15, width: 8, height: 30, rx: 3, fill: C.white }, bar);
+  const floor = el('rect', { x: bx0, y: 452, width: bx1 - bx0, height: 5, rx: 2.5, fill: C.track }, g);
+  const count = el('text', { x: 195, y: 520, 'text-anchor': 'middle', 'font-family': 'Archivo', 'font-weight': 700, 'font-size': 15, fill: C.ink, 'letter-spacing': 2.5 }, g);
+  const top = 440 - 84 * .9; // la barra apoya justo sobre las mayúsculas
+  return (t) => {
+    const intro = ease.back(seg(t, .05, .5));
+    const r1 = seg(t, .6, 1.5), r2 = seg(t, 1.5, 2.4);
+    const depth = rep(r1) + rep(r2);
+    const sy = 1 - .3 * depth;
+    Ls.forEach((L) => place(L, 0, 0, 1 + .05 * depth, sy, intro));
+    bar.setAttribute('transform', `translate(0 ${lerp(top - 120, top - 8, intro) + (440 - top) * (1 - sy)})`);
+    bar.setAttribute('opacity', seg(t, .2, .45));
+    const n = r2 >= 1 ? 'LISTO' : r2 > .6 ? '2' : r1 > .6 ? '1' : '';
+    count.textContent = n; count.setAttribute('opacity', n ? 1 : 0);
+  };
+} };
+
+/* B4 · Carga: la marca se llena desde abajo, una repetición a la vez */
+V.B4 = { name: 'Carga', end: 2.5, note: 'La marca aparece en contorno y se va llenando desde abajo, como una barra de progreso: cada repetición sube el nivel, con una pequeña bajada antes de subir.', build() {
+  const size = 96, base = 440;
+  const defs = el('defs');
+  const clip = el('clipPath', { id: 'lvl' }, defs);
+  const lvl = el('rect', { x: 0, y: base, width: 390, height: 200 }, clip);
+  const outline = letters(svg, 195, base, size);
+  outline.forEach((L) => { L.t.setAttribute('fill', 'none'); L.t.setAttribute('stroke', C.ink); L.t.setAttribute('stroke-width', 2); L.t.setAttribute('stroke-opacity', .45); });
+  const fillG = el('g', { 'clip-path': 'url(#lvl)' });
+  const solid = letters(fillG, 195, base, size);
+  const h = size * .78;
+  const pct = el('text', { x: 195, y: 510, 'text-anchor': 'middle', 'font-family': 'Archivo', 'font-weight': 700, 'font-size': 15, fill: C.ink, 'letter-spacing': 2.5 });
+  return (t) => {
+    const show = ease.out(seg(t, .05, .4));
+    outline.forEach((L) => place(L, 0, 0, 1, 1, show)); solid.forEach((L) => place(L, 0, 0, 1, 1, 1));
+    // tres repeticiones: cada una baja un poco el nivel y luego lo sube un tercio
+    let level = 0;
+    for (let i = 0; i < 3; i++) { const u = seg(t, .45 + i * .62, 1.07 + i * .62); level += u < .35 ? -.06 * ease.inOut(u / .35) : -.06 + (1 / 3 + .06) * ease.back((u - .35) / .65); }
+    level = clamp(level, 0, 1);
+    lvl.setAttribute('y', base - h * level - 2); lvl.setAttribute('height', h * level + 30);
+    pct.textContent = t > .45 ? `${Math.round(level * 100)}%` : '';
+  };
+} };
+
+/* B5 · Dial: el ritmo en un círculo alrededor de la marca */
+V.B5 = { name: 'Dial', end: 2.5, note: 'La guía de ritmo se vuelve un círculo alrededor de la marca: el punto gira lento en la bajada y rápido en la subida, y el anillo se cierra al terminar.', build() {
+  const cx = 195, cy = 410, R = 118;
+  el('circle', { cx, cy, r: R, fill: 'none', stroke: C.track, 'stroke-width': 6 });
+  const arc = el('circle', { cx, cy, r: R, fill: 'none', stroke: C.ink, 'stroke-width': 6, 'stroke-linecap': 'round', transform: `rotate(-90 ${cx} ${cy})`, 'stroke-dasharray': `0 ${2 * Math.PI * R}` });
+  const dot = el('circle', { r: 10, fill: C.white, stroke: C.ink, 'stroke-width': 4 });
+  const ring = el('circle', { cx, cy, r: R, fill: 'none', stroke: C.white, 'stroke-width': 3, opacity: 0 });
+  const Ls = letters(svg, cx, cy + 22, 62);
+  const circ = 2 * Math.PI * R;
+  return (t) => {
+    Ls.forEach((L, i) => { const r = ease.back(seg(t, .05 + i * .03, .45 + i * .03)); place(L, 0, 0, r, r, clamp(r)); });
+    const u = seg(t, .35, 2.15);
+    const p = u < .6 ? .6 * ease.inOut(u / .6) : .6 + .4 * ease.inOut((u - .6) / .4);
+    arc.setAttribute('stroke-dasharray', `${circ * p} ${circ}`);
+    const a = -Math.PI / 2 + 2 * Math.PI * p;
+    dot.setAttribute('cx', cx + R * Math.cos(a)); dot.setAttribute('cy', cy + R * Math.sin(a));
+    dot.setAttribute('opacity', seg(t, .3, .45));
+    const pulse = seg(t, 2.15, 2.5);
+    ring.setAttribute('r', R + 26 * ease.out(pulse)); ring.setAttribute('opacity', pulse > 0 ? 1 - pulse : 0);
+  };
+} };
+
+/* ---------- Figura de palitos (de perfil y de frente) con barra ---------- */
+const go = ([x, y], len, deg) => { const a = deg * Math.PI / 180; return [x + len * Math.sin(a), y - len * Math.cos(a)]; };
+const PL = { shank: 74, thigh: 78, torso: 84, head: 22, neck: 18, upperArm: 44, forearm: 40 };
+const PUP = { shank: 2, thigh: -2, torso: 4 }, PDOWN = { shank: 34, thigh: -80, torso: 42 };
+function profile(k, ankle, s = 1) {
+  const p = {}; for (const n in PUP) p[n] = lerp(PUP[n], PDOWN[n], k);
+  const knee = go(ankle, PL.shank * s, p.shank), hip = go(knee, PL.thigh * s, p.thigh), sh = go(hip, PL.torso * s, p.torso);
+  const head = go(sh, (PL.neck + PL.head) * s, p.torso);
+  const bar = go(go(sh, -10 * s, p.torso), 22 * s, p.torso - 90); // barra apoyada en la espalda, atrás del hombro
+  const elbow = go(sh, PL.upperArm * s, p.torso + 165);
+  return { ankle, toe: [ankle[0] + 30 * s, ankle[1]], knee, hip, sh, head, bar, elbow };
+}
+// Esqueleto: huesos en tinta, articulaciones en blanco (como el modo cámara).
+function skeleton(parent, s = 1) {
+  const g = el('g', {}, parent);
+  // el disco va detrás del cuerpo
+  const plate = el('g', {}, g);
+  el('circle', { r: 25 * s, fill: C.ink }, plate);
+  el('circle', { r: 17 * s, fill: 'none', stroke: 'rgba(255,255,255,.4)', 'stroke-width': 2 * s }, plate);
+  el('circle', { r: 6 * s, fill: C.white }, plate);
+  const B = ['ankle-toe', 'ankle-knee', 'knee-hip', 'hip-sh', 'sh-elbow', 'elbow-bar'].map((b) => ({ b, e: el('line', { stroke: C.ink, 'stroke-width': 13 * s, 'stroke-linecap': 'round' }, g) }));
+  const head = el('circle', { r: PL.head * s, fill: C.ink }, g);
+  const D = ['ankle', 'knee', 'hip', 'sh', 'elbow'].map((j) => ({ j, e: el('circle', { r: 6.5 * s, fill: C.white, stroke: C.ink, 'stroke-width': 4 * s }, g) }));
+  return (J) => {
+    for (const { b, e } of B) { const [a, c] = b.split('-'); e.setAttribute('x1', J[a][0]); e.setAttribute('y1', J[a][1]); e.setAttribute('x2', J[c][0]); e.setAttribute('y2', J[c][1]); }
+    head.setAttribute('cx', J.head[0]); head.setAttribute('cy', J.head[1]);
+    plate.setAttribute('transform', `translate(${J.bar[0]} ${J.bar[1]})`);
+    for (const { j, e } of D) { e.setAttribute('cx', J[j][0]); e.setAttribute('cy', J[j][1]); }
+    return g;
+  };
+}
+const twoReps = (t, a = .5, len = .9) => { const r1 = seg(t, a, a + len), r2 = seg(t, a + len, a + 2 * len); return { k: rep(r1) + rep(r2), r1, r2 }; };
+const word = (parent, y, size, op = 1) => { const Ls = letters(parent, 195, y, size); return (o, dy = 0) => Ls.forEach((L) => place(L, 0, dy, 1, 1, o)); };
+const label = (y) => el('text', { x: 195, y, 'text-anchor': 'middle', 'font-family': 'Archivo', 'font-weight': 700, 'font-size': 15, fill: C.ink, 'letter-spacing': 2.5 });
+const repText = ({ r1, r2 }) => r2 >= 1 ? 'LISTO' : r2 > .6 ? '2' : r1 > .6 ? '1' : '';
+
+/* C1 · Disco: sentadilla trasera de perfil; la barra se ve de punta como un disco */
+V.C1 = { name: 'Disco', end: 2.75, note: 'La figura de palitos hace dos sentadillas con barra, de perfil: la barra se ve de punta, como un disco sobre la espalda. Después sube la marca.', build() {
+  el('rect', { x: 95, y: 560, width: 200, height: 6, rx: 3, fill: C.track });
+  const sk = skeleton(svg);
+  const w = word(svg, 660, 72);
+  const lab = label(700);
+  return (t) => {
+    const R = twoReps(t, .35, .85);
+    sk(profile(R.k, [182, 552]));
+    const o = ease.out(seg(t, 2.05, 2.5)); w(o, 18 * (1 - o));
+    lab.textContent = o > .5 ? '' : repText(R);
+  };
+} };
+
+/* C2 · Tarima: la figura hace la sentadilla parada sobre la marca, que se hunde con el peso */
+V.C2 = { name: 'Tarima', end: 2.7, note: 'La marca es la tarima: la figura con barra hace dos sentadillas parada encima de las letras, y las letras se hunden un poco con cada bajada.', build() {
+  const Ls = letters(svg, 195, 560, 96);
+  const sk = skeleton(svg, .78);
+  const top = 560 - 96 * .86;
+  return (t) => {
+    const R = twoReps(t, .5, .85);
+    const pop = ease.back(seg(t, .05, .45));
+    Ls.forEach((L) => { const near = Math.max(0, 1 - Math.abs(L.cx - 195) / 120); place(L, 0, 6 * R.k * near, 1, 1 - .06 * R.k * near, pop); });
+    const g = sk(profile(R.k, [186, top + 4 * R.k], .78));
+    g.setAttribute('opacity', seg(t, .2, .45));
+  };
+} };
+
+/* C3 · De frente: la barra cruza la pantalla y termina como la línea bajo la marca */
+function front(k, s = 1) {
+  const cx = 195, ay = 600;
+  const hipY = lerp(462, 538, k), kneeY = lerp(532, 560, k), kneeX = lerp(30, 58, k), shY = hipY - lerp(104, 96, k);
+  const J = {};
+  for (const [sd, m] of [['l', -1], ['r', 1]]) {
+    J['ankle' + sd] = [cx + m * 34, ay]; J['toe' + sd] = [cx + m * 46, ay];
+    J['knee' + sd] = [cx + m * kneeX, kneeY]; J['hip' + sd] = [cx + m * 20, hipY];
+    J['sh' + sd] = [cx + m * 40, shY]; J['elbow' + sd] = [cx + m * 66, shY + 30]; J['hand' + sd] = [cx + m * 74, shY - 4];
+  }
+  J.head = [cx, shY - 40]; J.bar = shY - 4;
+  return J;
+}
+V.C3 = { name: 'De frente', end: 2.9, note: 'La figura de frente hace dos sentadillas con una barra larga. Al terminar se desvanece y la barra baja hasta quedar como la línea bajo la marca.', build() {
+  const g = el('g');
+  const lines = [];
+  const pairs = [];
+  for (const sd of ['l', 'r']) pairs.push(['ankle' + sd, 'toe' + sd], ['ankle' + sd, 'knee' + sd], ['knee' + sd, 'hip' + sd], ['sh' + sd, 'elbow' + sd], ['elbow' + sd, 'hand' + sd]);
+  pairs.push(['hipl', 'hipr'], ['shl', 'shr']);
+  for (const pr of pairs) lines.push({ pr, e: el('line', { stroke: C.ink, 'stroke-width': 12, 'stroke-linecap': 'round' }, g) });
+  const spine = el('line', { stroke: C.ink, 'stroke-width': 13, 'stroke-linecap': 'round' }, g);
+  const head = el('circle', { r: 22, fill: C.ink }, g);
+  const dots = ['kneel', 'kneer', 'hipl', 'hipr', 'shl', 'shr', 'elbowl', 'elbowr'].map((j) => ({ j, e: el('circle', { r: 6.5, fill: C.white, stroke: C.ink, 'stroke-width': 4 }, g) }));
+  const bar = el('g');
+  el('rect', { x: -150, y: -4, width: 300, height: 8, rx: 4, fill: C.ink }, bar);
+  const plates = [];
+  for (const m of [-1, 1]) { plates.push(el('rect', { x: m * 138 - 7, y: -26, width: 14, height: 52, rx: 5, fill: C.ink }, bar)); plates.push(el('rect', { x: m * 124 - 4, y: -18, width: 8, height: 36, rx: 3, fill: C.white }, bar)); }
+  const w = word(svg, 540, 92);
+  return (t) => {
+    const R = twoReps(t, .35, .85);
+    const J = front(R.k);
+    for (const { pr: [a, b], e } of lines) { e.setAttribute('x1', J[a][0]); e.setAttribute('y1', J[a][1]); e.setAttribute('x2', J[b][0]); e.setAttribute('y2', J[b][1]); }
+    spine.setAttribute('x1', 195); spine.setAttribute('y1', (J.hipl[1])); spine.setAttribute('x2', 195); spine.setAttribute('y2', J.shl[1]);
+    head.setAttribute('cx', J.head[0]); head.setAttribute('cy', J.head[1]);
+    for (const { j, e } of dots) { e.setAttribute('cx', J[j][0]); e.setAttribute('cy', J[j][1]); }
+    // final: la figura se va, la barra baja y se vuelve el subrayado
+    const f = ease.inOut(seg(t, 2.05, 2.65));
+    g.setAttribute('opacity', 1 - seg(t, 2.0, 2.3));
+    const by = lerp(J.bar, 566, f);
+    const plateOp = 1 - seg(t, 2.05, 2.35);
+    plates.forEach((p) => p.setAttribute('opacity', plateOp));
+    bar.setAttribute('transform', `translate(195 ${by}) scale(${lerp(1, .78, f)} ${lerp(1, .7, f)})`);
+    const o = ease.out(seg(t, 2.25, 2.7)); w(o, 14 * (1 - o));
+  };
+} };
+
+/* C4 · Trayectoria: como C1, pero dibuja el camino de la barra (como un encoder) */
+V.C4 = { name: 'Trayectoria', end: 2.8, note: 'Igual que Disco, pero el centro de la barra va dibujando su trayectoria punteada, como lo haría un encoder o el modo cámara. Al final queda la marca bajo la línea.', build() {
+  el('rect', { x: 95, y: 560, width: 200, height: 6, rx: 3, fill: C.track });
+  const path = el('path', { fill: 'none', stroke: C.white, 'stroke-width': 3, 'stroke-linecap': 'round', 'stroke-dasharray': '1 8', opacity: .9 });
+  const sk = skeleton(svg);
+  const w = word(svg, 660, 72);
+  const lab = label(700);
+  return (t) => {
+    const R = twoReps(t, .35, .85);
+    sk(profile(R.k, [182, 552]));
+    let d = ''; const n = Math.floor(clamp(t, .35, 2.05) * 60);
+    for (let i = 21; i <= n; i++) { const P = profile(twoReps(i / 60, .35, .85).k, [182, 552]).bar; d += `${d ? 'L' : 'M'}${P[0]} ${P[1]}`; }
+    path.setAttribute('d', d); path.setAttribute('opacity', .9 * (1 - seg(t, 2.1, 2.4)));
+    const o = ease.out(seg(t, 2.1, 2.55)); w(o, 18 * (1 - o));
+    lab.textContent = o > .5 ? '' : repText(R);
+  };
+} };
+
+/* ---------- Muñeco articulado con cinemática inversa (de perfil, mirando a la derecha) ---------- */
+const sub = (a, b) => [a[0] - b[0], a[1] - b[1]];
+function ik(a, b, l1, l2, bend) {
+  const v = sub(b, a); const d = Math.min(Math.hypot(...v), (l1 + l2) * .999);
+  const base = Math.atan2(v[1], v[0]);
+  const ang = Math.acos(clamp((l1 * l1 + d * d - l2 * l2) / (2 * l1 * d), -1, 1));
+  return [a[0] + l1 * Math.cos(base + bend * ang), a[1] + l1 * Math.sin(base + bend * ang)];
+}
+const RL = { thigh: 78, shank: 74, torso: 84, upper: 50, fore: 48, head: 21, neck: 19, foot: 28 };
+function rig(parent, s = 1, o = {}) {
+  const ink = o.color || C.ink, jf = o.joint || C.white, js = o.jointStroke || C.ink;
+  const g = el('g', {}, parent);
+  let plate = null;
+  if (o.plate) { plate = el('g', {}, g); el('circle', { r: 24 * s, fill: ink }, plate); el('circle', { r: 16 * s, fill: 'none', stroke: 'rgba(255,255,255,.4)', 'stroke-width': 2 * s }, plate); el('circle', { r: 6 * s, fill: C.white }, plate); }
+  const bone = (w) => el('line', { stroke: ink, 'stroke-width': w * s, 'stroke-linecap': 'round' }, g);
+  const far = { thigh: bone(11), shank: bone(11), foot: bone(10), upper: bone(9), fore: bone(9) };
+  const near = { thigh: bone(13), shank: bone(13), foot: bone(12), torso: bone(14), upper: bone(11), fore: bone(11) };
+  const head = el('circle', { r: RL.head * s, fill: ink }, g);
+  const dot = () => el('circle', { r: 6.5 * s, fill: jf, stroke: js, 'stroke-width': 4 * s }, g);
+  const D = { knee: dot(), hip: dot(), sh: dot(), elbow: dot(), ankle: dot(), hand: dot() };
+  const ln = (e, a, b) => { e.setAttribute('x1', a[0]); e.setAttribute('y1', a[1]); e.setAttribute('x2', b[0]); e.setAttribute('y2', b[1]); };
+  const pt = (e, a) => { e.setAttribute('cx', a[0]); e.setAttribute('cy', a[1]); };
+  // R: { hip, torso (grados desde la vertical, + adelante), feet: [cerca, lejos], hands: [cerca, lejos] }
+  return (R) => {
+    const sh = go(R.hip, RL.torso * s, R.torso);
+    const hd = go(sh, (RL.neck + RL.head) * s, R.head ?? R.torso * .7);
+    const legs = R.feet.map((f, i) => ({ f, k: ik(R.hip, f, RL.thigh * s, RL.shank * s, R.bends?.[i] ?? -1), toe: [f[0] + RL.foot * s, f[1]] }));
+    const arms = R.hands.map((h) => ({ h, e: ik(sh, h, RL.upper * s, RL.fore * s, 1) }));
+    ln(far.thigh, R.hip, legs[1].k); ln(far.shank, legs[1].k, legs[1].f); ln(far.foot, legs[1].f, legs[1].toe);
+    ln(far.upper, sh, arms[1].e); ln(far.fore, arms[1].e, arms[1].h);
+    ln(near.thigh, R.hip, legs[0].k); ln(near.shank, legs[0].k, legs[0].f); ln(near.foot, legs[0].f, legs[0].toe);
+    ln(near.torso, R.hip, sh); ln(near.upper, sh, arms[0].e); ln(near.fore, arms[0].e, arms[0].h);
+    pt(head, hd);
+    pt(D.knee, legs[0].k); pt(D.hip, R.hip); pt(D.sh, sh); pt(D.elbow, arms[0].e); pt(D.ankle, legs[0].f); pt(D.hand, arms[0].h);
+    if (plate) { const b = go(go(sh, -15 * s, R.torso), 22 * s, R.torso - 90); plate.setAttribute('transform', `translate(${b[0]} ${b[1]})`); }
+    return { g, sh };
+  };
+}
+// Sentadilla con peso corporal: k 0 = de pie, 1 = abajo
+function squatPose(k, foot, s = 1) {
+  const hip = [foot[0] - 44 * k * s, foot[1] - (148 - 72 * k) * s];
+  const torso = lerp(3, 40, k);
+  const sh = go(hip, RL.torso * s, torso);
+  const hang = [sh[0] + 14 * s, sh[1] + 92 * s], front = [sh[0] + 94 * s, sh[1] + 4 * s];
+  const hand = [lerp(hang[0], front[0], ease.inOut(k)), lerp(hang[1], front[1], ease.inOut(k))];
+  return { hip, torso, feet: [foot, [foot[0] + 8 * s, foot[1]]], hands: [hand, [hand[0] + 6 * s, hand[1]]] };
+}
+// Marca en dos capas: contorno debajo y relleno sólido encima, recortado por un rectángulo
+function loadingWord(cx, base, size, id) {
+  const defs = el('defs');
+  const clip = el('clipPath', { id }, defs);
+  const box = el('rect', { x: 0, y: 0, width: 0, height: 0 }, clip);
+  const outline = letters(svg, cx, base, size);
+  outline.forEach((L) => { L.t.setAttribute('fill', 'none'); L.t.setAttribute('stroke', C.ink); L.t.setAttribute('stroke-width', 2.2); L.t.setAttribute('stroke-opacity', .5); place(L); });
+  const solidG = el('g', { 'clip-path': `url(#${id})` });
+  const solid = letters(solidG, cx, base, size); solid.forEach((L) => place(L));
+  const x0 = outline[0].x, x1 = outline[6].x + outline[6].w, top = base - size * .9;
+  return { outline, solid, box, x0, x1, top, base, size, solidG };
+}
+const pctLabel = (y) => { const t = label(y); return (p, done) => { t.textContent = done ? 'LISTO' : `CARGANDO ${Math.round(p * 100)}%`; }; };
+
+/* D1 · Sentadillas que cargan: cada repetición llena la marca un tercio, de abajo hacia arriba */
+V.D1 = { name: 'Llenado', end: 2.75, note: 'La marca es la barra de carga: empieza en contorno y cada sentadilla de la figura la llena un tercio desde abajo. Debajo se lee el porcentaje.', build() {
+  const W = loadingWord(195, 285, 96, 'd1');
+  el('rect', { x: 110, y: 663, width: 170, height: 6, rx: 3, fill: C.track });
+  const fig = rig(svg, .95);
+  const lab = pctLabel(325);
+  return (t) => {
+    let level = 0, k = 0;
+    for (let i = 0; i < 3; i++) { const u = seg(t, .3 + i * .72, 1.02 + i * .72); k += rep(u); level += (1 / 3) * ease.back(seg(u, .6, 1)); }
+    level = clamp(level);
+    const h = W.base - W.top + 6;
+    W.box.setAttribute('x', 0); W.box.setAttribute('width', 390); W.box.setAttribute('y', W.base + 4 - h * level); W.box.setAttribute('height', h * level + 2);
+    fig(squatPose(k, [188, 660], .95));
+    lab(level, t > 2.5);
+  };
+} };
+
+/* D2 · Trineo: la figura empuja un trineo por la pista y la marca se llena de izquierda a derecha al mismo ritmo */
+V.D2 = { name: 'Trineo', end: 2.7, note: 'La figura empuja un trineo por una pista. A medida que avanza, la marca se llena de izquierda a derecha, como una barra de progreso.', build() {
+  const W = loadingWord(195, 360, 88, 'd2');
+  const floor = 610, xa = 120, xb = 300;
+  el('rect', { x: 40, y: floor, width: 310, height: 6, rx: 3, fill: C.track });
+  const trail = el('rect', { x: 40, y: floor, width: 0, height: 6, rx: 3, fill: C.ink });
+  const sled = el('g');
+  el('rect', { x: 0, y: -46, width: 40, height: 40, rx: 6, fill: C.ink }, sled);
+  el('rect', { x: -4, y: -8, width: 50, height: 8, rx: 4, fill: C.ink }, sled);
+  el('rect', { x: 10, y: -34, width: 20, height: 16, rx: 3, fill: C.white }, sled);
+  const fig = rig(svg, .78);
+  const lab = pctLabel(408);
+  return (t) => {
+    const p = ease.inOut(seg(t, .25, 2.3));
+    const sx = lerp(xa, xb, p) + 30;
+    sled.setAttribute('transform', `translate(${sx} ${floor})`);
+    trail.setAttribute('width', sx - 40);
+    const fill = W.x0 + (W.x1 - W.x0) * p;
+    W.box.setAttribute('x', 0); W.box.setAttribute('y', 0); W.box.setAttribute('height', 845); W.box.setAttribute('width', fill);
+    // paso: la cadera avanza con el trineo, los pies alternan
+    const s = .78, hip = [sx - 78 * s, floor - 134 * s + 3 * Math.sin(p * 40)];
+    const ph = (sx - xa) / 34;
+    const foot = (o) => { const a = 2 * Math.PI * (ph + o); return [hip[0] - 26 * s + 34 * s * Math.sin(a), floor - Math.max(0, 14 * s * Math.cos(a))]; };
+    const hand = [sx - 2, floor - 38];
+    fig({ hip, torso: 58, feet: [foot(0), foot(.5)], hands: [hand, [hand[0] - 2, hand[1] + 4]] });
+    lab(p, t > 2.35);
+  };
+} };
+
+/* D3 · Peso muerto: la figura levanta la marca como si fuera la barra */
+V.D3 = { name: 'Peso muerto', end: 2.8, note: 'La marca va montada en una barra con discos. La figura, de frente, hace dos pesos muertos y con cada subida la marca se llena más. En la última queda arriba, completa.', build() {
+  const floor = 620;
+  el('rect', { x: 50, y: floor, width: 290, height: 6, rx: 3, fill: C.track });
+  const fig = el('g');
+  const bone = (w) => el('line', { stroke: C.ink, 'stroke-width': w, 'stroke-linecap': 'round' }, fig);
+  const B = {}; for (const n of ['ll', 'lr', 'sl', 'sr', 'tl', 'tr', 'al', 'ar', 'hips', 'shs', 'spine', 'fl', 'fr']) B[n] = bone(n[0] === 'a' ? 10 : 12);
+  const head = el('circle', { r: 21, fill: C.ink }, fig);
+  const dots = ['kl', 'kr', 'hl', 'hr', 'sl', 'sr'].map((n) => ({ n, e: el('circle', { r: 6, fill: C.white, stroke: C.ink, 'stroke-width': 4 }, fig) }));
+  const barG = el('g');
+  el('rect', { x: -150, y: -4, width: 300, height: 8, rx: 4, fill: C.ink }, barG);
+  for (const m of [-1, 1]) { el('circle', { cx: m * 128, cy: 0, r: 30, fill: C.ink }, barG); el('circle', { cx: m * 128, cy: 0, r: 20, fill: 'none', stroke: 'rgba(255,255,255,.4)', 'stroke-width': 2 }, barG); el('circle', { cx: m * 128, cy: 0, r: 6, fill: C.white }, barG); }
+  const wg = el('g');
+  const W = (() => { // marca sobre la barra, con contorno y relleno
+    const defs = el('defs'); const clip = el('clipPath', { id: 'd3' }, defs); const box = el('rect', { x: -200, y: -200, width: 400, height: 0 }, clip);
+    const o = letters(wg, 0, -10, 60); o.forEach((L) => { L.t.setAttribute('fill', 'none'); L.t.setAttribute('stroke', C.ink); L.t.setAttribute('stroke-width', 2); L.t.setAttribute('stroke-opacity', .55); place(L); });
+    const sg = el('g', { 'clip-path': 'url(#d3)' }, wg); const sl = letters(sg, 0, -10, 60); sl.forEach((L) => { L.t.setAttribute('stroke', C.signal); L.t.setAttribute('stroke-width', 5); L.t.setAttribute('paint-order', 'stroke'); place(L); });
+    return { box };
+  })();
+  const lab = pctLabel(690);
+  const ln = (e, a, b) => { e.setAttribute('x1', a[0]); e.setAttribute('y1', a[1]); e.setAttribute('x2', b[0]); e.setAttribute('y2', b[1]); };
+  return (t) => {
+    // dos tirones: abajo → arriba (bloqueo) → abajo → arriba y se queda
+    const u1 = seg(t, .3, 1.0), d1 = seg(t, 1.15, 1.6), u2 = seg(t, 1.7, 2.35);
+    const up = clamp(ease.inOut(u1) - ease.inOut(d1) + ease.inOut(u2));
+    const cx = 195, barY = lerp(floor - 30, floor - 150, up);
+    const hipY = lerp(floor - 100, floor - 150, up), kneeX = lerp(30, 16, up), kneeY = lerp(floor - 62, floor - 76, up);
+    const shY = hipY - lerp(64, 104, up), shX = 34;
+    const P = { al: [cx - 24, floor], ar: [cx + 24, floor], kl: [cx - kneeX, kneeY], kr: [cx + kneeX, kneeY], hl: [cx - 18, hipY], hr: [cx + 18, hipY], sl: [cx - shX, shY], sr: [cx + shX, shY] };
+    ln(B.ll, P.al, P.kl); ln(B.lr, P.ar, P.kr); ln(B.sl, P.kl, P.hl); ln(B.sr, P.kr, P.hr);
+    ln(B.fl, P.al, [P.al[0] - 14, floor]); ln(B.fr, P.ar, [P.ar[0] + 14, floor]);
+    ln(B.hips, P.hl, P.hr); ln(B.shs, P.sl, P.sr); ln(B.spine, [cx, hipY], [cx, shY]);
+    ln(B.al, P.sl, [cx - 58, barY]); ln(B.ar, P.sr, [cx + 58, barY]);
+    ln(B.tl, [0, 0], [0, 0]); ln(B.tr, [0, 0], [0, 0]);
+    head.setAttribute('cx', cx); head.setAttribute('cy', shY - 34);
+    for (const { n, e } of dots) { e.setAttribute('cx', P[n][0]); e.setAttribute('cy', P[n][1]); }
+    barG.setAttribute('transform', `translate(${cx} ${barY})`);
+    wg.setAttribute('transform', `translate(${cx} ${barY})`);
+    const prog = clamp(.5 * ease.inOut(u1) + .5 * ease.inOut(u2));
+    W.box.setAttribute('y', -10 - 60 * .9 * prog - 4); W.box.setAttribute('height', 60 * .9 * prog + 8);
+    lab(prog, t > 2.4);
+  };
+} };
+
+/* D4 · Saltos: la figura salta de letra en letra y cada letra que pisa se llena */
+V.D4 = { name: 'Saltos', end: 2.75, note: 'La figura, en pequeño, salta de letra en letra como en un salto al cajón. Cada letra que pisa se pinta, así que la marca se va cargando con los saltos.', build() {
+  const base = 540, size = 104;
+  const outline = letters(svg, 195, base, size);
+  outline.forEach((L) => { L.t.setAttribute('fill', 'none'); L.t.setAttribute('stroke', C.ink); L.t.setAttribute('stroke-width', 2.2); L.t.setAttribute('stroke-opacity', .5); place(L); });
+  const solid = letters(svg, 195, base, size);
+  const H = { M: .86, i: .86, P: .86, a: .66, u: .66, t: .8 };
+  const tops = solid.map((L) => { place(L); return base - size * (H[L.t.textContent] ?? .8); });
+  el('rect', { x: 30, y: base + 2, width: 330, height: 6, rx: 3, fill: C.track });
+  const s = .5, fig = rig(svg, s);
+  const lab = pctLabel(base + 70);
+  const stops = [[outline[0].x - 38, base]].concat(solid.map((L, i) => [L.cx - 6, tops[i]]));
+  const T0 = .25, J = .28;
+  return (t) => {
+    const n = stops.length - 1;
+    const q = clamp((t - T0) / J, 0, n);
+    const i = Math.min(Math.floor(q), n - 1), f = q - i;
+    // fase: 0-.25 impulso (agachado), .25-.8 en el aire, .8-1 aterriza (amortigua)
+    let k, foot;
+    const A = stops[i], Bp = stops[q >= n ? n : i + 1];
+    if (q >= n) { k = .5 * (1 - ease.out(seg(t, T0 + n * J, T0 + n * J + .3))); foot = stops[n]; }
+    else if (f < .22) { k = .55 * Math.sin(Math.PI * f / .22); foot = A; }
+    else { const a = (f - .22) / .78; foot = [lerp(A[0], Bp[0], a), lerp(A[1], Bp[1], a) - 70 * s * 4 * a * (1 - a)]; k = a > .8 ? .55 * Math.sin(Math.PI * (a - .8) / .4) : .12; }
+    const P = squatPose(k, foot, s);
+    if (!(q >= n) && f >= .22 && f < .95) { P.hands = P.hands.map((h, j) => [P.hip[0] + 40 * s, P.hip[1] - 150 * s + j * 4]); }
+    fig(P);
+    const landed = q >= n ? n : (f > .9 ? i + 1 : i);
+    solid.forEach((L, j) => { const on = j < landed; const pop = on ? ease.back(seg(t, T0 + (j + 1) * J - .03, T0 + (j + 1) * J + .2)) : 0; place(L, 0, 0, 1, lerp(.7, 1, pop), on ? 1 : 0); });
+    lab(landed / 7, t > T0 + n * J + .1);
+  };
+} };
+
+/* ---------- Variantes de Llenado ---------- */
+// Recorte con borde de líquido: ola sinusoidal en la superficie
+function liquid(clipId, x0, x1) {
+  const defs = el('defs'); const clip = el('clipPath', { id: clipId }, defs);
+  const path = el('path', { d: '' }, clip);
+  return (yTop, amp, phase, yBottom = 900) => {
+    let d = `M${x0 - 20} ${yBottom} L${x0 - 20} ${yTop}`;
+    for (let x = x0 - 20; x <= x1 + 20; x += 6) d += ` L${x} ${yTop + amp * Math.sin(x / 22 + phase)}`;
+    d += ` L${x1 + 20} ${yBottom} Z`; path.setAttribute('d', d);
+  };
+}
+function fillWord(cx, base, size, id, o = {}) {
+  const outline = letters(svg, cx, base, size);
+  outline.forEach((L) => { L.t.setAttribute('fill', 'none'); L.t.setAttribute('stroke', C.ink); L.t.setAttribute('stroke-width', 2.2); L.t.setAttribute('stroke-opacity', .5); place(L); });
+  const x0 = outline[0].x, x1 = outline[6].x + outline[6].w;
+  const setLiquid = liquid(id, x0, x1);
+  const sg = el('g', { 'clip-path': `url(#${id})` });
+  const solid = letters(sg, cx, base, size); solid.forEach((L) => place(L));
+  const top = base - size * .88, h = base - top + 4;
+  return (level, amp, phase) => setLiquid(base + 3 - h * level, level > 0 && level < 1 ? amp : 0, phase);
+}
+// Nivel que sube solo durante la subida de cada repetición (el trabajo llena la marca), con salpicadura al terminar
+function reps3(t, a = .3, len = .72) {
+  let k = 0, level = 0, splash = 0;
+  for (let i = 0; i < 3; i++) {
+    const u = seg(t, a + i * len, a + (i + 1) * len);
+    k += rep(u);
+    level += (1 / 3) * ease.inOut(seg(u, .6, 1));
+    const since = t - (a + (i + 1) * len);
+    if (since > 0) splash = Math.max(splash, Math.exp(-since * 4.5));
+  }
+  return { k, level: clamp(level), splash };
+}
+
+/* E1 · Líquido: la marca se llena como un vaso, con ola */
+V.E1 = { name: 'Líquido', end: 2.85, note: 'Llenado, pero la marca se llena como un líquido con ola en la superficie. Sube justo mientras la figura se para (el esfuerzo es lo que carga) y salpica al terminar cada repetición.', build() {
+  const fw = fillWord(195, 285, 96, 'e1');
+  el('rect', { x: 110, y: 663, width: 170, height: 6, rx: 3, fill: C.track });
+  const fig = rig(svg, .95);
+  const lab = pctLabel(325);
+  return (t) => {
+    const R = reps3(t);
+    fw(R.level, 2.5 + 6 * R.splash, t * 7);
+    fig(squatPose(R.k, [188, 660], .95));
+    lab(R.level, t > 2.55);
+  };
+} };
+
+/* E2 · Sobre la marca: la figura hace las sentadillas parada encima de las letras */
+V.E2 = { name: 'Encima', end: 2.85, note: 'La figura hace las sentadillas parada sobre la marca, y la marca se llena desde abajo con cada subida. Todo queda en un solo bloque al centro de la pantalla.', build() {
+  const base = 520, size = 104;
+  const fw = fillWord(195, base, size, 'e2');
+  const fig = rig(svg, .62);
+  const lab = pctLabel(base + 50);
+  const feet = [192, base - size * .86 - 2];
+  return (t) => {
+    const R = reps3(t);
+    fw(R.level, 2.5 + 6 * R.splash, t * 7);
+    fig(squatPose(R.k, feet, .62));
+    lab(R.level, t > 2.55);
+  };
+} };
+
+/* E3 · Con barra: sentadilla trasera, la barra de perfil como disco */
+V.E3 = { name: 'Con barra', end: 2.85, note: 'Llenado con la figura haciendo sentadilla con barra en la espalda, vista de perfil como un disco. Mezcla lo que te gustó de la opción Barra.', build() {
+  const fw = fillWord(195, 285, 96, 'e3');
+  el('rect', { x: 110, y: 663, width: 170, height: 6, rx: 3, fill: C.track });
+  const fig = rig(svg, .95, { plate: true });
+  const lab = pctLabel(325);
+  return (t) => {
+    const R = reps3(t);
+    fw(R.level, 2.5 + 6 * R.splash, t * 7);
+    const P = squatPose(R.k, [188, 660], .95);
+    const sh = go(P.hip, RL.torso * .95, P.torso);
+    const grip = go(go(sh, -13, P.torso), 14, P.torso - 90);
+    P.hands = [grip, [grip[0] - 3, grip[1] + 2]];
+    fig(P);
+    lab(R.level, t > 2.55);
+  };
+} };
+
+/* E4 · Gigante: marca enorme detrás y la figura en blanco delante */
+V.E4 = { name: 'Gigante', end: 2.85, note: 'La marca ocupa todo el ancho y la figura, en blanco, hace las sentadillas delante de ella. Más impacto en la pantalla del teléfono.', build() {
+  const base = 470, size = 116;
+  const fw = fillWord(195, base, size, 'e4');
+  el('rect', { x: 120, y: 643, width: 150, height: 6, rx: 3, fill: C.track });
+  const fig = rig(svg, .9, { color: C.white, joint: C.signal, jointStroke: C.white });
+  const lab = pctLabel(700);
+  return (t) => {
+    const R = reps3(t);
+    fw(R.level, 3 + 7 * R.splash, t * 7);
+    fig(squatPose(R.k, [190, 640], .9));
+    lab(R.level, t > 2.55);
+  };
+} };
+
+/* E5 · Kettlebell: tres balanceos llenan la marca */
+V.E5 = { name: 'Kettlebell', end: 2.9, note: 'Llenado con tres balanceos de kettlebell: la figura bisagra la cadera, la pesa sube hasta el pecho y cada subida llena un tercio de la marca.', build() {
+  const fw = fillWord(195, 285, 96, 'e5');
+  el('rect', { x: 110, y: 663, width: 170, height: 6, rx: 3, fill: C.track });
+  const s = .95, fig = rig(svg, s);
+  const kb = el('g');
+  el('path', { d: 'M-11 -24 Q0 -40 11 -24', fill: 'none', stroke: C.ink, 'stroke-width': 6, 'stroke-linecap': 'round' }, kb);
+  el('circle', { cx: 0, cy: 0, r: 22, fill: C.ink }, kb);
+  el('circle', { cx: -7, cy: -6, r: 5, fill: 'rgba(255,255,255,.35)' }, kb);
+  const lab = pctLabel(325);
+  const foot = [176, 660];
+  return (t) => {
+    let level = 0, top = 0, splash = 0;
+    for (let i = 0; i < 3; i++) {
+      const u = seg(t, .3 + i * .72, 1.02 + i * .72);
+      const up = Math.sin(Math.PI * u); top = Math.max(top, u > 0 && u < 1 ? up : 0);
+      level += (1 / 3) * ease.inOut(seg(u, .25, .5));
+      const since = t - (.3 + i * .72 + .36); if (since > 0) splash = Math.max(splash, Math.exp(-since * 4.5));
+    }
+    const start = 1 - seg(t, 0, .3); // al inicio está de pie con la pesa colgando
+    const park = seg(t, 2.46, 2.8); // al final se para derecho
+    const hinge = (1 - top) * (1 - start) * (1 - ease.inOut(park));
+    const torso = lerp(4, 62, hinge);
+    const hip = [foot[0] - 40 * hinge * s, foot[1] - (146 - 18 * hinge) * s];
+    const sh = go(hip, RL.torso * s, torso);
+    const armDeg = lerp(lerp(180, 200, hinge), 92, top * (1 - park));
+    const hand = go(sh, (RL.upper + RL.fore) * .99 * s, armDeg);
+    fig({ hip, torso, feet: [foot, [foot[0] + 8, foot[1]]], hands: [hand, [hand[0] + 4, hand[1]]] });
+    const kbc = go(hand, 26, armDeg);
+    kb.setAttribute('transform', `translate(${kbc[0]} ${kbc[1]}) rotate(${armDeg - 180})`);
+    fw(clamp(level), 2.5 + 6 * splash, t * 7);
+    lab(clamp(level), t > 2.55);
+  };
+} };
+
+/* ---------- Llenado líquido con barra y mancuernas ---------- */
+// Mancuerna vista de lado: mango y dos discos, perpendicular al antebrazo
+function dumbbell(parent, s = 1) {
+  const g = el('g', {}, parent);
+  el('rect', { x: -15 * s, y: -3 * s, width: 30 * s, height: 6 * s, rx: 3 * s, fill: C.ink }, g);
+  for (const x of [-17, 9]) el('rect', { x: x * s, y: -12 * s, width: 8 * s, height: 24 * s, rx: 3 * s, fill: C.ink }, g);
+  return (p, deg) => g.setAttribute('transform', `translate(${p[0]} ${p[1]}) rotate(${deg})`);
+}
+// Ciclos de 3 repeticiones. conFirst: la fase que llena va primero (curl, press); si no, va segunda (sentadilla, banca).
+function cycles(t, conFirst, a = .3, len = .72) {
+  let k = 0, level = 0, splash = 0;
+  for (let i = 0; i < 3; i++) {
+    const u = seg(t, a + i * len, a + (i + 1) * len);
+    let w, fill;
+    if (conFirst) { w = u <= 0 || u >= 1 ? 0 : u < .4 ? ease.inOut(u / .4) : 1 - ease.inOut((u - .4) / .6); fill = seg(u, 0, .4); }
+    else { w = rep(u); fill = seg(u, .6, 1); }
+    k += w; level += (1 / 3) * ease.inOut(fill);
+    const peak = a + i * len + len * (conFirst ? .4 : 1);
+    if (t > peak) splash = Math.max(splash, Math.exp(-(t - peak) * 4.5));
+  }
+  return { k, level: clamp(level), splash };
+}
+const liquidScene = (id, draw) => () => {
+  const fw = fillWord(195, 240, 96, id);
+  el('rect', { x: 100, y: 663, width: 190, height: 6, rx: 3, fill: C.track });
+  const lab = pctLabel(280);
+  const step = draw();
+  return (t) => { const R = step(t); fw(R.level, 2.5 + 6 * R.splash, t * 7); lab(R.level, t > 2.55); };
+};
+
+/* F1 · Sentadilla con barra */
+V.F1 = { name: 'Sentadilla', end: 2.85, note: 'Líquido + sentadilla con barra en la espalda (la barra de perfil se ve como disco). Cada subida llena un tercio y salpica.', build: liquidScene('f1', () => {
+  const fig = rig(svg, .95, { plate: true });
+  return (t) => {
+    const R = cycles(t, false);
+    const P = squatPose(R.k, [188, 660], .95);
+    const sh = go(P.hip, RL.torso * .95, P.torso);
+    const grip = go(go(sh, -13, P.torso), 14, P.torso - 90);
+    P.hands = [grip, [grip[0] - 3, grip[1] + 2]];
+    fig(P); return R;
+  };
+}) };
+
+/* F2 · Curl de bíceps con mancuernas */
+V.F2 = { name: 'Curl', end: 2.85, note: 'Líquido + curl de bíceps con mancuernas, de pie. Cada vez que sube la mancuerna, la marca se llena un tercio.', build: liquidScene('f2', () => {
+  const s = .95, fig = rig(svg, s);
+  const dbFar = dumbbell(svg, s), dbNear = dumbbell(svg, s);
+  // la mancuerna lejana se dibuja detrás del cuerpo
+  svg.insertBefore(svg.lastChild.previousSibling, svg.querySelector('g'));
+  const foot = [186, 660];
+  return (t) => {
+    const R = cycles(t, true);
+    const hip = [foot[0] - 4 * s, foot[1] - 148 * s], torso = 2 - 4 * R.k;
+    const sh = go(hip, RL.torso * s, torso);
+    const elbow = [sh[0] - 4 * s, sh[1] + RL.upper * s];
+    const fa = lerp(178, 28, R.k);
+    const hand = go(elbow, RL.fore * s, fa);
+    const farHand = [hand[0] + 6, hand[1] - 2];
+    fig({ hip, torso, feet: [foot, [foot[0] + 8, foot[1]]], hands: [hand, farHand] });
+    dbNear(hand, fa); dbFar(farHand, fa);
+    return R;
+  };
+}) };
+
+/* F3 · Press de hombros con mancuernas */
+V.F3 = { name: 'Press', end: 2.85, note: 'Líquido + press de hombros con mancuernas: parte con las mancuernas en los hombros y cada empuje hacia arriba llena un tercio de la marca.', build: liquidScene('f3', () => {
+  const s = .9, fig = rig(svg, s);
+  const dbFar = dumbbell(svg, s), dbNear = dumbbell(svg, s);
+  const foot = [186, 660];
+  return (t) => {
+    const R = cycles(t, true);
+    const hip = [foot[0] - 4 * s, foot[1] - 148 * s], torso = 1;
+    const sh = go(hip, RL.torso * s, torso);
+    const lo = [sh[0] + 34 * s, sh[1] - 8 * s], hi = [sh[0] + 12 * s, sh[1] - 94 * s];
+    const hand = [lerp(lo[0], hi[0], R.k), lerp(lo[1], hi[1], R.k)];
+    const farHand = [hand[0] + 6, hand[1] + 2];
+    fig({ hip, torso, feet: [foot, [foot[0] + 8, foot[1]]], hands: [hand, farHand] });
+    dbNear([hand[0], hand[1] - 4], 90); dbFar([farHand[0], farHand[1] - 4], 90);
+    return R;
+  };
+}) };
+
+/* F4 · Zancada con mancuernas */
+V.F4 = { name: 'Zancada', end: 2.85, note: 'Líquido + zancada con una mancuerna en cada mano. La figura baja la rodilla de atrás hacia el piso y al subir llena la marca.', build: liquidScene('f4', () => {
+  const s = .92, fig = rig(svg, s);
+  const dbFar = dumbbell(svg, s), dbNear = dumbbell(svg, s);
+  const front = [232, 660], back = [112, 660];
+  return (t) => {
+    const R = cycles(t, false);
+    const hip = [180, 660 - lerp(140, 84, R.k) * s], torso = 3;
+    const sh = go(hip, RL.torso * s, torso);
+    const hand = [sh[0] + 6 * s, sh[1] + 92 * s], farHand = [hand[0] - 4, hand[1] - 2];
+    const backFoot = [back[0], 660 - 4 * R.k];
+    fig({ hip, torso, feet: [front, backFoot], hands: [hand, farHand] });
+    dbNear(hand, 0); dbFar(farHand, 0);
+    return R;
+  };
+}) };
+
+/* F5 · Press de banca */
+V.F5 = { name: 'Banca', end: 2.85, note: 'Líquido + press de banca: la figura acostada empuja la barra (de perfil, como disco) y cada empuje llena un tercio de la marca.', build: liquidScene('f5', () => {
+  const s = .92;
+  el('rect', { x: 118, y: 586, width: 150, height: 14, rx: 7, fill: C.ink });
+  el('rect', { x: 132, y: 598, width: 10, height: 62, rx: 4, fill: C.ink });
+  el('rect', { x: 244, y: 598, width: 10, height: 62, rx: 4, fill: C.ink });
+  const fig = rig(svg, s);
+  const plate = el('g');
+  el('circle', { r: 24, fill: C.ink }, plate); el('circle', { r: 16, fill: 'none', stroke: 'rgba(255,255,255,.4)', 'stroke-width': 2 }, plate); el('circle', { r: 6, fill: C.white }, plate);
+  return (t) => {
+    const R = cycles(t, false);
+    const hip = [150, 574], torso = 90;
+    const sh = go(hip, RL.torso * s, torso);
+    const bar = [sh[0] - 4, lerp(sh[1] - 88 * s, sh[1] - 18, R.k)];
+    fig({ hip, torso, head: 92, feet: [[112, 660], [118, 660]], hands: [bar, [bar[0] + 3, bar[1]]] });
+    plate.setAttribute('transform', `translate(${bar[0]} ${bar[1]})`);
+    return R;
+  };
+}) };
+
+/* ---------- Figura de frente (articulada con cinemática inversa) ---------- */
+function frontRig(parent, s = 1) {
+  const g = el('g', {}, parent);
+  const bone = (w) => el('line', { stroke: C.ink, 'stroke-width': w * s, 'stroke-linecap': 'round' }, g);
+  const B = { pelvis: bone(13), spine: bone(15), shoulders: bone(13) };
+  for (const sd of ['L', 'R']) { B['thigh' + sd] = bone(13); B['shank' + sd] = bone(13); B['foot' + sd] = bone(11); B['upper' + sd] = bone(11); B['fore' + sd] = bone(11); }
+  const head = el('circle', { r: 21 * s, fill: C.ink }, g);
+  const dot = () => el('circle', { r: 6.5 * s, fill: C.white, stroke: C.ink, 'stroke-width': 4 * s }, g);
+  const D = {}; for (const n of ['kneeL', 'kneeR', 'hipL', 'hipR', 'shL', 'shR', 'elbowL', 'elbowR']) D[n] = dot();
+  const ln = (e, a, b) => { e.setAttribute('x1', a[0]); e.setAttribute('y1', a[1]); e.setAttribute('x2', b[0]); e.setAttribute('y2', b[1]); };
+  const pt = (e, a) => { e.setAttribute('cx', a[0]); e.setAttribute('cy', a[1]); };
+  // P: { cx, hipY, shY, hipW, shW, feet: [L, R], hands: [L, R], armBend: [L, R] }
+  return (P) => {
+    const hipW = (P.hipW ?? 19) * s, shW = (P.shW ?? 36) * s;
+    const hip = { L: [P.cx - hipW, P.hipY], R: [P.cx + hipW, P.hipY] }, sh = { L: [P.cx - shW, P.shY], R: [P.cx + shW, P.shY] };
+    const foot = { L: P.feet[0], R: P.feet[1] }, hand = { L: P.hands[0], R: P.hands[1] };
+    const ab = P.armBend ?? [-1, 1];
+    const knee = { L: ik(hip.L, foot.L, 78 * s, 74 * s, 1), R: ik(hip.R, foot.R, 78 * s, 74 * s, -1) };
+    const elbow = P.elbows ? { L: P.elbows[0], R: P.elbows[1] } : { L: ik(sh.L, hand.L, 50 * s, 48 * s, ab[0]), R: ik(sh.R, hand.R, 50 * s, 48 * s, ab[1]) };
+    for (const sd of ['L', 'R']) {
+      const m = sd === 'L' ? -1 : 1;
+      ln(B['thigh' + sd], hip[sd], knee[sd]); ln(B['shank' + sd], knee[sd], foot[sd]); ln(B['foot' + sd], foot[sd], [foot[sd][0] + m * 16 * s, foot[sd][1]]);
+      ln(B['upper' + sd], sh[sd], elbow[sd]); ln(B['fore' + sd], elbow[sd], hand[sd]);
+      pt(D['knee' + sd], knee[sd]); pt(D['hip' + sd], hip[sd]); pt(D['sh' + sd], sh[sd]); pt(D['elbow' + sd], elbow[sd]);
+    }
+    ln(B.pelvis, hip.L, hip.R); ln(B.shoulders, sh.L, sh.R); ln(B.spine, [P.cx, P.hipY], [P.cx, P.shY]);
+    pt(head, [P.cx, P.shY - 38 * s]);
+    return { sh, hip };
+  };
+}
+// Mancuerna de frente: mango horizontal con dos discos
+function dumbbellFront(parent, s = 1) {
+  const g = el('g', {}, parent);
+  el('rect', { x: -16 * s, y: -3 * s, width: 32 * s, height: 6 * s, rx: 3 * s, fill: C.ink }, g);
+  for (const x of [-20, 10]) el('rect', { x: x * s, y: -13 * s, width: 10 * s, height: 26 * s, rx: 3 * s, fill: C.ink }, g);
+  for (const x of [-17, 13]) el('rect', { x: x * s, y: -8 * s, width: 4 * s, height: 16 * s, rx: 2 * s, fill: 'rgba(255,255,255,.35)' }, g);
+  return (p, deg = 0) => g.setAttribute('transform', `translate(${p[0]} ${p[1]}) rotate(${deg})`);
+}
+function barbellFront(parent, s = 1, half = 150) {
+  const g = el('g', {}, parent);
+  el('rect', { x: -half * s, y: -4 * s, width: 2 * half * s, height: 8 * s, rx: 4 * s, fill: C.ink }, g);
+  for (const m of [-1, 1]) {
+    el('rect', { x: (m * (half - 14) - 8) * s, y: -30 * s, width: 16 * s, height: 60 * s, rx: 5 * s, fill: C.ink }, g);
+    el('rect', { x: (m * (half - 32) - 6) * s, y: -22 * s, width: 12 * s, height: 44 * s, rx: 4 * s, fill: C.ink }, g);
+    el('rect', { x: (m * (half - 14) - 2) * s, y: -22 * s, width: 4 * s, height: 44 * s, rx: 2 * s, fill: 'rgba(255,255,255,.35)' }, g);
+  }
+  return (y, x = 195) => g.setAttribute('transform', `translate(${x} ${y})`);
+}
+const CX = 195, FL = 660;
+const stand = (k = 0) => ({ hipY: FL - lerp(146, 76, k), feet: [[CX - lerp(30, 46, k), FL], [CX + lerp(30, 46, k), FL]] });
+
+/* G1 · Sentadilla con barra, de frente */
+V.G1 = { name: 'Sentadilla', end: 2.85, note: 'De frente: la figura hace sentadillas con la barra en la espalda. Se ven las rodillas abrirse y la barra bajar y subir; cada subida llena un tercio.', build: liquidScene('g1', () => {
+  const fig = frontRig(svg), bar = barbellFront(svg, 1, 150);
+  return (t) => {
+    const R = cycles(t, false);
+    const st = stand(R.k), shY = st.hipY - lerp(100, 90, R.k), by = shY - 4;
+    fig({ cx: CX, hipY: st.hipY, shY, feet: st.feet, hands: [[CX - 74, by], [CX + 74, by]] });
+    bar(by); return R;
+  };
+}) };
+
+/* G2 · Press de hombros con mancuernas, de frente */
+V.G2 = { name: 'Press', end: 2.85, note: 'De frente: press de hombros con mancuernas. Los brazos parten en forma de arco a la altura de los hombros y suben sobre la cabeza.', build: liquidScene('g2', () => {
+  const fig = frontRig(svg), dL = dumbbellFront(svg), dR = dumbbellFront(svg);
+  return (t) => {
+    const R = cycles(t, true);
+    const st = stand(0), shY = st.hipY - 100;
+    const hand = (m) => [CX + m * lerp(62, 30, R.k), lerp(shY - 12, shY - 98, R.k)];
+    const P = { cx: CX, hipY: st.hipY, shY, feet: st.feet, hands: [hand(-1), hand(1)] };
+    fig(P); dL(P.hands[0]); dR(P.hands[1]); return R;
+  };
+}) };
+
+/* G3 · Curl de bíceps con mancuernas, de frente */
+V.G3 = { name: 'Curl', end: 2.85, note: 'De frente: curl de bíceps con mancuernas. Los codos quedan pegados al cuerpo y las mancuernas suben hasta los hombros.', build: liquidScene('g3', () => {
+  const fig = frontRig(svg), dL = dumbbellFront(svg, .9), dR = dumbbellFront(svg, .9);
+  return (t) => {
+    const R = cycles(t, true);
+    const st = stand(0), shY = st.hipY - 100;
+    // de frente el antebrazo se acorta al subir: la mano sube recta frente al codo
+    const th = lerp(0, 165, R.k) * Math.PI / 180; // giro del antebrazo hacia la cámara
+    const elbow = (m) => [CX + m * 42, shY + 50];
+    const hand = (m) => [CX + m * (42 - 6 * Math.sin(th)), shY + 50 + 46 * Math.cos(th)];
+    const P = { cx: CX, hipY: st.hipY, shY, feet: st.feet, hands: [hand(-1), hand(1)], elbows: [elbow(-1), elbow(1)] };
+    fig(P); dL(P.hands[0]); dR(P.hands[1]); return R;
+  };
+}) };
+
+/* G4 · Elevación lateral con mancuernas, de frente */
+V.G4 = { name: 'Elevación lateral', end: 2.85, note: 'De frente: elevación lateral con mancuernas, uno de los ejercicios del modo cámara. Los brazos casi rectos suben hasta la altura de los hombros.', build: liquidScene('g4', () => {
+  const fig = frontRig(svg), dL = dumbbellFront(svg, .9), dR = dumbbellFront(svg, .9);
+  return (t) => {
+    const R = cycles(t, true);
+    const st = stand(0), shY = st.hipY - 100;
+    const ang = lerp(8, 86, R.k); // grados desde el costado
+    const hand = (m) => { const a = ang * Math.PI / 180; return [CX + m * (36 + 96 * Math.sin(a)), shY + 96 * Math.cos(a)]; };
+    const P = { cx: CX, hipY: st.hipY, shY, feet: st.feet, hands: [hand(-1), hand(1)], armBend: [1, -1] };
+    fig(P); dL(P.hands[0], 90 - ang); dR(P.hands[1], ang - 90); return R;
+  };
+}) };
+
+/* G5 · Peso muerto, de frente */
+V.G5 = { name: 'Peso muerto', end: 2.85, note: 'De frente: peso muerto con barra. La barra sale del piso hasta la cadera y vuelve a bajar; cada subida llena un tercio.', build: liquidScene('g5', () => {
+  const fig = frontRig(svg), bar = barbellFront(svg, .95, 150);
+  return (t) => {
+    const R = cycles(t, true);
+    const up = R.k;
+    const hipY = FL - lerp(104, 146, up), shY = hipY - lerp(62, 100, up);
+    const by = lerp(FL - 29, hipY + 18, up);
+    fig({ cx: CX, hipY, shY, feet: [[CX - 30, FL], [CX + 30, FL]], hands: [[CX - 52, by], [CX + 52, by]], armBend: [1, -1] });
+    bar(by); return R;
+  };
+}) };
+
+/* ---------- Sentadilla de frente, desarrollo ---------- */
+// Pose de la sentadilla de frente: k 0 de pie, 1 abajo. Pies hacia afuera, rodillas sobre la punta del pie.
+function squatFront(k, cx = CX, fl = FL) {
+  const hipY = fl - lerp(146, 74, k), shY = hipY - lerp(100, 88, k);
+  const fx = lerp(32, 40, k);
+  return { cx, hipY, shY, feet: [[cx - fx, fl], [cx + fx, fl]], kneesOut: lerp(0, 1, k) };
+}
+const vel = (f, t) => (f(t) - f(t - .03)) / .03;
+// Barra con flexión: los discos se atrasan al cambiar de velocidad
+function whipBar(parent, s = 1, half = 150) {
+  const g = el('g', {}, parent);
+  const rod = el('path', { fill: 'none', stroke: C.ink, 'stroke-width': 8 * s, 'stroke-linecap': 'round' }, g);
+  const plates = [-1, 1].map((m) => {
+    const pg = el('g', {}, g);
+    el('rect', { x: -8 * s, y: -32 * s, width: 16 * s, height: 64 * s, rx: 5 * s, fill: C.ink }, pg);
+    el('rect', { x: (-m * 16 - 6) * s, y: -24 * s, width: 12 * s, height: 48 * s, rx: 4 * s, fill: C.ink }, pg);
+    el('rect', { x: -2 * s, y: -24 * s, width: 4 * s, height: 48 * s, rx: 2 * s, fill: 'rgba(255,255,255,.35)' }, pg);
+    return { m, pg };
+  });
+  return (y, bend = 0, x = CX) => {
+    const e = (half - 14) * s;
+    rod.setAttribute('d', `M${x - half * s} ${y + bend} Q${x} ${y - bend} ${x + half * s} ${y + bend}`);
+    for (const { m, pg } of plates) pg.setAttribute('transform', `translate(${x + m * e} ${y + bend * .8})`);
+  };
+}
+// Figura sólida: extremidades como cápsulas que se afinan, tronco en V, puntos blancos en las articulaciones
+function capsule(a, b, wa, wb) {
+  // cuadrilátero que se afina + círculos en ambos extremos (sin arcos, para que no queden muescas)
+  const dx = b[0] - a[0], dy = b[1] - a[1], L = Math.hypot(dx, dy) || 1, nx = -dy / L, ny = dx / L;
+  const c = (p, r) => `M${p[0] - r} ${p[1]} a${r} ${r} 0 1 0 ${2 * r} 0 a${r} ${r} 0 1 0 ${-2 * r} 0Z`;
+  return `M${a[0] + nx * wa} ${a[1] + ny * wa} L${b[0] + nx * wb} ${b[1] + ny * wb} L${b[0] - nx * wb} ${b[1] - ny * wb} L${a[0] - nx * wa} ${a[1] - ny * wa}Z ${c(a, wa)} ${c(b, wb)}`;
+}
+function solidFront(parent, s = 1, o = {}) {
+  const ink = o.color || C.ink;
+  const g = el('g', {}, parent);
+  const shadow = el('ellipse', { rx: 70, ry: 7, fill: 'rgba(19,27,52,.16)' }, g);
+  const part = () => el('path', { fill: ink, 'fill-rule': 'nonzero' }, g);
+  const P = { thighL: part(), thighR: part(), shankL: part(), shankR: part(), footL: part(), footR: part(), torso: part(), neck: part(), upperL: part(), upperR: part(), foreL: part(), foreR: part() };
+  const head = el('circle', { r: 23 * s, fill: ink }, g);
+  const hands = [0, 1].map(() => el('circle', { r: 8 * s, fill: ink }, g));
+  const dot = () => el('circle', { r: 5 * s, fill: C.white, stroke: ink, 'stroke-width': 3 * s }, g);
+  const D = {}; for (const n of ['kneeL', 'kneeR', 'hipL', 'hipR', 'shL', 'shR', 'elbowL', 'elbowR']) D[n] = dot();
+  const pt = (e, a) => { e.setAttribute('cx', a[0]); e.setAttribute('cy', a[1]); };
+  return (Q) => {
+    const hipW = 20 * s, shW = 38 * s, cx = Q.cx;
+    const hip = { L: [cx - hipW, Q.hipY], R: [cx + hipW, Q.hipY] }, sh = { L: [cx - shW, Q.shY], R: [cx + shW, Q.shY] };
+    const foot = { L: Q.feet[0], R: Q.feet[1] }, hand = { L: Q.hands[0], R: Q.hands[1] };
+    const knee = Q.knees ? { L: Q.knees[0], R: Q.knees[1] } : { L: ik(hip.L, foot.L, 78 * s, 74 * s, 1), R: ik(hip.R, foot.R, 78 * s, 74 * s, -1) };
+    const ab = Q.armBend ?? [-1, 1];
+    const elbow = Q.elbows ? { L: Q.elbows[0], R: Q.elbows[1] } : { L: ik(sh.L, hand.L, 50 * s, 48 * s, ab[0]), R: ik(sh.R, hand.R, 50 * s, 48 * s, ab[1]) };
+    for (const sd of ['L', 'R']) {
+      const m = sd === 'L' ? -1 : 1;
+      P['thigh' + sd].setAttribute('d', capsule(hip[sd], knee[sd], 14 * s, 10 * s));
+      P['shank' + sd].setAttribute('d', capsule(knee[sd], foot[sd], 10 * s, 7 * s));
+      P['foot' + sd].setAttribute('d', Q.toes ? capsule([foot[sd][0], foot[sd][1] - 4 * s], [foot[sd][0] + m * 12 * s, foot[sd][1] + 2 * s], 7 * s, 8 * s) : capsule([foot[sd][0], foot[sd][1] - 3 * s], [foot[sd][0] + m * 18 * s, foot[sd][1] - 1 * s], 6 * s, 5 * s));
+      P['upper' + sd].setAttribute('d', capsule(sh[sd], elbow[sd], 10 * s, 8 * s));
+      P['fore' + sd].setAttribute('d', capsule(elbow[sd], hand[sd], 8 * s, 6.5 * s));
+      pt(D['knee' + sd], knee[sd]); pt(D['hip' + sd], hip[sd]); pt(D['sh' + sd], sh[sd]); pt(D['elbow' + sd], elbow[sd]);
+    }
+    pt(hands[0], hand.L); pt(hands[1], hand.R);
+    // tronco en V: hombros anchos, cintura más angosta, cadera
+    const wY = lerp(Q.shY, Q.hipY, .62);
+    P.torso.setAttribute('d', `M${sh.L[0] - 10 * s} ${Q.shY - 6 * s} Q${cx} ${Q.shY - 14 * s} ${sh.R[0] + 10 * s} ${Q.shY - 6 * s} L${cx + 22 * s} ${wY} L${hip.R[0] + 9 * s} ${Q.hipY + 8 * s} Q${cx} ${Q.hipY + 16 * s} ${hip.L[0] - 9 * s} ${Q.hipY + 8 * s} L${cx - 22 * s} ${wY} Z`);
+    P.neck.setAttribute('d', capsule([cx, Q.shY - 6 * s], [cx, Q.shY - 24 * s], 8 * s, 8 * s));
+    pt(head, [cx, Q.shY - 42 * s]);
+    pt(shadow, [cx, FL + 4]); shadow.setAttribute('rx', 60 + 30 * (Q.kneesOut ?? 0));
+  };
+}
+const kAt = (t) => cycles(t, false).k;
+
+/* H1 · Esqueleto pulido */
+V.H1 = { name: 'Pulida', end: 2.85, note: 'La sentadilla que elegiste, pulida: pies hacia afuera, rodillas sobre la punta del pie, sombra en el piso y una barra que se flecta un poco al cambiar de dirección.', build: liquidScene('h1', () => {
+  const sh = el('ellipse', { rx: 70, ry: 7, fill: 'rgba(19,27,52,.16)', cy: FL + 4, cx: CX });
+  const fig = frontRig(svg), bar = whipBar(svg);
+  return (t) => {
+    const R = cycles(t, false), Q = squatFront(R.k), by = Q.shY - 4;
+    const v = vel(kAt, t);
+    fig({ ...Q, hands: [[CX - 76, by], [CX + 76, by]] });
+    bar(by, clamp(v * 2.2, -7, 7));
+    sh.setAttribute('rx', 60 + 30 * R.k);
+    return R;
+  };
+}) };
+
+/* H2 · Figura sólida */
+V.H2 = { name: 'Sólida', end: 2.85, note: 'La figura deja de ser de palitos: tiene volumen, con hombros anchos y cintura, piernas que se afinan y puntos blancos en las articulaciones, como el modo cámara.', build: liquidScene('h2', () => {
+  const fig = solidFront(svg), bar = whipBar(svg);
+  return (t) => {
+    const R = cycles(t, false), Q = squatFront(R.k), by = Q.shY - 6;
+    fig({ ...Q, hands: [[CX - 74, by], [CX + 74, by]] });
+    bar(by, clamp(vel(kAt, t) * 2.2, -7, 7));
+    return R;
+  };
+}) };
+
+/* H3 · Sólida con conteo de repeticiones */
+V.H3 = { name: 'Con conteo', end: 2.85, note: 'La figura sólida con un contador grande al lado, en la misma letra de la marca: 1, 2, 3, como cuenta el modo cámara.', build: liquidScene('h3', () => {
+  const fig = solidFront(svg), bar = whipBar(svg);
+  const num = el('text', { x: 336, y: 590, 'text-anchor': 'middle', 'font-family': 'Big Shoulders Display', 'font-weight': 900, 'font-size': 92, fill: C.white });
+  const of = el('text', { x: 336, y: 616, 'text-anchor': 'middle', 'font-family': 'Archivo', 'font-weight': 700, 'font-size': 13, fill: C.ink, 'letter-spacing': 2 });
+  return (t) => {
+    const R = cycles(t, false), Q = squatFront(R.k), by = Q.shY - 6;
+    fig({ ...Q, hands: [[CX - 74, by], [CX + 74, by]] });
+    bar(by, clamp(vel(kAt, t) * 2.2, -7, 7));
+    const n = Math.min(3, Math.floor(seg(t, .3, .3 + 3 * .72) * 3 + .001 + (t >= .3 + 3 * .72 ? 1 : 0)));
+    const done = [1, 2, 3].filter((i) => t >= .3 + i * .72).length;
+    const pop = done ? ease.back(seg(t, .3 + done * .72, .3 + done * .72 + .25)) : 0;
+    num.textContent = done || ''; num.setAttribute('transform', `translate(336 590) scale(${lerp(.6, 1, pop)}) translate(-336 -590)`);
+    of.textContent = done ? 'DE 3' : '';
+    return R;
+  };
+}) };
+
+/* H4 · Sólida con movimiento */
+V.H4 = { name: 'Con fuerza', end: 2.85, note: 'La figura sólida con más energía: líneas de velocidad bajo los discos cuando sube rápido, un pequeño temblor al final de cada repetición y la sombra que se abre al bajar.', build: liquidScene('h4', () => {
+  const lines = el('g');
+  const L = [-1, 1].flatMap((m) => [0, 1, 2].map((i) => ({ m, i, e: el('line', { stroke: C.white, 'stroke-width': 3, 'stroke-linecap': 'round' }, lines) })));
+  const fig = solidFront(svg), bar = whipBar(svg);
+  return (t) => {
+    const R = cycles(t, false), Q = squatFront(R.k), by = Q.shY - 6;
+    const v = vel(kAt, t);
+    const shake = R.splash > .3 ? Math.sin(t * 90) * 1.6 * R.splash : 0;
+    fig({ ...Q, cx: CX + shake, hands: [[CX - 74 + shake, by], [CX + 74 + shake, by]] });
+    bar(by, clamp(v * 2.4, -8, 8), CX + shake);
+    const up = clamp(-v / 2.2); // subiendo rápido
+    for (const { m, i, e } of L) {
+      const x = CX + m * (136 + (i - 1) * 9), y0 = by + 40 + i * 6;
+      e.setAttribute('x1', x); e.setAttribute('x2', x); e.setAttribute('y1', y0); e.setAttribute('y2', y0 + 26 * up);
+      e.setAttribute('opacity', up * .8);
+    }
+    return R;
+  };
+}) };
+
+/* ---------- Versión final: sentadilla de frente con barra, fuerza y conteo ---------- */
+// Posiciones medidas de frente (sin cinemática inversa): de frente el muslo se acorta al bajar porque apunta
+// hacia la cámara, así que las rodillas se abren sobre la punta de los pies en vez de abrirse como rana.
+function squatFrontNatural(k) {
+  const e = ease.inOut(clamp(k));
+  const P = (a, b) => [lerp(a[0], b[0], e), lerp(a[1], b[1], e)];
+  const hipY = lerp(512, 588, e), shY = hipY - lerp(100, 82, e);
+  const knee = (m) => P([CX + m * 30, 588], [CX + m * 60, 572]);
+  const foot = (m) => [CX + m * 46, FL];
+  const by = shY - 6;
+  const hand = (m) => [CX + m * 72, by];
+  const elbow = (m) => P([CX + m * 60, shY + 30], [CX + m * 62, shY + 26]);
+  return { cx: CX, hipY, shY, by, toes: true, kneesOut: e, feet: [foot(-1), foot(1)], knees: [knee(-1), knee(1)], hands: [hand(-1), hand(1)], elbows: [elbow(-1), elbow(1)] };
+}
+function finalScene(id, counterBeside) {
+  return liquidScene(id, () => {
+    const lines = el('g');
+    const SL = [-1, 1].flatMap((m) => [0, 1, 2].map((i) => ({ m, i, e: el('line', { stroke: C.white, 'stroke-width': 3, 'stroke-linecap': 'round' }, lines) })));
+    const fig = solidFront(svg), bar = whipBar(svg);
+    const num = el('text', { 'text-anchor': 'middle', 'font-family': 'Big Shoulders Display', 'font-weight': 900, 'font-size': counterBeside ? 92 : 64, fill: C.white });
+    const of = el('text', { 'text-anchor': 'middle', 'font-family': 'Archivo', 'font-weight': 700, 'font-size': 13, fill: C.ink, 'letter-spacing': 2 });
+    const [nx, ny] = counterBeside ? [338, 600] : [CX, 372];
+    of.setAttribute('x', nx); of.setAttribute('y', ny + (counterBeside ? 26 : 22)); num.setAttribute('x', nx); num.setAttribute('y', ny);
+    return (t) => {
+      const R = cycles(t, false), Q = squatFrontNatural(R.k);
+      const v = vel(kAt, t);
+      const shake = R.splash > .3 ? Math.sin(t * 90) * 1.6 * R.splash : 0;
+      const sh = (pt) => [pt[0] + shake, pt[1]];
+      fig({ ...Q, cx: CX + shake, hands: Q.hands.map(sh), elbows: Q.elbows.map(sh) });
+      bar(Q.by, clamp(v * 2.4, -8, 8), CX + shake);
+      const up = clamp(-v / 2.2);
+      for (const { m, i, e } of SL) {
+        const x = CX + m * (136 + (i - 1) * 9), y0 = Q.by + 40 + i * 6;
+        e.setAttribute('x1', x); e.setAttribute('x2', x); e.setAttribute('y1', y0); e.setAttribute('y2', y0 + 26 * up); e.setAttribute('opacity', up * .8);
+      }
+      const done = [1, 2, 3].filter((i) => t >= .3 + i * .72).length;
+      const pop = done ? ease.back(seg(t, .3 + done * .72, .3 + done * .72 + .25)) : 0;
+      num.textContent = done || '';
+      num.setAttribute('transform', `translate(${nx} ${ny}) scale(${lerp(.6, 1, pop)}) translate(${-nx} ${-ny})`);
+      of.textContent = done ? 'DE 3' : '';
+      return R;
+    };
+  });
+}
+V.I1 = { name: 'Final', end: 2.85, note: 'Con fuerza + Con conteo, con las piernas corregidas: pies a lo ancho de los hombros y apuntando un poco hacia afuera, rodillas que bajan sobre la punta de los pies y muslos que se acortan al bajar, como se ve una sentadilla real de frente. Los brazos también quedan más naturales sobre la barra.', build: finalScene('i1', true) };
+V.I2 = { name: 'Final, conteo arriba', end: 2.85, note: 'La misma versión final, pero el contador va bajo la marca, junto al porcentaje, y deja a la figura sola en el centro.', build: finalScene('i2', false) };
+
+V.B3.name = 'Barra';
+V.D1.name = 'Llenado';
+const SHOW = ['I1', 'H3', 'H4'];
+mode = 'I1';
+
+/* ---------- Íconos ---------- */
+const ICONS = [];
+function iconSvg(size) {
+  const e = document.createElementNS(NS, 'svg');
+  e.setAttribute('viewBox', '0 0 108 108'); e.setAttribute('width', size); e.setAttribute('height', size);
+  return e;
+}
+const bg = (p, color = C.signal) => el('rect', { x: 0, y: 0, width: 108, height: 108, fill: color }, p);
+const noShadow = (g) => g.querySelectorAll('ellipse').forEach((e) => e.remove());
+function figureIcon(p, k, fit, dots = true, color) {
+  const g = el('g', {}, p);
+  const fig = solidFront(g, 1, { color }), bar = whipBar(g, 1, 150);
+  const Q = squatFrontNatural(k);
+  fig({ ...Q }); bar(Q.by, 0);
+  noShadow(g);
+  if (!dots) g.querySelectorAll('circle').forEach((c) => { if (c.getAttribute('fill') === C.white && c.getAttribute('r') < 7) c.remove(); });
+  g.setAttribute('transform', fit);
+  return g;
+}
+function waveFill(p, y, amp, color, id) {
+  let d = `M-4 120 L-4 ${y}`;
+  for (let x = -4; x <= 112; x += 2) d += ` L${x} ${y + amp * Math.sin(x / 8)}`;
+  d += ' L112 120 Z';
+  return el('path', { d, fill: color, id }, p);
+}
+ICONS.push({ name: 'Actual', note: 'Recreación aproximada del actual: figura delgada en una pierna; en chico se pierde.', draw(p) {
+  bg(p);
+  const g = el('g', { stroke: '#111', 'stroke-width': 5, 'stroke-linecap': 'round', fill: 'none' }, p);
+  el('circle', { cx: 54, cy: 30, r: 5, fill: '#111', stroke: 'none' }, g);
+  el('path', { d: 'M54 38 L54 62 M54 44 L44 40 M54 44 L64 48 M54 62 L54 80 M54 62 L62 70 L60 80' }, g);
+} });
+ICONS.push({ name: 'Sentadilla', note: 'La figura de la carga, abajo en la sentadilla con la barra. Se reconoce aunque sea chica.', draw(p) {
+  bg(p); figureIcon(p, 1, 'translate(54 54) scale(.31) translate(-195 -552)');
+} });
+ICONS.push({ name: 'Sentadilla + líquido', note: 'Igual, con el líquido de la carga en la parte de abajo, en un naranjo más oscuro.', draw(p) {
+  bg(p); waveFill(p, 72, 2.2, '#D9440F'); figureIcon(p, 1, 'translate(54 54) scale(.31) translate(-195 -552)');
+} });
+ICONS.push({ name: 'De pie', note: 'La figura de pie con la barra sobre los hombros: más vertical y firme.', draw(p) {
+  bg(p); figureIcon(p, 0, 'translate(54 54) scale(.255) translate(-195 -505)', false);
+} });
+ICONS.push({ name: 'M líquida', note: 'Una M blanca, en la letra de la marca, llenándose de tinta como en la carga. Simple y muy legible.', draw(p) {
+  bg(p);
+  const id = 'm' + Math.random().toString(36).slice(2, 7);
+  const defs = el('defs', {}, p); const clip = el('clipPath', { id }, defs);
+  const t = (parent, fill) => { const e = el('text', { x: 54, y: 82, 'text-anchor': 'middle', 'font-family': 'Big Shoulders Display', 'font-weight': 900, 'font-size': 74, fill }, parent); e.textContent = 'M'; return e; };
+  t(p, C.white);
+  waveFill(clip, 60, 2.4, '#000');
+  const g = el('g', { 'clip-path': `url(#${id})` }, p); t(g, C.ink);
+} });
+ICONS.push({ name: 'Mi líquida', note: 'El "Mi" de la marca, con el líquido subiendo por las letras. Une el ícono con el nombre.', draw(p) {
+  bg(p);
+  const id = 'mi' + Math.random().toString(36).slice(2, 7);
+  const defs = el('defs', {}, p); const clip = el('clipPath', { id }, defs);
+  const t = (parent, fill) => { const e = el('text', { x: 54, y: 80, 'text-anchor': 'middle', 'font-family': 'Big Shoulders Display', 'font-weight': 900, 'font-size': 66, fill, 'letter-spacing': 1 }, parent); e.textContent = 'Mi'; return e; };
+  t(p, C.white);
+  waveFill(clip, 58, 2.4, '#000');
+  const g = el('g', { 'clip-path': `url(#${id})` }, p); t(g, C.ink);
+} });
+window.__icon = { bg, figureIcon, waveFill };
+function drawIcons() {
+  const grid = document.getElementById('igrid'), home = document.getElementById('home');
+  grid.innerHTML = ''; home.innerHTML = '';
+  ICONS.forEach((ic, i) => {
+    const card = document.createElement('div'); card.className = 'icard';
+    const big = iconSvg(112); big.classList.add('big'); card.append(big);
+    card.insertAdjacentHTML('beforeend', `<b>${i}. ${ic.name}</b><span>${ic.note}</span>`);
+    grid.append(card); ic.draw(big);
+    const app = document.createElement('div'); app.className = 'app';
+    const small = iconSvg(52); app.append(small); app.insertAdjacentHTML('beforeend', `<i>${i}. MiPauta</i>`);
+    home.append(app); ic.draw(small);
+  });
+}
+
+const OUT = .55;
+function run() {
+  cancelAnimationFrame(raf);
+  svg.innerHTML = '';
+  const v = V[mode], draw = v.build();
+  note.textContent = `${v.name} · ${v.note}`;
+  const paint = (t) => {
+    draw(Math.min(t, v.end));
+    const o = ease.inOut(seg(t, v.end, v.end + OUT));
+    curtain.style.transform = `translateY(${-100 * o}%)`;
+    curtain.style.borderBottomLeftRadius = curtain.style.borderBottomRightRadius = `${40 * Math.sin(Math.PI * o)}px`;
+  };
+  window.paintAt = (m, t) => { mode = m; svg.innerHTML = ''; const d2 = V[m].build(); cancelAnimationFrame(raf); draw2 = d2; d2(Math.min(t, V[m].end)); const o = ease.inOut(seg(t, V[m].end, V[m].end + OUT)); curtain.style.transform = `translateY(${-100 * o}%)`; };
+  start = performance.now();
+  const frame = (now) => { const t = (now - start) / 1000 / speed; paint(t); if (t < v.end + OUT) raf = requestAnimationFrame(frame); };
+  raf = requestAnimationFrame(frame);
+}
+let draw2 = null;
+const opts = document.getElementById('opts');
+opts.innerHTML = SHOW.map((k, i) => `<button data-m="${k}" class="${k === mode ? 'on' : ''}">${i + 1} · ${V[k].name}</button>`).join('');
+opts.addEventListener('click', (e) => { const m = e.target.dataset.m; if (!m) return; mode = m; opts.querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.m === m)); run(); });
+document.getElementById('again').onclick = run;
+document.getElementById('slow').onclick = (e) => { speed = speed === 1 ? 3 : 1; e.target.classList.toggle('on', speed !== 1); run(); };
+document.fonts.ready.then(() => { run(); drawIcons(); });
+}
+</script>
+</body>
+</html>
