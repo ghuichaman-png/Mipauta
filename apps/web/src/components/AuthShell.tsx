@@ -48,7 +48,7 @@ export function AuthShell({ children, region = 'Tobillo' }: { children: ReactNod
 
         <p className="flex max-w-[44ch] items-start gap-2 text-body-md font-semibold">
           <Icon name="lock" size={20} />
-          Cada paciente se identifica solo con su código TRX. MiPauta no guarda nombres, RUT ni teléfonos.
+          Cada paciente se identifica con su código TRX. Si anotas un nombre, se guarda cifrado y solo tú puedes verlo.
         </p>
       </section>
 

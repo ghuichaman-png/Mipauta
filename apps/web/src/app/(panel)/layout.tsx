@@ -2,6 +2,8 @@ import type { Role } from '@app/shared';
 import { headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 import type { ReactNode } from 'react';
+import { NamesLockBar } from '@/components/names/NamesLockBar';
+import { NamesProvider } from '@/components/names/NamesProvider';
 import { TopNav } from '@/components/TopNav';
 import { canAccess, navForRole } from '@/lib/access';
 import { loadAlertData } from '@/lib/alertsData';
@@ -37,9 +39,12 @@ export default async function PanelLayout({ children }: { children: ReactNode })
   }
 
   return (
-    <div className="flex min-h-screen flex-col">
-      <TopNav nav={nav} activePath={path} displayName={member.display_name} role={role!} badges={badges} />
-      <main className="min-w-0 flex-1 p-gutter-lg md:p-gutter-xl">{children}</main>
-    </div>
+    <NamesProvider key={user.id} userId={user.id} email={user.email ?? ''} enabled={role !== 'jefatura'}>
+      <div className="flex min-h-screen flex-col">
+        <TopNav nav={nav} activePath={path} displayName={member.display_name} role={role!} badges={badges} />
+        <NamesLockBar />
+        <main className="min-w-0 flex-1 p-gutter-lg md:p-gutter-xl">{children}</main>
+      </div>
+    </NamesProvider>
   );
 }

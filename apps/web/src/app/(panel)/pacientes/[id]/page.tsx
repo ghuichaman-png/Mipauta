@@ -1,6 +1,7 @@
 import { itemsForDate, patientSummary, treatmentWeek, weekStatus } from '@app/shared';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
+import { PatientHeading } from '@/components/names/PatientHeading';
 import { Badge, Card } from '@/components/ui';
 import { getCurrentMember } from '@/lib/currentMember';
 import { AdherenceBadge } from '@/components/clinical/AdherenceBadge';
@@ -126,7 +127,7 @@ export default async function PacienteFichaPage({
       <div className="overflow-hidden rounded-lg border border-outline-variant bg-surface-container-lowest">
         <header className="on-signal flex flex-wrap items-end justify-between gap-gutter-md bg-signal px-gutter-lg py-gutter-lg text-on-signal sm:px-gutter-xl">
           <div className="flex flex-col gap-gutter-sm">
-            <h1 className="font-display text-display-xl max-sm:text-[72px]">{patient.code}</h1>
+            <PatientHeading id={patient.id} code={patient.code} />
             <ul className="flex flex-wrap gap-gutter-sm text-label-md">
               <li className="rounded-btn-sm bg-ink/15 px-2.5 py-1">{patient.condition_label}</li>
               {week && (

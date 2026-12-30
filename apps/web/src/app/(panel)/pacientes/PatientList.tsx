@@ -1,8 +1,14 @@
+'use client';
+
 import Link from 'next/link';
+import { useState } from 'react';
+import { useNames } from '@/components/names/NamesProvider';
+import { PatientName } from '@/components/names/PatientName';
 import { Badge, Icon, Input } from '@/components/ui';
 import { Spark } from '@/components/clinical/Spark';
 import type { ListStatus } from '@/lib/clinicalData';
 import type { PatientRow } from '@/lib/db';
+import { searchable } from '@/lib/nameVault';
 import { NewPatientForm } from './NewPatientForm';
 
 interface Props {
@@ -25,12 +31,14 @@ function attention(st: ListStatus | undefined): number {
 
 const HOT_ROW = 'bg-[linear-gradient(90deg,var(--color-error-container),transparent_60%)]';
 
-/** Lista de pacientes: solo código y condición (nunca datos personales). */
+/** Lista de pacientes. La búsqueda corre en el navegador: un nombre escrito aquí nunca viaja en la URL ni al servidor. */
 export function PatientList({ patients, selectedId, q, showDischarged, ownerNames, statuses }: Props) {
-  const needle = q.trim().toLowerCase();
+  const { status, nameOf } = useNames();
+  const [query, setQuery] = useState(q);
+  const needle = searchable(query);
   const compact = selectedId !== undefined;
   const rows = patients
-    .filter((p) => p.active === !showDischarged && (!needle || p.code.toLowerCase().includes(needle) || p.condition_label.toLowerCase().includes(needle)))
+    .filter((p) => p.active === !showDischarged && (!needle || searchable(`${p.code} ${p.condition_label} ${nameOf(p.id) ?? ''}`).includes(needle)))
     .map((p, i) => ({ p, i, st: statuses?.get(p.id) }))
     .sort((a, b) => attention(a.st) - attention(b.st) || a.i - b.i);
 
@@ -54,20 +62,27 @@ export function PatientList({ patients, selectedId, q, showDischarged, ownerName
         )}
       </header>
 
-      <form action="/pacientes" className="relative flex items-center">
+      <div role="search" className="relative flex items-center">
         <Icon name="search" className="pointer-events-none absolute left-3 z-10 text-on-surface-variant" />
-        <Input type="search" name="q" defaultValue={q} aria-label="Buscar paciente" placeholder="Buscar por código o lesión..." className="pl-11" />
-        {showDischarged && <input type="hidden" name="altas" value="1" />}
-      </form>
+        <Input
+          type="search"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          autoComplete="off"
+          aria-label="Buscar paciente"
+          placeholder={status === 'open' ? 'Buscar por nombre, código o lesión...' : 'Buscar por código o lesión...'}
+          className="pl-11"
+        />
+      </div>
 
       {!showDischarged && <NewPatientForm />}
 
       {!compact && rows.length > 0 && (
         <div
           aria-hidden="true"
-          className="hidden grid-cols-[110px_minmax(0,1fr)_100px_200px_80px_170px] items-center gap-gutter-md border-b-[3px] border-strong px-gutter-sm pb-2 text-label-sm text-on-surface-variant md:grid"
+          className="hidden grid-cols-[170px_minmax(0,1fr)_100px_200px_80px_170px] items-center gap-gutter-md border-b-[3px] border-strong px-gutter-sm pb-2 text-label-sm text-on-surface-variant md:grid"
         >
-          <span>Código</span>
+          <span>Paciente</span>
           <span>Condición</span>
           <span>Adherencia</span>
           <span>Últimos 14 días</span>
@@ -95,7 +110,7 @@ export function PatientList({ patients, selectedId, q, showDischarged, ownerName
                   }`}
                 >
                   <span className="flex min-w-0 flex-1 flex-col">
-                    <span className="font-display text-[30px] leading-none text-on-surface">{p.code}</span>
+                    <PatientName id={p.id} code={p.code} className="font-display text-[30px] leading-none text-on-surface" />
                     <span className="truncate text-body-md text-on-surface-variant">{p.condition_label}</span>
                     {owner && <span className="truncate text-label-sm font-normal text-on-surface-variant">Tratante: {owner}</span>}
                   </span>
@@ -112,11 +127,11 @@ export function PatientList({ patients, selectedId, q, showDischarged, ownerName
               ) : (
                 <Link
                   href={`/pacientes/${p.id}`}
-                  className={`grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-gutter-md gap-y-1 px-gutter-sm py-3 transition-colors duration-[120ms] md:grid-cols-[110px_minmax(0,1fr)_100px_200px_80px_170px] ${
+                  className={`grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-gutter-md gap-y-1 px-gutter-sm py-3 transition-colors duration-[120ms] md:grid-cols-[170px_minmax(0,1fr)_100px_200px_80px_170px] ${
                     hot ? HOT_ROW : 'hover:bg-surface-container'
                   }`}
                 >
-                  <span className="font-extrabold text-on-surface">{p.code}</span>
+                  <PatientName id={p.id} code={p.code} className="text-body-lg font-extrabold text-on-surface" />
                   <span className="order-last col-span-2 flex min-w-0 flex-col md:order-none md:col-span-1">
                     <span className="truncate text-body-md text-on-surface">{p.condition_label}</span>
                     {owner && <span className="truncate text-label-sm font-normal text-on-surface-variant">Tratante: {owner}</span>}
@@ -142,7 +157,7 @@ export function PatientList({ patients, selectedId, q, showDischarged, ownerName
         })}
         {rows.length === 0 && (
           <li className="rounded-lg border-2 border-dashed border-outline-variant p-gutter-lg text-center text-body-md text-on-surface-variant">
-            {showDischarged ? 'No hay pacientes dados de alta.' : 'Aún no hay pacientes. Crea el primero con «Nuevo paciente».'}
+            {needle ? 'Ningún paciente coincide con la búsqueda.' : showDischarged ? 'No hay pacientes dados de alta.' : 'Aún no hay pacientes. Crea el primero con «Nuevo paciente».'}
           </li>
         )}
       </ul>
