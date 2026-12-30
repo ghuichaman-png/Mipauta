@@ -25,6 +25,13 @@ Aspecto aprobado: `docs/referencia-guia.html`, opción "Ambos". Se prende y apag
   tobillo, sin pasar el límite de tronco de la regla.
 - Si en la ida la persona va más de 15 % por delante (`AHEAD`), sus segmentos se ponen rojos y aparece el aviso de tempo.
 
+## Estabilidad de la medición
+Valores técnicos de `coach.js`, no clínicos; salieron de revisar un video real y no están validados.
+- El lado medido queda fijo durante la repetición. De frente manda el brazo más levantado y, si suben los dos, la guía muestra los dos.
+- El reposo se aprende de la persona cuando se queda quieta (hasta 30 % del recorrido); el rango se puntúa siempre con la regla.
+- Se descartan saltos de más de 600°/s y repeticiones de menos de 0,6 s. Una falla debe durar 0,2 s para avisarse.
+- Faltar 3° o menos para la meta no se marca como falta de recorrido (error de medición).
+
 ## Parámetros que manda la app
 `ejercicio`, `reps` (meta: al llegar avisa y cierra la serie), `series` y `serie` (número actual), `top` y `bottom`
 (márgenes en px, porque la app dibuja "Volver" sobre la cámara). Sin ellos la página funciona sin meta.

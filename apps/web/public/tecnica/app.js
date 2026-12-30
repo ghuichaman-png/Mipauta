@@ -2,7 +2,7 @@
 import { PoseLandmarker, FilesetResolver } from 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.3.0/vision_bundle.mjs';
 const WASM = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.3.0/wasm';
 const MODEL = (w) => `https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_${w}/float16/1/pose_landmarker_${w}.task`;
-import { EXERCISES, MEASURES, MEASURE_LABEL, MEASURE_SEGMENTS, LM, RepTracker, Ema, pickSide, framing, visibleEnough, visibleRange, smoothingFor, phaseName, ghostPose, ghostProgress, guideFigure, guideAt, bendSide, facing, tempoCue, AHEAD } from './coach.js';
+import { EXERCISES, MEASURE_LABEL, MEASURE_SEGMENTS, LM, RepTracker, Ema, JumpFilter, chooseSide, isFrontal, measure, measureSeen, framing, visibleEnough, visibleRange, smoothingFor, phaseName, ghostPose, ghostProgress, guideFigure, guideAt, bendSide, facing, tempoCue, AHEAD } from './coach.js';
 
 {
   const $ = (id) => document.getElementById(id);
@@ -184,6 +184,7 @@ import { EXERCISES, MEASURES, MEASURE_LABEL, MEASURE_SEGMENTS, LM, RepTracker, E
     }
     fitCanvas();
   }
+  const setBusy = () => { $('stage').classList.toggle('running', state === 'running' || state === 'done'); };
   function fitCanvas() {
     const w = video.videoWidth || 720, h = video.videoHeight || 1280;
     if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
@@ -193,41 +194,48 @@ import { EXERCISES, MEASURES, MEASURE_LABEL, MEASURE_SEGMENTS, LM, RepTracker, E
   // ---------- Estados: idle (vista previa), framing (esperando encuadre), running (serie) ----------
   let finishTimer, lastT = 0;
   let state = 'idle', tracker = null, sideNow = 'izq', wakeLock = null;
-  const smooth = {};
+  const smooth = {}, jumps = {};
   let frames = 0, fpsT = performance.now(), lastVideoTime = -1, lastTick = 0;
+  let pendingMsg = '', pendingSince = 0, badSince = 0;
   let okSince = 0, lostSince = 0, lastFrameMsg = '', loopOn = false, framingStart = 0;
 
   // ---------- Guía de la repetición: tarjeta y fantasma ----------
   // rest: puntos en reposo (suavizados); rep: la repetición en curso { ini, giro, t0, ahead, warned }. Nada se guarda.
   let rest = null, guide = null, look = 1;
+  const other = (s) => (s === 'izq' ? 'der' : 'izq');
   const PARTS = ['hombro', 'codo', 'muneca', 'cadera', 'rodilla', 'tobillo'];
-  function bodyPoints(pts) {
-    const s = sideNow === 'izq' ? 0 : 1, out = {};
+  function bodyPoints(pts, lado) {
+    const s = lado === 'izq' ? 0 : 1, out = {};
     for (const n of PARTS) out[n] = { x: pts[LM[n][s]].x, y: pts[LM[n][s]].y };
-    const L = pts[7], R = pts[8], ear = ex().principal === 'abduccionHombro' ? { x: (L.x + R.x) / 2, y: (L.y + R.y) / 2, visibility: Math.min(L.visibility, R.visibility) } : pts[7 + s];
-    if (ear.visibility > 0.4) out.cabeza = { x: ear.x, y: ear.y };
     return out;
+  }
+  // Puntos en reposo de los dos lados, suavizados
+  function learnRest(pts) {
+    const now = { izq: bodyPoints(pts, 'izq'), der: bodyPoints(pts, 'der') };
+    if (!rest) { rest = now; return; }
+    for (const s in now) for (const n in now[s]) {
+      const a = rest[s][n], b = now[s][n];
+      a.x += 0.3 * (b.x - a.x); a.y += 0.3 * (b.y - a.y);
+    }
   }
   function resetGuide() { rest = null; guide = null; showGuide(guideAt(ex(), 'reposo')); }
 
-  // Avanza la guía con la fase del contador. Devuelve la pose del fantasma, o null en reposo.
-  function stepGuide(pts, p, t, side) {
+  // Avanza la guía con la fase del contador. Devuelve las poses del fantasma (una por brazo), o null en reposo.
+  function stepGuide(pts, p, pOtro, t, side) {
     const e = ex(), fase = tracker.phase;
     if (fase === 'reposo') {
-      const now = bodyPoints(pts);
-      if (rest?.side !== side || guide) rest = { side, pts: now };
-      else for (const n in now) {
-        const a = rest.pts[n];
-        rest.pts[n] = a ? { x: a.x + 0.3 * (now[n].x - a.x), y: a.y + 0.3 * (now[n].y - a.y) } : now[n];
-      }
+      if (guide) rest = null;
+      learnRest(pts);
       guide = null; showGuide(guideAt(e, fase));
       return null;
     }
     if (!guide) {
-      const now = bodyPoints(pts), giro = bendSide(now, e); // con la articulación ya doblada se sabe hacia dónde mira
-      guide = { ini: rest?.side === side ? rest.pts : now, giro, t0: Math.max(tracker.rep.t0, t - 0.5), warned: false };
+      const now = bodyPoints(pts, side), giro = bendSide(now, e); // con la articulación ya doblada se sabe hacia dónde mira
+      guide = { ini: rest?.[side] ?? now, giro, ambos: false, otro: rest?.[other(side)] ?? bodyPoints(pts, other(side)), t0: Math.max(tracker.rep.t0, t - 0.5), warned: false };
       look = facing(giro, e);
     }
+    // De frente: si el otro brazo también sube, la guía muestra los dos
+    if (isFrontal(e) && fase === 'ida' && pOtro > 0.25 && pOtro > p * 0.6) guide.ambos = true;
     const now = guideAt(e, fase, { ida: t - guide.t0, vuelta: t - tracker.rep.tHoldEnd, p });
     guide.ahead = fase === 'ida' && Math.min(1, p) - ghostProgress(guide.ini, e, now.g) > AHEAD;
     if (guide.ahead && !guide.warned) {
@@ -236,7 +244,10 @@ import { EXERCISES, MEASURES, MEASURE_LABEL, MEASURE_SEGMENTS, LM, RepTracker, E
       cue(aviso, 'bad', 1600); say(aviso, { gap: 8000 });
     }
     showGuide(now);
-    return pref.fantasma ? ghostPose(guide.ini, e, now.g, guide.giro) : null;
+    if (!pref.fantasma) return null;
+    const poses = [ghostPose(guide.ini, e, now.g, guide.giro)];
+    if (guide.ambos) poses.push(ghostPose(guide.otro, e, now.g, -guide.giro));
+    return poses;
   }
 
   function bones(c, P, list) {
@@ -252,7 +263,7 @@ import { EXERCISES, MEASURES, MEASURE_LABEL, MEASURE_SEGMENTS, LM, RepTracker, E
     const W = 116, H = fig.clientHeight || 156, d = devicePixelRatio || 1, e = ex();
     if (fig.width !== Math.round(W * d) || fig.height !== Math.round(H * d)) { fig.width = Math.round(W * d); fig.height = Math.round(H * d); }
     const k = (H - 14) / 300, dir = pref.cam === 'user' ? -look : look;
-    const P = guideFigure(e, now.g);
+    const P = guideFigure(e, now.g, guide?.ambos);
     const cx = e.principal === 'rodilla' ? (e.meta > e.reposo ? 40 : -12) : e.principal === 'codo' ? -14 : -30; // centra el recorrido en la tarjeta
     fctx.setTransform(d, 0, 0, d, 0, 0); fctx.clearRect(0, 0, W, H);
     fctx.fillStyle = 'rgba(255,255,255,.25)'; fctx.fillRect(8, H - 6, W - 16, 3);
@@ -271,7 +282,7 @@ import { EXERCISES, MEASURES, MEASURE_LABEL, MEASURE_SEGMENTS, LM, RepTracker, E
   function layoutGuide() {
     fig.hidden = !pref.figura; $('guide').classList.toggle('text', !pref.figura);
     showGuide(guideAt(ex(), 'reposo'));
-    const y = Math.max(innerHeight * 0.34, $('angle').getBoundingClientRect().bottom + 12);
+    const y = Math.max(innerHeight * 0.34, $(state === 'idle' ? 'angle' : 'guide').getBoundingClientRect().bottom + 12);
     $('stage').style.setProperty('--cue', `${Math.round(Math.min(y, innerHeight - 170))}px`);
   }
   addEventListener('resize', layoutGuide);
@@ -299,7 +310,7 @@ import { EXERCISES, MEASURES, MEASURE_LABEL, MEASURE_SEGMENTS, LM, RepTracker, E
     try { wakeLock = await navigator.wakeLock?.request('screen'); } catch {}
     tracker = new RepTracker(ex()); resetGuide();
     clearTimeout(finishTimer); showCount(0);
-    state = 'framing'; okSince = 0; lastFrameMsg = '';
+    state = 'framing'; setBusy(); sideNow = null; okSince = badSince = 0; lastFrameMsg = pendingMsg = '';
     $('go').textContent = 'Terminar'; $('go').classList.add('stop');
     $('exName').hidden = true;
     cue('Ponte en posición', 'info', 0, `${ex().vista}. Celular a la altura de la cadera, a 2 o 3 metros`);
@@ -309,7 +320,7 @@ import { EXERCISES, MEASURES, MEASURE_LABEL, MEASURE_SEGMENTS, LM, RepTracker, E
 
   function stop() {
     clearTimeout(finishTimer);
-    state = 'idle'; $('force').hidden = true; $('exName').hidden = false;
+    state = 'idle'; setBusy(); $('force').hidden = true; $('exName').hidden = false;
     try { wakeLock?.release(); } catch {}
     $('go').textContent = 'Iniciar'; $('go').classList.remove('stop');
     $('phase').textContent = 'Listo'; hideCue(); resetGuide();
@@ -340,16 +351,25 @@ import { EXERCISES, MEASURES, MEASURE_LABEL, MEASURE_SEGMENTS, LM, RepTracker, E
   function process(lms, t) {
     const e = ex();
     if (!lms) { onFrame({ ok: false, msg: 'No te veo', hint: 'Ponte frente a la cámara', box: null }, t, false); drawFrame(null); return; }
-    sideNow = pref.lado === 'auto' ? pickSide(lms, e) : pref.lado;
-    const fr = framing(lms, e, sideNow, visibleRange(canvas.width, canvas.height, innerWidth, innerHeight));
-    const trackable = visibleEnough(lms, e, sideNow, 0.35); // basta con ver la articulación principal
-    const pts = toPx(lms);
-    onFrame(fr, t, trackable);
-    const m = {}, alpha = smoothingFor(lastT ? t - lastT : 0);
+    const pts = toPx(lms), m = {}, alpha = smoothingFor(lastT ? t - lastT : 0);
     lastT = t;
-    for (const k of new Set([e.principal, ...e.limites.map((l) => l.medida)])) {
-      smooth[k] ??= new Ema(0.5);
-      m[k] = smooth[k].push(MEASURES[k](pts, sideNow), alpha);
+    const angs = {};
+    for (const s of ['izq', 'der']) {
+      const k = `${s}-${e.principal}`;
+      const a = visibleEnough(lms, e, s, 0.35) ? (jumps[k] ??= new JumpFilter()).push(measure(e.principal, pts, s, e), t) : null;
+      angs[s] = a === null ? NaN : (smooth[k] ??= new Ema(0.5)).push(a, alpha) ?? NaN;
+    }
+    // El lado queda fijo mientras dura la repetición
+    if (pref.lado !== 'auto') sideNow = pref.lado;
+    else if (!sideNow || state !== 'running' || tracker.phase === 'reposo') sideNow = chooseSide(lms, e, sideNow, angs);
+    const fr = framing(lms, e, sideNow, visibleRange(canvas.width, canvas.height, innerWidth, innerHeight), canvas.width / canvas.height);
+    const trackable = visibleEnough(lms, e, sideNow, 0.35); // basta con ver la articulación principal
+    onFrame(fr, t, trackable);
+    m[e.principal] = angs[sideNow];
+    for (const { medida: k } of e.limites) {
+      // sin ver bien sus puntos no se corrige: evita avisos inventados
+      if (!measureSeen(lms, k, sideNow, e)) { m[k] = NaN; continue; }
+      m[k] = (smooth[`${sideNow}-${k}`] ??= new Ema(0.5)).push(measure(k, pts, sideNow, e), alpha);
     }
     if (Number.isFinite(m[e.principal])) $('angle').textContent = `${MEASURE_LABEL[e.principal]} ${Math.round(m[e.principal])}°`;
     let live = {}, ghost = null;
@@ -360,8 +380,8 @@ import { EXERCISES, MEASURES, MEASURE_LABEL, MEASURE_SEGMENTS, LM, RepTracker, E
         if (ev.tipo === 'limite') { cue(ev.limite.aviso, 'bad', 2200, ev.limite.detalle); say(ev.limite.aviso, { gap: 6000 }); }
         if (ev.tipo === 'rep') onRep(ev.rep);
       }
-      $('phase').textContent = phaseName(e, tracker.phase);
-      if (state === 'running') ghost = stepGuide(pts, tracker.progress(m[e.principal]), t, sideNow);
+      $('phase').textContent = phaseName(e, tracker.phase); $('phase').classList.remove('pausa');
+      if (state === 'running') ghost = stepGuide(pts, tracker.progress(m[e.principal]), tracker.progress(angs[other(sideNow)]), t, sideNow);
       if (pref.metro && tracker.phase !== 'reposo' && t - lastTick >= 1) { lastTick = t; tick(tracker.phase === 'ida' ? 880 : 660); }
     }
     drawFrame(pts, live, m, fr, ghost);
@@ -370,7 +390,7 @@ import { EXERCISES, MEASURES, MEASURE_LABEL, MEASURE_SEGMENTS, LM, RepTracker, E
   // Encuadre: antes de partir pide ver todo; durante la serie basta con la articulación principal.
   // Cada aviso se muestra y se dice una vez cuando cambia, no en cada cuadro.
   function beginSet() {
-    state = 'running'; tracker.reset(); resetGuide(); $('force').hidden = true;
+    state = 'running'; setBusy(); tracker.reset(); resetGuide(); $('force').hidden = true;
     tick(988, 0.15); cue('¡Comienza!', 'good'); say('Comienza', { always: true });
   }
   $('force').onclick = () => { if (state === 'framing') beginSet(); };
@@ -378,15 +398,19 @@ import { EXERCISES, MEASURES, MEASURE_LABEL, MEASURE_SEGMENTS, LM, RepTracker, E
     if (state === 'idle' || state === 'done') return;
     if (state === 'framing') {
       if (fr.ok) {
-        okSince ||= t;
+        okSince ||= t; badSince = 0; pendingMsg = '';
         if (t - okSince > 0.8) beginSet();
         else if (lastFrameMsg !== 'ok') { lastFrameMsg = 'ok'; cue('Te veo bien. Quédate quieto', 'good', 0, fr.hint); }
         return;
       }
+      badSince ||= t;
+      if (okSince && t - badSince < 0.3) return; // un cuadro malo no reinicia la espera
       okSince = 0;
       // Si tras 6 s no logra el encuadre completo pero sí se ve la articulación principal, ofrece partir igual.
       $('force').hidden = !(trackable && t - framingStart > 6);
-      if (fr.msg !== lastFrameMsg) { lastFrameMsg = fr.msg; cue(fr.msg, 'info', 0, fr.hint); say(`${fr.msg}. ${fr.hint}`, { gap: 15000 }); }
+      // El mensaje cambia solo si el problema se mantiene: así no alterna entre "acércate" y "aléjate"
+      if (fr.msg !== pendingMsg) { pendingMsg = fr.msg; pendingSince = t; }
+      if (fr.msg !== lastFrameMsg && (!lastFrameMsg || t - pendingSince > 0.7)) { lastFrameMsg = fr.msg; cue(fr.msg, 'info', 0, fr.hint); say(`${fr.msg}. ${fr.hint}`, { gap: 15000 }); }
       return;
     }
     // durante la serie
@@ -396,7 +420,7 @@ import { EXERCISES, MEASURES, MEASURE_LABEL, MEASURE_SEGMENTS, LM, RepTracker, E
     }
     lostSince ||= t;
     if (t - lostSince < 1.5) return; // pérdidas breves: no interrumpir
-    tracker.reset(); resetGuide(); $('phase').textContent = 'Pausa';
+    tracker.reset(); resetGuide(); $('phase').textContent = 'Pausa'; $('phase').classList.add('pausa');
     if (lastFrameMsg !== 'lost') { lastFrameMsg = 'lost'; cue(fr.msg, 'info', 0, fr.hint); say(fr.msg, { gap: 15000 }); }
   }
 
@@ -458,15 +482,16 @@ import { EXERCISES, MEASURES, MEASURE_LABEL, MEASURE_SEGMENTS, LM, RepTracker, E
       ctx.beginPath(); ctx.moveTo(X(pts[a]), pts[a].y); ctx.lineTo(X(pts[b]), pts[b].y); ctx.stroke();
     }
     if (ghost) {
-      const G = {};
-      for (const n in ghost) G[n] = { x: X(ghost[n]), y: ghost[n].y };
-      ctx.lineWidth = w * 3; ctx.strokeStyle = 'rgba(255,255,255,.55)';
-      bones(ctx, G, BONES);
-      ctx.fillStyle = 'rgba(255,255,255,.55)';
-      if (G.cabeza) { ctx.beginPath(); ctx.arc(G.cabeza.x, G.cabeza.y, Math.hypot(G.cadera.x - G.hombro.x, G.cadera.y - G.hombro.y) * 0.25, 0, Math.PI * 2); ctx.fill(); }
-      ctx.fillStyle = '#fff';
-      for (const n of PARTS) if (G[n]) { ctx.beginPath(); ctx.arc(G[n].x, G[n].y, w * 1.1, 0, Math.PI * 2); ctx.fill(); }
+      for (const pose of ghost) { // sin cabeza: taparía la cara
+        const G = {};
+        for (const n in pose) G[n] = { x: X(pose[n]), y: pose[n].y };
+        ctx.lineWidth = w * 3; ctx.strokeStyle = 'rgba(255,255,255,.55)';
+        bones(ctx, G, BONES);
+        ctx.fillStyle = '#fff';
+        for (const n of PARTS) if (G[n]) { ctx.beginPath(); ctx.arc(G[n].x, G[n].y, w * 1.1, 0, Math.PI * 2); ctx.fill(); }
+      }
     }
+    if (!sideNow) return;
     const segs = [];
     for (const l of e.limites) for (const sg of MEASURE_SEGMENTS[l.medida]) segs.push([sg, live[l.medida]]);
     for (const sg of MEASURE_SEGMENTS[e.principal]) segs.push([sg, false]);
