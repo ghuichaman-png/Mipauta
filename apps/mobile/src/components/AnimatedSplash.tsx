@@ -205,15 +205,21 @@ export function AnimatedSplash({ ready, onDone }: { ready: boolean; onDone: () =
       <Animated.View style={[StyleSheet.absoluteFill, styles.curtain, curtainStyle]}>
         <Animated.View style={[styles.stage, stageStyle]}>
           <Svg {...band(150, 102)}>
+            {/* Recortan las letras, que no se mueven, y se dibuja el líquido: Android no repinta un recorte animado. */}
             <Defs>
-              <ClipPath id="liquido">
-                <AnimatedPath animatedProps={liquid} />
+              <ClipPath id="letras-mi">
+                <Path d={BRAND.mi} />
+              </ClipPath>
+              <ClipPath id="letras-pauta">
+                <Path d={BRAND.pauta} />
               </ClipPath>
             </Defs>
             <Path d={BRAND.mi + BRAND.pauta} fill="none" stroke={COLORS.ink} strokeWidth={2.2} strokeOpacity={0.5} />
-            <G clipPath="url(#liquido)">
-              <Path d={BRAND.mi} fill={COLORS.white} />
-              <Path d={BRAND.pauta} fill={COLORS.ink} />
+            <G clipPath="url(#letras-mi)">
+              <AnimatedPath animatedProps={liquid} fill={COLORS.white} />
+            </G>
+            <G clipPath="url(#letras-pauta)">
+              <AnimatedPath animatedProps={liquid} fill={COLORS.ink} />
             </G>
           </Svg>
           <Animated.View style={[StyleSheet.absoluteFill, labelStyle]}>
