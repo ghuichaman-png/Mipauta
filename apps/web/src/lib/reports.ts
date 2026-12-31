@@ -28,6 +28,8 @@ export interface ReportRow {
   scheduled: number;
   painAvg: number | null;
   linked: boolean;
+  /** Dado de alta (aparece porque tuvo sesiones en el período). */
+  discharged: boolean;
 }
 
 export interface Report {
@@ -109,7 +111,7 @@ export function buildReport(
   const start = addDaysISO(today, -(weeks * 7 - 1));
   const active = patients.filter((p) => p.input.active);
 
-  const stats: Stats[] = active.map((p) => {
+  const all: Stats[] = patients.map((p) => {
     const plan = p.input.plan;
     let done = 0;
     let scheduled = 0;
@@ -128,6 +130,8 @@ export function buildReport(
     const alerts = patientAlerts(p.input, opts.now, today).filter((a) => !opts.reviewed.has(a.key)).length;
     return { p, done, scheduled, painSum, painN, alerts };
   });
+  // Activos, más los dados de alta que tuvieron sesiones en el período (su historia no desaparece con el alta).
+  const stats = all.filter((s) => s.p.input.active || s.scheduled > 0);
 
   const withSessions = stats.filter((s) => s.scheduled > 0);
   const total = aggregate('', stats);
@@ -138,7 +142,7 @@ export function buildReport(
     const wEnd = addDaysISO(wStart, 6);
     let done = 0;
     let scheduled = 0;
-    for (const p of active) {
+    for (const { p } of stats) {
       const plan = p.input.plan;
       if (!plan) continue;
       const from = plan.start > wStart ? plan.start : wStart;
@@ -183,6 +187,7 @@ export function buildReport(
         scheduled: s.scheduled,
         painAvg: s.painN === 0 ? null : round1(s.painSum / s.painN),
         linked: s.p.input.deviceLinkedAt !== null,
+        discharged: !s.p.input.active,
       }))
       .sort((a, b) => a.code.localeCompare(b.code)),
   };

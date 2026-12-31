@@ -27,9 +27,9 @@ export async function loadReport(
   const patients = (patientRows ?? []) as { id: string; code: string; owner_id: string; active: boolean }[];
   const owners = new Map((team ?? []).map((m) => [m.user_id as string, m.display_name as string]));
 
-  const { inputs, reviewed } = await loadClinicalData(supabase, patients, today, { historyDays: weeks * 7, notes: false, privileged });
+  const { inputs, reviewed } = await loadClinicalData(supabase, patients, today, { historyDays: weeks * 7, notes: false, privileged, includeInactive: true });
 
-  // Zona: región más frecuente entre los ejercicios de la pauta vigente (una consulta por tabla).
+  // Zona: región más frecuente entre los ejercicios de las pautas del período (una consulta por tabla).
   const itemIds = inputs.flatMap((i) => i.plan?.items.map((it) => it.id) ?? []);
   const exerciseByItem = new Map<string, string>();
   const regionByExercise = new Map<string, string | null>();

@@ -23,7 +23,7 @@ export default async function ReportesPage({ searchParams }: { searchParams: Pro
       <header className="flex flex-wrap items-start justify-between gap-gutter-md">
         <div className="flex flex-col gap-gutter-xs">
           <h1 className="font-headline text-headline-lg max-sm:text-[40px] text-on-surface">Reportes del servicio</h1>
-          <p className="text-body-md text-on-surface-variant">Datos agregados y anónimos. No incluyen notas de los pacientes.</p>
+          <p className="text-body-md text-on-surface-variant">Datos agregados y anónimos. Incluyen todas las pautas del período y a los pacientes dados de alta que tuvieron sesiones en él. No incluyen notas.</p>
         </div>
         <Link href={`/reportes/export?semanas=${weeks}`} prefetch={false} className={buttonClasses('secondary')}>
           Descargar CSV

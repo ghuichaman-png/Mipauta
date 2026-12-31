@@ -18,8 +18,8 @@ export async function GET(request: NextRequest) {
   const report = await loadReport(supabase, createAdminClient(), weeks, new Date(), today);
 
   const csv = toCsv([
-    ['Código paciente', 'Zona', 'Tratante', 'Adherencia %', 'Sesiones hechas', 'Sesiones programadas', 'EVA promedio', 'Vinculado'],
-    ...report.rows.map((r) => [r.code, r.zone, r.owner, r.ratePct, r.done, r.scheduled, r.painAvg, r.linked ? 'Sí' : 'No']),
+    ['Código paciente', 'Zona', 'Tratante', 'Adherencia %', 'Sesiones hechas', 'Sesiones programadas', 'EVA promedio', 'Vinculado', 'Dado de alta'],
+    ...report.rows.map((r) => [r.code, r.zone, r.owner, r.ratePct, r.done, r.scheduled, r.painAvg, r.linked ? 'Sí' : 'No', r.discharged ? 'Sí' : 'No']),
   ]);
   return new NextResponse(csv, {
     headers: {

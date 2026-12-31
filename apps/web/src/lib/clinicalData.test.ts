@@ -35,7 +35,12 @@ describe('buildClinicalInputs', () => {
   it('arma un input por paciente con su pauta vigente y sus registros', () => {
     expect(inputs).toHaveLength(3);
     const p1 = inputs.find((i) => i.patientId === 'p1')!;
-    expect(p1.plan).toEqual({ start: '2026-12-01', end: '2026-12-31', items: [{ id: 'i1', schedule: sched }] });
+    expect(p1.plan).toEqual({
+      start: '2026-12-01',
+      end: '2026-12-31',
+      items: [{ id: 'i1', schedule: sched, active_from: '2026-12-01', active_until: '2026-12-31' }],
+    });
+    expect(p1.currentPlan).toEqual({ start: '2026-12-01', end: '2026-12-31' });
     expect(p1.deviceLinkedAt).toBe('2026-12-01T12:00:00Z');
     expect(p1.completions.map((c) => [c.id, c.planItemId, c.date, c.sensations])).toEqual([
       ['c1', 'i1', '2026-12-07', ['inestabilidad']],
@@ -48,6 +53,49 @@ describe('buildClinicalInputs', () => {
     expect(p2.plan!.items.map((i) => i.id)).toEqual(['i2']);
     expect(p2.deviceLinkedAt).toBeNull();
     expect(p2.completions).toEqual([]);
+  });
+
+  it('reúne las pautas de la ventana: la anterior sigue contando y cada ítem queda acotado a su pauta', () => {
+    const two = buildClinicalInputs(
+      {
+        patients: [{ id: 'p', active: true }],
+        plans: [
+          { id: 'a', patient_id: 'p', start_date: '2026-11-23', end_date: '2026-12-02' },
+          { id: 'b', patient_id: 'p', start_date: '2026-12-07', end_date: '2026-12-31' },
+        ],
+        items: [
+          { id: 'ia', plan_id: 'a', schedule: sched },
+          { id: 'ib', plan_id: 'b', schedule: sched, active_from: '2026-12-09', active_until: null },
+        ],
+        completions: [
+          { id: 'c', plan_item_id: 'ia', session_date: '2026-11-30', status: 'hecho', pain: 3, created_at: '2026-11-30T12:00:00Z' },
+        ],
+        devices: [],
+      },
+      TODAY,
+    )[0]!;
+    expect(two.plan!.start).toBe('2026-11-23');
+    expect(two.plan!.items.map((i) => [i.id, i.active_from, i.active_until])).toEqual([
+      ['ia', '2026-11-23', '2026-12-02'],
+      ['ib', '2026-12-09', '2026-12-31'],
+    ]);
+    expect(two.currentPlan).toEqual({ start: '2026-12-07', end: '2026-12-31' });
+    expect(two.completions.map((c) => c.id)).toEqual(['c']);
+  });
+
+  it('sin pauta vigente: currentPlan null, pero la historia reciente sigue ahí', () => {
+    const ended = buildClinicalInputs(
+      {
+        patients: [{ id: 'p', active: true }],
+        plans: [{ id: 'a', patient_id: 'p', start_date: '2026-11-23', end_date: '2026-12-02' }],
+        items: [{ id: 'ia', plan_id: 'a', schedule: sched }],
+        completions: [],
+        devices: [],
+      },
+      TODAY,
+    )[0]!;
+    expect(ended.currentPlan).toBeNull();
+    expect(ended.plan!.items).toHaveLength(1);
   });
 
   it('respeta active del paciente', () => {

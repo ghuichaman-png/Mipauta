@@ -2,8 +2,10 @@
 
 import { patientInput, planInput, planItemInput } from '@app/shared';
 import { revalidatePath } from 'next/cache';
+import { addDaysISO, todayISO } from '@/lib/dates';
 import { generateDeviceToken } from '@/lib/deviceToken';
 import { fieldErrors } from '@/lib/formErrors';
+import { checkPlanDates, decideEdit, decideRemove, type ItemState } from '@/lib/planChanges';
 import { createClient } from '@/lib/supabase/server';
 
 type Errors = Record<string, string>;
@@ -110,12 +112,61 @@ function itemColumns(v: ReturnType<typeof planItemInput.parse>) {
   };
 }
 
+type Supa = Awaited<ReturnType<typeof createClient>>;
+
+const ITEM_COLUMNS = 'id, plan_id, exercise_id, position, sets, reps, duration_seconds, hold_seconds, schedule, notes, active_from, active_until';
+
+interface LoadedItem {
+  row: {
+    id: string;
+    plan_id: string;
+    exercise_id: string;
+    position: number;
+    sets: number | null;
+    reps: number | null;
+    duration_seconds: number | null;
+    hold_seconds: number | null;
+    schedule: { kind: 'weekdays'; days: number[] };
+    notes: string | null;
+    active_until: string | null;
+  };
+  state: ItemState;
+}
+
+/** Ítem + su pauta + si el paciente ya lo registró (RLS: solo quien puede ver al paciente). */
+async function loadItem(supabase: Supa, itemId: string, today: string): Promise<LoadedItem | null> {
+  const { data: item } = await supabase.from('plan_items').select(ITEM_COLUMNS).eq('id', itemId).maybeSingle();
+  if (!item) return null;
+  const { data: plan } = await supabase.from('plans').select('start_date, end_date').eq('id', item.plan_id).maybeSingle();
+  if (!plan) return null;
+  const { data: comps } = await supabase.from('completions').select('session_date').eq('plan_item_id', itemId);
+  const dates = (comps ?? []).map((c) => c.session_date as string);
+  return {
+    row: item as LoadedItem['row'],
+    state: {
+      planStart: plan.start_date as string,
+      planEnd: plan.end_date as string,
+      activeFrom: (item.active_from as string | null) ?? null,
+      activeUntil: (item.active_until as string | null) ?? null,
+      hasCompletions: dates.length > 0,
+      hasCompletionToday: dates.includes(today),
+    },
+  };
+}
+
+const sameDays = (a: number[], b: number[]) => a.length === b.length && [...a].sort().join() === [...b].sort().join();
+
 export async function addPlanItem(planId: string, input: unknown): Promise<ActionResult<{ id: string }>> {
   if (!UUID.test(planId)) return INVALID;
   const parsed = planItemInput.safeParse(input);
   if (!parsed.success) return { ok: false, errors: fieldErrors(parsed.error) };
   const { supabase, user } = await sessionUser();
   if (!user) return NO_SESSION;
+
+  const today = todayISO();
+  const { data: plan } = await supabase.from('plans').select('start_date, end_date').eq('id', planId).maybeSingle();
+  if (!plan) return DENIED;
+  if ((plan.end_date as string) < today) return { ok: false, errors: { _form: 'Esta pauta ya terminó; su historia no se cambia.' } };
 
   const { data: last } = await supabase
     .from('plan_items')
@@ -125,9 +176,11 @@ export async function addPlanItem(planId: string, input: unknown): Promise<Actio
     .limit(1);
   const position = last && last.length > 0 ? (last[0]!.position as number) + 1 : 0;
 
+  // En una pauta ya empezada, el ejercicio nuevo vale desde hoy: los días anteriores no cuentan como omitidos.
+  const activeFrom = (plan.start_date as string) < today ? today : null;
   const { data, error } = await supabase
     .from('plan_items')
-    .insert({ plan_id: planId, exercise_id: parsed.data.exercise_id, position, ...itemColumns(parsed.data) })
+    .insert({ plan_id: planId, exercise_id: parsed.data.exercise_id, position, active_from: activeFrom, ...itemColumns(parsed.data) })
     .select('id')
     .single();
   if (error || !data) return error?.code === '42501' ? DENIED : FAILED;
@@ -135,6 +188,10 @@ export async function addPlanItem(planId: string, input: unknown): Promise<Actio
   return { ok: true, id: data.id as string };
 }
 
+/**
+ * Cambia días, dosis o notas. Si el ejercicio ya tiene historia (días pasados o registros), el cambio
+ * crea una versión nueva desde hoy (o mañana) y cierra la anterior: lo ya registrado no se reescribe.
+ */
 export async function updatePlanItem(itemId: string, input: unknown): Promise<ActionResult> {
   if (!UUID.test(itemId)) return INVALID;
   const parsed = planItemInput.safeParse(input);
@@ -142,21 +199,117 @@ export async function updatePlanItem(itemId: string, input: unknown): Promise<Ac
   const { supabase, user } = await sessionUser();
   if (!user) return NO_SESSION;
 
-  const { data, error } = await supabase.from('plan_items').update(itemColumns(parsed.data)).eq('id', itemId).select('id');
+  const today = todayISO();
+  const loaded = await loadItem(supabase, itemId, today);
+  if (!loaded) return DENIED;
+  const { row, state } = loaded;
+  const next = itemColumns(parsed.data);
+  const changed =
+    !sameDays(row.schedule.days, next.schedule.days) ||
+    row.sets !== next.sets ||
+    row.reps !== next.reps ||
+    row.duration_seconds !== next.duration_seconds ||
+    row.hold_seconds !== next.hold_seconds;
+  const decision = decideEdit(state, today, changed);
+  if (decision.kind === 'blocked') return { ok: false, errors: { _form: decision.reason } };
+
+  if (decision.kind === 'in_place') {
+    const { data, error } = await supabase.from('plan_items').update(next).eq('id', itemId).select('id');
+    if (error) return FAILED;
+    if (!data || data.length === 0) return DENIED;
+  } else {
+    const { data: created, error } = await supabase
+      .from('plan_items')
+      .insert({
+        plan_id: row.plan_id,
+        exercise_id: row.exercise_id,
+        position: row.position,
+        active_from: decision.from,
+        active_until: row.active_until,
+        replaces_id: row.id,
+        ...next,
+      })
+      .select('id')
+      .single();
+    if (error || !created) return error?.code === '42501' ? DENIED : FAILED;
+    const { data: closedRows, error: closeError } = await supabase
+      .from('plan_items')
+      .update({ active_until: addDaysISO(decision.from, -1) })
+      .eq('id', itemId)
+      .select('id');
+    if (closeError || !closedRows || closedRows.length === 0) {
+      // Sin cerrar la anterior quedarían dos versiones vigentes: se deshace la nueva.
+      await supabase.from('plan_items').delete().eq('id', created.id as string);
+      return FAILED;
+    }
+  }
+  revalidatePath('/pacientes/[id]', 'page');
+  return { ok: true };
+}
+
+/** Quita un ejercicio: si tiene historia, lo termina (ayer, u hoy si ya lo registró hoy); si no, lo borra. */
+export async function removePlanItem(itemId: string): Promise<ActionResult> {
+  if (!UUID.test(itemId)) return INVALID;
+  const { supabase, user } = await sessionUser();
+  if (!user) return NO_SESSION;
+
+  const today = todayISO();
+  const loaded = await loadItem(supabase, itemId, today);
+  if (!loaded) return DENIED;
+  const decision = decideRemove(loaded.state, today);
+  if (decision.kind === 'blocked') return { ok: false, errors: { _form: decision.reason } };
+
+  const query =
+    decision.kind === 'delete'
+      ? supabase.from('plan_items').delete().eq('id', itemId).select('id')
+      : supabase.from('plan_items').update({ active_until: decision.until }).eq('id', itemId).select('id');
+  const { data, error } = await query;
   if (error) return FAILED;
   if (!data || data.length === 0) return DENIED;
   revalidatePath('/pacientes/[id]', 'page');
   return { ok: true };
 }
 
-export async function removePlanItem(itemId: string): Promise<ActionResult> {
-  if (!UUID.test(itemId)) return INVALID;
+/** Alarga, acorta o termina una pauta sin cambiar las semanas ya vividas. */
+export async function updatePlanDates(planId: string, formData: FormData): Promise<ActionResult> {
+  if (!UUID.test(planId)) return INVALID;
+  const parsed = planInput.safeParse({ start_date: formData.get('start_date'), end_date: formData.get('end_date') });
+  if (!parsed.success) return { ok: false, errors: fieldErrors(parsed.error) };
   const { supabase, user } = await sessionUser();
   if (!user) return NO_SESSION;
-  const { data, error } = await supabase.from('plan_items').delete().eq('id', itemId).select('id');
+
+  const today = todayISO();
+  const { data: plan } = await supabase.from('plans').select('id, patient_id, start_date, end_date').eq('id', planId).maybeSingle();
+  if (!plan) return DENIED;
+  const [{ data: others }, { data: items }] = await Promise.all([
+    supabase.from('plans').select('start_date, end_date').eq('patient_id', plan.patient_id).neq('id', planId),
+    supabase.from('plan_items').select('id').eq('plan_id', planId),
+  ]);
+  const itemIds = (items ?? []).map((i) => i.id as string);
+  const { data: lastComp } = itemIds.length
+    ? await supabase.from('completions').select('session_date').in('plan_item_id', itemIds).order('session_date', { ascending: false }).limit(1)
+    : { data: [] };
+
+  const errors = checkPlanDates(
+    {
+      plan: { id: planId, start: plan.start_date as string, end: plan.end_date as string },
+      start: parsed.data.start_date,
+      end: parsed.data.end_date,
+      lastCompletion: (lastComp?.[0]?.session_date as string | undefined) ?? null,
+      others: (others ?? []).map((o) => ({ start: o.start_date as string, end: o.end_date as string })),
+    },
+    today,
+  );
+  if (Object.keys(errors).length > 0) return { ok: false, errors };
+
+  const { data, error } = await supabase
+    .from('plans')
+    .update({ start_date: parsed.data.start_date, end_date: parsed.data.end_date })
+    .eq('id', planId)
+    .select('id');
   if (error) return FAILED;
   if (!data || data.length === 0) return DENIED;
-  revalidatePath('/pacientes/[id]', 'page');
+  revalidatePath(`/pacientes/${plan.patient_id as string}`);
   return { ok: true };
 }
 

@@ -103,9 +103,9 @@ describe('buildReport', () => {
     ]);
   });
 
-  it('filas por paciente ordenadas por código, sin inactivos', () => {
+  it('filas por paciente ordenadas por código, sin dados de alta sin sesiones', () => {
     expect(r.rows.map((x) => x.code)).toEqual(['TRX-0001', 'TRX-0002', 'TRX-0003']);
-    expect(r.rows[0]).toEqual({ code: 'TRX-0001', zone: 'Rodilla', owner: 'Ana', ratePct: 50, done: 5, scheduled: 10, painAvg: 3, linked: true });
+    expect(r.rows[0]).toEqual({ code: 'TRX-0001', zone: 'Rodilla', owner: 'Ana', ratePct: 50, done: 5, scheduled: 10, painAvg: 3, linked: true, discharged: false });
     expect(r.rows[2]).toMatchObject({ ratePct: null, linked: false, zone: 'Sin pauta' });
   });
 });
@@ -124,5 +124,28 @@ describe('toCsv', () => {
     const csv = toCsv([['a', 'b;c', '=1+1'], ['x"y', null, 3]]);
     expect(csv.startsWith('\uFEFF')).toBe(true);
     expect(csv).toBe('\uFEFFa;"b;c";\'=1+1\r\n"x""y";;3\r\n');
+  });
+});
+
+describe('historia en reportes', () => {
+  it('un dado de alta con sesiones en el período suma a la adherencia y a su tratante, pero no a "pacientes activos"', () => {
+    const gone: ReportInput = {
+      code: 'TRX-0009',
+      ownerId: 'o1',
+      zone: 'Rodilla',
+      input: {
+        patientId: 'p9',
+        active: false,
+        deviceLinkedAt: null,
+        plan: { start: '2026-12-01', end: '2026-12-04', items: [{ id: 'i9', schedule: daily, active_from: '2026-12-01', active_until: '2026-12-04' }] },
+        completions: [c('c9', 'i9', '2026-12-01')],
+      },
+    };
+    const silent: ReportInput = { ...gone, code: 'TRX-0010', input: { ...gone.input, patientId: 'p10', plan: null, completions: [] } };
+    const r = buildReport([gone, silent], new Map([['o1', 'Kine A']]), TODAY, 4, { now: NOW, reviewed: new Set() });
+    expect(r.kpis.activePatients).toBe(0);
+    expect(r.kpis.adherenceScheduled).toBe(4);
+    expect(r.kpis.adherenceDone).toBe(1);
+    expect(r.rows.map((x) => [x.code, x.discharged])).toEqual([['TRX-0009', true]]);
   });
 });

@@ -54,6 +54,11 @@ export interface PlanItemRow {
   position: number;
   schedule: Schedule;
   notes: string | null;
+  /** Vigencia del ítem dentro de su pauta (null = desde el inicio / hasta el fin). */
+  active_from: string | null;
+  active_until: string | null;
+  /** Versión anterior que este ítem reemplazó (cambio de días o dosis). */
+  replaces_id: string | null;
 }
 
 export interface Member {

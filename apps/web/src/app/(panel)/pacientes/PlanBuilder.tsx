@@ -56,6 +56,9 @@ export function PlanBuilder({
   exercises,
   todayStatus,
   rates,
+  mode = 'current',
+  previous = {},
+  ended = [],
 }: {
   planId: string;
   items: PlanItemRow[];
@@ -64,7 +67,14 @@ export function PlanBuilder({
   todayStatus?: Record<string, 'hecho' | 'pendiente'>;
   /** Cumplimiento por ítem (0–1) en los últimos 14 días; null si no estuvo programado. */
   rates?: Record<string, number | null>;
+  /** past: pauta terminada, solo lectura (su historia no se cambia). */
+  mode?: 'past' | 'current' | 'future';
+  /** Por ítem: de dónde viene (ej. "Desde 18 dic · antes 3×10"). */
+  previous?: Record<string, string>;
+  /** Ejercicios que se terminaron en esta pauta (quedan en la historia). */
+  ended?: { id: string; title: string; dose: string; until: string }[];
 }) {
+  const readOnly = mode === 'past';
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -132,6 +142,7 @@ export function PlanBuilder({
       setErrors(r.errors ?? {});
       return false;
     }
+    setErrors({});
     router.refresh();
     return true;
   }
@@ -205,6 +216,7 @@ export function PlanBuilder({
                   )}
                 </span>
                 <span className="text-label-md font-normal text-on-surface-variant">{formatDays(item.schedule.days)}</span>
+                {previous[item.id] && <span className="text-label-sm font-normal text-on-surface-variant">{previous[item.id]}</span>}
                 {item.notes && <span className="text-label-sm font-normal text-on-surface-variant">{item.notes}</span>}
               </div>
               {rates && (
@@ -217,6 +229,7 @@ export function PlanBuilder({
                   {rates[item.id] == null ? '—' : `${Math.round(rates[item.id]! * 100)}%`}
                 </span>
               )}
+              {!readOnly && (
               <div className="flex shrink-0 items-center gap-0.5 max-sm:col-span-3 max-sm:justify-end">
                 <IconButton label="Subir" icon="arrow_upward" disabled={pending || index === 0} onClick={() => move(index, -1)} />
                 <IconButton label="Bajar" icon="arrow_downward" disabled={pending || index === sorted.length - 1} onClick={() => move(index, 1)} />
@@ -226,10 +239,13 @@ export function PlanBuilder({
                   icon="delete"
                   disabled={pending}
                   onClick={() => {
-                    if (window.confirm('¿Quitar este ejercicio de la pauta?')) void run(() => removePlanItem(item.id));
+                    if (window.confirm('¿Quitar este ejercicio de la pauta? Si ya tiene registros, queda en la historia y deja de programarse desde hoy.')) {
+                      void run(() => removePlanItem(item.id));
+                    }
                   }}
                 />
               </div>
+              )}
             </li>
           );
         })}
@@ -240,7 +256,28 @@ export function PlanBuilder({
         )}
       </ul>
 
-      {!open && (
+      {ended.length > 0 && (
+        <div className="flex flex-col gap-1">
+          <span className="text-label-md text-on-surface-variant">Terminados en esta pauta</span>
+          <ul className="flex flex-col gap-0.5">
+            {ended.map((e) => (
+              <li key={e.id} className="text-label-sm font-normal text-on-surface-variant">
+                {e.title} · {e.dose} · hasta el {e.until}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      {!open && errors._form && (
+        <p role="alert" className="text-label-sm text-error-ink">
+          {errors._form}
+        </p>
+      )}
+
+      {readOnly && <p className="text-label-md font-normal text-on-surface-variant">Pauta terminada: queda como historia y no se edita.</p>}
+
+      {!open && !readOnly && (
         <div>
           <Button icon="add" onClick={openAdd}>
             Añadir ejercicio
@@ -319,6 +356,12 @@ export function PlanBuilder({
               </p>
             )}
           </fieldset>
+
+          {editingId && mode === 'current' && (
+            <p className="text-label-sm font-normal text-on-surface-variant">
+              Si cambias días o dosis, el cambio vale desde hoy (o mañana, si ya lo registró hoy) y lo anterior queda en la historia.
+            </p>
+          )}
 
           <Textarea label="Notas" rows={2} maxLength={200} value={draft.notes} onChange={(e) => setDraft({ ...draft, notes: e.target.value })} error={errors.notes} hint="No escribas nombres ni datos personales." />
 

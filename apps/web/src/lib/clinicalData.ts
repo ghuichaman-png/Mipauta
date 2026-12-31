@@ -19,7 +19,7 @@ export const HISTORY_DAYS = 28;
 export interface ClinicalRows {
   patients: { id: string; active: boolean }[];
   plans: { id: string; patient_id: string; start_date: string; end_date: string }[];
-  items: { id: string; plan_id: string; schedule: Schedule }[];
+  items: { id: string; plan_id: string; schedule: Schedule; active_from?: string | null; active_until?: string | null }[];
   completions: {
     id: string;
     plan_item_id: string;
@@ -36,14 +36,22 @@ export interface ClinicalRows {
 /** Arma los inputs de lógica clínica desde filas planas (sin consultas). */
 export function buildClinicalInputs(rows: ClinicalRows, today: string, historyDays: number = HISTORY_DAYS): PatientClinicalInput[] {
   const historyStart = addDaysISO(today, -(historyDays - 1));
-  const planByPatient = new Map<string, ClinicalRows['plans'][number]>();
+  // Todas las pautas del paciente que tocan la ventana (no solo la vigente): la historia no se pierde al cambiar de pauta.
+  const plansByPatient = new Map<string, ClinicalRows['plans']>();
   for (const p of rows.plans) {
-    if (p.start_date <= today && today <= p.end_date && !planByPatient.has(p.patient_id)) planByPatient.set(p.patient_id, p);
+    if (p.end_date < historyStart || p.start_date > today) continue;
+    plansByPatient.set(p.patient_id, [...(plansByPatient.get(p.patient_id) ?? []), p]);
   }
+  const planById = new Map(rows.plans.map((p) => [p.id, p]));
   const itemsByPlan = new Map<string, PlanItem[]>();
   for (const i of rows.items) {
+    const plan = planById.get(i.plan_id);
+    if (!plan) continue;
     const list = itemsByPlan.get(i.plan_id) ?? [];
-    list.push({ id: i.id, schedule: i.schedule });
+    // Vigencia acotada a su pauta: así, al reunir varias pautas, los días entre ellas no tienen ítems.
+    const from = i.active_from && i.active_from > plan.start_date ? i.active_from : plan.start_date;
+    const until = i.active_until && i.active_until < plan.end_date ? i.active_until : plan.end_date;
+    list.push({ id: i.id, schedule: i.schedule, active_from: from, active_until: until });
     itemsByPlan.set(i.plan_id, list);
   }
   const completionsByItem = new Map<string, ClinicalRows['completions']>();
@@ -60,8 +68,11 @@ export function buildClinicalInputs(rows: ClinicalRows, today: string, historyDa
   }
 
   return rows.patients.map((patient) => {
-    const plan = planByPatient.get(patient.id) ?? null;
-    const items = plan ? (itemsByPlan.get(plan.id) ?? []) : [];
+    const plans = plansByPatient.get(patient.id) ?? [];
+    const items = plans.flatMap((p) => itemsByPlan.get(p.id) ?? []);
+    const current = plans.find((p) => p.start_date <= today && today <= p.end_date) ?? null;
+    const first = plans.reduce<string | null>((m, p) => (m === null || p.start_date < m ? p.start_date : m), null);
+    const last = plans.reduce<string | null>((m, p) => (m === null || p.end_date > m ? p.end_date : m), null);
     const completions = items
       .flatMap((i) => completionsByItem.get(i.id) ?? [])
       .map((c) => ({
@@ -79,7 +90,8 @@ export function buildClinicalInputs(rows: ClinicalRows, today: string, historyDa
       patientId: patient.id,
       active: patient.active,
       deviceLinkedAt: linkedAt.get(patient.id) ?? null,
-      plan: plan ? { start: plan.start_date > historyStart ? plan.start_date : historyStart, end: plan.end_date, items } : null,
+      plan: first && last ? { start: first > historyStart ? first : historyStart, end: last, items } : null,
+      currentPlan: current ? { start: current.start_date, end: current.end_date } : null,
       completions,
     };
   });
@@ -183,11 +195,13 @@ export async function loadClinicalData(
     notes?: boolean;
     /** Cliente con privilegios para leer dispositivos y revisiones (reportes de jefatura); solo tras requireRole. */
     privileged?: SupabaseClient;
+    /** true: también pacientes dados de alta (reportes: su historia cuenta en el período). */
+    includeInactive?: boolean;
   } = {},
 ): Promise<ClinicalData> {
   const historyDays = opts.historyDays ?? HISTORY_DAYS;
   const priv = opts.privileged ?? supabase;
-  const active = patients.filter((p) => p.active);
+  const active = opts.includeInactive ? patients : patients.filter((p) => p.active);
   if (active.length === 0) return { inputs: [], reviewed: new Set(), treatmentStart: new Map() };
   const ids = active.map((p) => p.id);
 
@@ -204,10 +218,11 @@ export async function loadClinicalData(
     const prev = treatmentStart.get(p.patient_id);
     if (!prev || p.start_date < prev) treatmentStart.set(p.patient_id, p.start_date);
   }
-  const planRows = allPlans.filter((p) => p.start_date <= today && today <= p.end_date);
+  const historyStart = addDaysISO(today, -(historyDays - 1));
+  const planRows = allPlans.filter((p) => p.start_date <= today && p.end_date >= historyStart);
   const planIds = planRows.map((p) => p.id);
   const { data: itemData } = planIds.length
-    ? await supabase.from('plan_items').select('id, plan_id, schedule').in('plan_id', planIds)
+    ? await supabase.from('plan_items').select('id, plan_id, schedule, active_from, active_until').in('plan_id', planIds)
     : { data: [] };
   const items = (itemData ?? []) as ClinicalRows['items'];
   const itemIds = items.map((i) => i.id);
@@ -216,7 +231,7 @@ export async function loadClinicalData(
         .from('completions')
         .select(opts.notes === false ? 'id, plan_item_id, session_date, status, pain, created_at' : 'id, plan_item_id, session_date, status, pain, note, sensations, created_at')
         .in('plan_item_id', itemIds)
-        .gte('session_date', addDaysISO(today, -(historyDays - 1)))
+        .gte('session_date', historyStart)
     : { data: [] };
 
   const inputs = buildClinicalInputs(

@@ -1,4 +1,4 @@
-import { itemsForDate, patientSummary, treatmentWeek, weekStatus } from '@app/shared';
+import { doseParts, formatDose, itemsForDate, patientSummary, treatmentWeek, weekStatus } from '@app/shared';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { PatientHeading } from '@/components/names/PatientHeading';
@@ -9,14 +9,18 @@ import { DailyBars } from '@/components/clinical/DailyBars';
 import { MetricCard } from '@/components/clinical/MetricCard';
 import { PainChart } from '@/components/clinical/PainChart';
 import { RecentSensations } from '@/components/clinical/RecentSensations';
+import { TreatmentHistory } from '@/components/clinical/TreatmentHistory';
 import { WeeklyCompliance, type DayState } from '@/components/clinical/WeeklyCompliance';
 import { dayProgress, itemRates, loadClinicalData } from '@/lib/clinicalData';
 import { addDaysISO, formatDateTime, formatShortDate, mondayOf, todayISO } from '@/lib/dates';
+import { earliestEnd } from '@/lib/planChanges';
+import { phaseSummaries, treatmentWeeks } from '@/lib/treatmentHistory';
 import type { PatientRow, PlanItemRow, PlanRow } from '@/lib/db';
 import { createClient } from '@/lib/supabase/server';
 import { LinkDevice } from '../LinkDevice';
 import { NewPlanForm } from '../NewPlanForm';
 import { PatientActions } from '../PatientActions';
+import { PlanDates } from '../PlanDates';
 import { PlanBuilder, type ExerciseOption } from '../PlanBuilder';
 import { loadOwnerNames } from '../loaders';
 
@@ -27,10 +31,10 @@ export default async function PacienteFichaPage({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ q?: string; altas?: string }>;
+  searchParams: Promise<{ q?: string; altas?: string; pauta?: string }>;
 }) {
   const { id } = await params;
-  await searchParams;
+  const { pauta } = await searchParams;
   if (!UUID.test(id)) notFound();
 
   const supabase = await createClient();
@@ -53,30 +57,53 @@ export default async function PacienteFichaPage({
   const { data: planRows } = await supabase.from('plans').select('*').eq('patient_id', id).order('start_date', { ascending: false });
   const plans = (planRows ?? []) as PlanRow[];
   const today = todayISO();
-  // Pauta vigente (incluye hoy); si no hay, la próxima programada.
-  const current =
-    plans.find((p) => p.start_date <= today && today <= p.end_date) ??
-    [...plans].reverse().find((p) => p.start_date > today) ??
-    null;
-  const isCurrent = !!current && current.start_date <= today;
+  // Pauta que incluye hoy; la que se muestra en el armador es la elegida en la historia, o la de hoy, o la próxima, o la última.
+  const todayPlan = plans.find((p) => p.start_date <= today && today <= p.end_date) ?? null;
+  const nextPlan = [...plans].reverse().find((p) => p.start_date > today) ?? null;
+  const current = (pauta && plans.find((p) => p.id === pauta)) || todayPlan || nextPlan || plans[0] || null;
+  const mode: 'past' | 'current' | 'future' = !current ? 'current' : current.end_date < today ? 'past' : current.start_date > today ? 'future' : 'current';
+  const isCurrent = mode === 'current';
 
-  let items: PlanItemRow[] = [];
-  let exercises: ExerciseOption[] = [];
-  if (current) {
-    const [{ data: itemRows }, { data: exRows }] = await Promise.all([
-      supabase.from('plan_items').select('*').eq('plan_id', current.id).order('position'),
-      supabase.from('exercises').select('id, title, body_region, media_type, media_url, active, dose_type, default_sets, default_reps, default_duration_seconds, hold_seconds').order('title'),
-    ]);
-    items = (itemRows ?? []) as PlanItemRow[];
-    exercises = (exRows ?? []) as ExerciseOption[];
+  // Todos los ítems de todas las pautas (historia) y la biblioteca para títulos y el armador.
+  const planIds = plans.map((p) => p.id);
+  const [{ data: itemRows }, { data: exRows }] = await Promise.all([
+    planIds.length
+      ? supabase.from('plan_items').select('*').in('plan_id', planIds).order('position')
+      : Promise.resolve({ data: [] as PlanItemRow[] }),
+    supabase.from('exercises').select('id, title, body_region, media_type, media_url, active, dose_type, default_sets, default_reps, default_duration_seconds, hold_seconds').order('title'),
+  ]);
+  const allItems = (itemRows ?? []) as PlanItemRow[];
+  const exercises = (exRows ?? []) as ExerciseOption[];
+  const exerciseTitle = new Map(exercises.map((e) => [e.id, e.title]));
+  const itemTitle = new Map(allItems.map((i) => [i.id, exerciseTitle.get(i.exercise_id) ?? 'Ejercicio']));
+  const itemById = new Map(allItems.map((i) => [i.id, i]));
+
+  // Ítems del armador: en la vigente, los que siguen (o empiezan) desde hoy; los terminados van aparte.
+  const planItems = current ? allItems.filter((i) => i.plan_id === current.id) : [];
+  const isEnded = (i: PlanItemRow) => mode === 'current' && !!i.active_until && i.active_until < today;
+  const replacedIds = new Set(planItems.flatMap((i) => (i.replaces_id ? [i.replaces_id] : [])));
+  const items = planItems.filter((i) => !isEnded(i));
+  const ended = planItems
+    .filter((i) => isEnded(i) && !replacedIds.has(i.id))
+    .map((i) => ({ id: i.id, title: itemTitle.get(i.id) ?? 'Ejercicio', dose: formatDose(i), until: formatShortDate(i.active_until!) }));
+  const previous: Record<string, string> = {};
+  for (const i of items) {
+    const prev = i.replaces_id ? itemById.get(i.replaces_id) : undefined;
+    if (prev && i.active_from) {
+      const before = doseParts(prev);
+      previous[i.id] = `Desde ${formatShortDate(i.active_from)} · antes ${before.big}${before.small ? ` ${before.small}` : ''}`;
+    } else if (i.active_from && current && i.active_from > current.start_date) {
+      previous[i.id] = `Desde ${formatShortDate(i.active_from)}`;
+    }
   }
 
-  // Métricas clínicas: una consulta por tabla para todos los pacientes visibles (lista + ficha).
-  const { inputs } = await loadClinicalData(supabase, patients, today);
-  const clinical = inputs.find((i) => i.patientId === id) ?? null;
+  // Métricas: todas las pautas del paciente desde el inicio del tratamiento (también si está de alta).
+  const treatmentStart = plans.length ? plans[plans.length - 1]!.start_date : patient.created_at.slice(0, 10);
+  const daysSinceStart = Math.round((Date.parse(today) - Date.parse(treatmentStart)) / 86_400_000) + 1;
+  const historyDays = Math.min(Math.max(daysSinceStart, 28), 400);
+  const { inputs } = await loadClinicalData(supabase, [patient], today, { historyDays, includeInactive: true });
+  const clinical = inputs[0] ?? null;
   const summary = clinical ? patientSummary(clinical, today) : null;
-  const exerciseTitle = new Map(exercises.map((e) => [e.id, e.title]));
-  const itemTitle = new Map(items.map((i) => [i.id, exerciseTitle.get(i.exercise_id) ?? 'Ejercicio']));
   const doneToday = new Set(
     (clinical?.completions ?? []).filter((c) => c.date === today && c.status === 'hecho').map((c) => c.planItemId),
   );
@@ -85,9 +112,9 @@ export default async function PacienteFichaPage({
     for (const i of itemsForDate(clinical.plan.items, today)) todayStatus[i.id] = doneToday.has(i.id) ? 'hecho' : 'pendiente';
   }
   const weekDays: { date: string; state: DayState }[] =
-    clinical?.plan && current
+    clinical?.plan && todayPlan
       ? weekStatus(clinical.plan.items, clinical.completions, mondayOf(today), today).map((d) => {
-          if (d.date < current.start_date || d.date > current.end_date) return { date: d.date, state: 'descanso' as const };
+          if (d.date < todayPlan.start_date || d.date > todayPlan.end_date) return { date: d.date, state: 'descanso' as const };
           if (d.state === 'pendiente') return { date: d.date, state: d.date === today ? ('hoy' as const) : ('programado' as const) };
           if (d.state === 'hecho' || d.state === 'parcial' || d.state === 'omitido' || d.state === 'descanso') return { date: d.date, state: d.state };
           return { date: d.date, state: 'programado' as const };
@@ -112,9 +139,16 @@ export default async function PacienteFichaPage({
     .slice(-14)
     .map((c) => ({ date: c.date, pain: c.pain as number }));
 
-  // Semana de tratamiento: desde el inicio de la primera pauta (o la creación del paciente si no hay).
-  const treatmentStart = plans.length ? plans[plans.length - 1]!.start_date : patient.created_at.slice(0, 10);
   const week = treatmentWeek(treatmentStart, today);
+  const completionsAll = clinical?.completions ?? [];
+  const phases = phaseSummaries(plans, allItems, completionsAll, today);
+  const weeks = treatmentWeeks(plans, allItems, completionsAll, treatmentStart, today);
+  const lastCompletionOf = (planId: string) => {
+    const ids = new Set(allItems.filter((i) => i.plan_id === planId).map((i) => i.id));
+    return completionsAll.filter((c) => ids.has(c.planItemId)).reduce<string | null>((m, c) => (m === null || c.date > m ? c.date : m), null);
+  };
+  const latestEnd = plans.reduce<string | null>((m, p) => (m === null || p.end_date > m ? p.end_date : m), null);
+  const nextStart = latestEnd && latestEnd >= today ? addDaysISO(latestEnd, 1) : today;
 
   const lastRecord = recent[0];
 
@@ -210,26 +244,58 @@ export default async function PacienteFichaPage({
 
             <section id="pauta" aria-label="Pauta domiciliaria" className={`flex min-w-0 flex-col gap-gutter-md ${summary ? '' : 'lg:col-span-2'}`}>
               <div className="flex flex-wrap items-baseline justify-between gap-gutter-sm">
-                <h2 className="text-title-lg text-on-surface">{isCurrent ? 'Pauta domiciliaria activa' : 'Pauta domiciliaria'}</h2>
+                <h2 className="text-title-lg text-on-surface">
+                  {mode === 'current' ? 'Pauta domiciliaria activa' : mode === 'past' ? 'Pauta domiciliaria terminada' : 'Pauta domiciliaria'}
+                </h2>
                 {current && (
                   <span className="font-mono text-label-md font-normal text-on-surface-variant">
                     {formatShortDate(current.start_date)} – {formatShortDate(current.end_date, true)}
-                    {!isCurrent && <span className="ml-2 font-body text-label-md">(programada)</span>}
+                    {mode === 'future' && <span className="ml-2 font-body text-label-md">(programada)</span>}
                   </span>
                 )}
               </div>
+              {current && mode !== 'past' && patient.active && (
+                <PlanDates
+                  planId={current.id}
+                  start={current.start_date}
+                  end={current.end_date}
+                  started={mode === 'current'}
+                  earliestEnd={earliestEnd({ start: current.start_date }, lastCompletionOf(current.id), today)}
+                />
+              )}
               {current ? (
-                <PlanBuilder planId={current.id} items={items} exercises={exercises} todayStatus={isCurrent ? todayStatus : undefined} rates={isCurrent ? rates : undefined} />
+                <PlanBuilder
+                  planId={current.id}
+                  items={items}
+                  exercises={exercises}
+                  todayStatus={isCurrent ? todayStatus : undefined}
+                  rates={isCurrent ? rates : undefined}
+                  mode={patient.active ? mode : 'past'}
+                  previous={previous}
+                  ended={ended}
+                />
               ) : patient.active ? (
                 <Card className="flex flex-col gap-gutter-md">
                   <p className="text-body-md text-on-surface-variant">Este paciente aún no tiene una pauta vigente.</p>
-                  <NewPlanForm patientId={patient.id} defaultStart={today} defaultEnd={addDaysISO(today, 27)} />
+                  <NewPlanForm patientId={patient.id} defaultStart={nextStart} defaultEnd={addDaysISO(nextStart, 27)} />
                 </Card>
               ) : (
                 <p className="text-body-md text-on-surface-variant">Sin pauta vigente.</p>
               )}
             </section>
           </div>
+
+          <TreatmentHistory patientId={patient.id} phases={phases} weeks={weeks} selectedId={current?.id ?? null} />
+          {patient.active && plans.length > 0 && !nextPlan && (
+            <div className="flex flex-col gap-gutter-sm">
+              <span className="text-label-md text-on-surface-variant">
+                {todayPlan
+                  ? 'Programa la siguiente pauta para que empiece cuando termine la actual.'
+                  : 'No tiene una pauta vigente. Programa la siguiente; las anteriores quedan en la historia.'}
+              </span>
+              <NewPlanForm patientId={patient.id} defaultStart={nextStart} defaultEnd={addDaysISO(nextStart, 27)} />
+            </div>
+          )}
 
           {summary && (
             <>
