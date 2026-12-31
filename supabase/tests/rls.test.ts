@@ -761,3 +761,61 @@ describe('protocolos por fase (0012)', () => {
     }
   });
 });
+
+describe('cierre de ciclos (0013): registro de cambios, umbral y revisión con acción', () => {
+  let adb: PGlite;
+  const PL = '20000000-0000-0000-0000-0000000000a1';
+  const IT = '30000000-0000-0000-0000-0000000000a1';
+  beforeAll(async () => {
+    adb = await createDb();
+    await adb.exec(`
+      insert into auth.users(id) values ('${U.kineA}'),('${U.kineB}'),('${U.coord}'),('${U.jefe}');
+      insert into public.team_members(user_id, display_name, role) values
+        ('${U.kineA}','Kine A','kinesiologo'),('${U.kineB}','Kine B','kinesiologo'),
+        ('${U.coord}','Coord','coordinador'),('${U.jefe}','Jefe','jefatura');
+      insert into public.exercises(id, title, media_type, created_by) values ('${EX}','Sentadilla','video_link','${U.kineA}');
+      insert into public.patients(id, code, condition_label, owner_id) values ('${P.a}','TRX-0001','rodilla','${U.kineA}');
+    `);
+  });
+  afterAll(() => adb.close());
+
+  const log = (u: string) => asUser<{ action: string; detail: Record<string, unknown> }>(adb, u, 'select action, detail from audit_log order by at, action');
+
+  it('cambios de pauta quedan registrados con quién los hizo; un cambio de versión es una sola línea', async () => {
+    await asUser(adb, U.kineA, `insert into plans(id, patient_id, start_date, end_date) values ($1, $2, '2026-12-01', '2026-12-31')`, [PL, P.a]);
+    await asUser(adb, U.kineA, `insert into plan_items(id, plan_id, exercise_id, sets, reps, schedule) values ($1, $2, $3, 3, 10, '{"kind":"weekdays","days":[1]}')`, [IT, PL, EX]);
+    await asUser(adb, U.kineA, `update plan_items set position = 5 where id = $1`, [IT]); // solo orden: sin línea
+    await asUser(
+      adb,
+      U.kineA,
+      `insert into plan_items(plan_id, exercise_id, sets, reps, schedule, active_from, replaces_id) values ($1, $2, 3, 12, '{"kind":"weekdays","days":[1]}', '2026-12-10', $3)`,
+      [PL, EX, IT],
+    );
+    await asUser(adb, U.kineA, `update plan_items set active_until = '2026-12-09' where id = $1`, [IT]);
+    await asUser(adb, U.coord, `update patients set owner_id = $1 where id = $2`, [U.kineB, P.a]);
+    const rows = (await log(U.coord)).rows;
+    expect(rows.map((r) => r.action)).toEqual(['paciente_creado', 'pauta_creada', 'ejercicio_cambiado', 'reasignado']);
+    const changed = rows.find((r) => r.action === 'ejercicio_cambiado')!.detail;
+    expect(changed).toMatchObject({ ejercicio: 'Sentadilla', reps: 12, actor: 'Kine A', antes: { reps: 10 } });
+    expect(rows.find((r) => r.action === 'reasignado')!.detail).toMatchObject({ de: 'Kine A', a: 'Kine B', actor: 'Coord' });
+  });
+
+  it('lo leen quienes ven al paciente; jefatura no; nadie escribe a mano', async () => {
+    expect((await log(U.kineB)).rows.length).toBeGreaterThan(0); // ahora es su paciente
+    expect((await log(U.kineA)).rows).toEqual([]); // ya no lo ve
+    expect((await log(U.jefe)).rows).toEqual([]);
+    await expect(asUser(adb, U.coord, `insert into audit_log(action, entity) values ('x', 'y')`)).rejects.toThrow();
+    await expect(asUser(adb, U.coord, `delete from audit_log`)).rejects.toThrow();
+  });
+
+  it('umbral de dolor por paciente entre 3 y 10; revisión con acción válida y nota acotada', async () => {
+    await asUser(adb, U.kineB, `update patients set pain_alert_min = 5 where id = $1`, [P.a]);
+    await expect(asUser(adb, U.kineB, `update patients set pain_alert_min = 2 where id = $1`, [P.a])).rejects.toThrow();
+    await asUser(adb, U.kineB, `insert into alert_reviews(patient_id, alert_key, reviewed_by, action, note) values ($1, 'dolor:x', $2, 'contacto', 'Llamé')`, [P.a, U.kineB]);
+    await expect(
+      asUser(adb, U.kineB, `insert into alert_reviews(patient_id, alert_key, reviewed_by, action) values ($1, 'dolor:y', $2, 'otra')`, [P.a, U.kineB]),
+    ).rejects.toThrow();
+    const rows = (await log(U.kineB)).rows.map((r) => r.action);
+    expect(rows).toEqual(expect.arrayContaining(['umbral_dolor', 'alerta_revisada']));
+  });
+});

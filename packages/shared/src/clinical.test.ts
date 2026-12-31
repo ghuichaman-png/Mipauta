@@ -146,8 +146,9 @@ describe('patientAlerts: sin registro', () => {
       deviceLinkedAt: '2026-12-01T12:00:00Z',
       completions: [comp('a', '2026-12-11', { createdAt: '2026-12-11T12:00:00Z' })],
     });
-    expect(patientAlerts(input, new Date('2026-12-12T15:00:00Z'), '2026-12-12')).toEqual([]);
-    expect(patientAlerts(input, new Date('2026-12-13T15:00:00Z'), '2026-12-13')).toEqual([]);
+    const gaps = (now: string, today: string) => patientAlerts(input, new Date(now), today).filter((a) => a.kind === 'sin_registro');
+    expect(gaps('2026-12-12T15:00:00Z', '2026-12-12')).toEqual([]);
+    expect(gaps('2026-12-13T15:00:00Z', '2026-12-13')).toEqual([]);
   });
   it('menos de 48h desde la última actividad: sin alerta', () => {
     const input = base({ deviceLinkedAt: '2026-12-09T00:00:00Z' });
@@ -203,5 +204,41 @@ describe('varias pautas reunidas (historia)', () => {
   it('resumen: la adherencia de 14 días mira hasta hoy, no el final de una pauta ya terminada', () => {
     const input = base({ plan: { start: '2026-11-02', end: '2026-11-25', items: [OLD] }, currentPlan: null });
     expect(patientSummary(input, TODAY).adherence).toMatchObject({ scheduled: 0, rate: null });
+  });
+});
+
+describe('patientAlerts: adherencia baja y dolor en alza', () => {
+  // 2026-12-10 jueves; L-M-V. Últimos 7 días cerrados: 3 al 9 = vie 4, lun 7 y mié 9 (3 sesiones).
+  it('menos de la mitad en 7 días (≥ 3 sesiones): una alerta por semana', () => {
+    const input = base({ completions: [comp('a', '2026-12-09', { createdAt: '2026-12-09T14:00:00Z' })] });
+    const a = patientAlerts(input, NOW, TODAY).filter((x) => x.kind === 'adherencia_baja');
+    expect(a).toEqual([
+      { kind: 'adherencia_baja', key: 'adherencia_baja:p1:2026-12-07', patientId: 'p1', done: 1, scheduled: 3, since: '2026-12-03' },
+    ]);
+  });
+  it('la mitad o más, o vinculado hace poco: sin alerta', () => {
+    const half = base({ completions: ['2026-12-04', '2026-12-07'].map((d, i) => comp(`h${i}`, d, { createdAt: `2026-12-09T10:00:00Z` })) });
+    expect(patientAlerts(half, NOW, TODAY).some((x) => x.kind === 'adherencia_baja')).toBe(false);
+    const recent = base({ deviceLinkedAt: '2026-12-08T10:00:00Z', completions: [comp('r', '2026-12-09')] });
+    expect(patientAlerts(recent, NOW, TODAY).some((x) => x.kind === 'adherencia_baja')).toBe(false);
+  });
+  it('dolor que sube 3 días seguidos con registro, bajo el umbral', () => {
+    const rising = base({
+      completions: [comp('p1', '2026-12-05', { pain: 2 }), comp('p2', '2026-12-08', { pain: 3 }), comp('p3', '2026-12-09', { pain: 5 })],
+    });
+    expect(patientAlerts(rising, NOW, TODAY).filter((x) => x.kind === 'dolor_alza')).toEqual([
+      { kind: 'dolor_alza', key: 'dolor_alza:p3', patientId: 'p1', completionId: 'p3', date: '2026-12-09', values: [2, 3, 5] },
+    ]);
+    const flat = base({ completions: [comp('f1', '2026-12-05', { pain: 3 }), comp('f2', '2026-12-08', { pain: 3 }), comp('f3', '2026-12-09', { pain: 5 })] });
+    expect(patientAlerts(flat, NOW, TODAY).some((x) => x.kind === 'dolor_alza')).toBe(false);
+  });
+  it('umbral por paciente: con 5, un EVA 5 ya es alerta de dolor (y no "en alza")', () => {
+    const input = base({
+      painAlertMin: 5,
+      completions: [comp('p1', '2026-12-05', { pain: 2 }), comp('p2', '2026-12-08', { pain: 3 }), comp('p3', '2026-12-09', { pain: 5 })],
+    });
+    const kinds = patientAlerts(input, NOW, TODAY).map((x) => x.kind);
+    expect(kinds).toContain('dolor');
+    expect(kinds).not.toContain('dolor_alza');
   });
 });
