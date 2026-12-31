@@ -64,6 +64,10 @@ export function buildHomeSummary(inputs: PatientClinicalInput[], open: ClinicalA
       rows.push({ ...base, rank: 0, reason: { tone: 'error', label: `EVA ${Math.max(...pains)}` } });
     } else if (gap && gap.kind === 'sin_registro') {
       rows.push({ ...base, rank: 1, reason: { tone: 'warning', label: formatHoursWithout(gap.hoursWithout) } });
+    } else if (mine.some((a) => a.kind === 'dolor_alza')) {
+      rows.push({ ...base, rank: 1, reason: { tone: 'warning', label: 'Dolor en alza' } });
+    } else if (mine.some((a) => a.kind === 'adherencia_baja')) {
+      rows.push({ ...base, rank: 2, reason: { tone: 'warning', label: 'Adherencia baja · 7 días' } });
     } else if (ratePct !== null && ratePct < LOW_ADHERENCE_PCT) {
       rows.push({ ...base, rank: 2, reason: { tone: 'neutral', label: 'Adherencia baja' } });
     }

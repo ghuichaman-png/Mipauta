@@ -1,18 +1,22 @@
 import { patientAlerts, type ClinicalAlert, type PatientClinicalInput } from '@app/shared';
 
-export type AlertFilter = 'todas' | 'dolor' | 'sin_registro';
+export type AlertFilter = 'todas' | 'dolor' | 'dolor_alza' | 'sin_registro' | 'adherencia_baja';
+const FILTERS: AlertFilter[] = ['dolor', 'dolor_alza', 'sin_registro', 'adherencia_baja'];
 
 export function parseAlertFilter(v: string | undefined): AlertFilter {
-  return v === 'dolor' || v === 'sin_registro' ? v : 'todas';
+  return FILTERS.find((f) => f === v) ?? 'todas';
 }
 
 function sortDate(a: ClinicalAlert): string {
-  return a.kind === 'dolor' ? a.date : a.lastActivity.slice(0, 10);
+  if (a.kind === 'dolor' || a.kind === 'dolor_alza') return a.date;
+  if (a.kind === 'sin_registro') return a.lastActivity.slice(0, 10);
+  return a.since;
 }
 
-/** Dolor agudo primero; luego por fecha descendente. */
+/** Dolor agudo primero, luego dolor, dolor en alza, sin registro y adherencia baja; dentro de cada uno, lo más reciente. */
 export function sortAlerts(alerts: ClinicalAlert[]): ClinicalAlert[] {
-  const rank = (a: ClinicalAlert) => (a.kind === 'dolor' && a.severity === 'aguda' ? 0 : 1);
+  const rank = (a: ClinicalAlert) =>
+    a.kind === 'dolor' ? (a.severity === 'aguda' ? 0 : 1) : a.kind === 'dolor_alza' ? 2 : a.kind === 'sin_registro' ? 3 : 4;
   return [...alerts].sort((a, b) => rank(a) - rank(b) || (sortDate(a) < sortDate(b) ? 1 : sortDate(a) > sortDate(b) ? -1 : 0));
 }
 
@@ -24,7 +28,9 @@ export function countAlerts(alerts: ClinicalAlert[]): Record<AlertFilter, number
   return {
     todas: alerts.length,
     dolor: alerts.filter((a) => a.kind === 'dolor').length,
+    dolor_alza: alerts.filter((a) => a.kind === 'dolor_alza').length,
     sin_registro: alerts.filter((a) => a.kind === 'sin_registro').length,
+    adherencia_baja: alerts.filter((a) => a.kind === 'adherencia_baja').length,
   };
 }
 

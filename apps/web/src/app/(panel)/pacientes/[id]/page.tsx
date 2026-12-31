@@ -5,6 +5,8 @@ import { PatientHeading } from '@/components/names/PatientHeading';
 import { Badge, Card } from '@/components/ui';
 import { getCurrentMember } from '@/lib/currentMember';
 import { AdherenceBadge } from '@/components/clinical/AdherenceBadge';
+import { CameraSummary } from '@/components/clinical/CameraSummary';
+import { ChangeLog, type ChangeLogRow } from '@/components/clinical/ChangeLog';
 import { DailyBars } from '@/components/clinical/DailyBars';
 import { MetricCard } from '@/components/clinical/MetricCard';
 import { PainChart } from '@/components/clinical/PainChart';
@@ -14,12 +16,14 @@ import { WeeklyCompliance, type DayState } from '@/components/clinical/WeeklyCom
 import { dayProgress, itemRates, loadClinicalData } from '@/lib/clinicalData';
 import { addDaysISO, formatDateTime, formatShortDate, mondayOf, todayISO } from '@/lib/dates';
 import { earliestEnd, earliestNextStart } from '@/lib/planChanges';
+import { summarizeCamera } from '@/lib/cameraSummary';
 import { phaseSummaries, treatmentWeeks } from '@/lib/treatmentHistory';
 import type { PatientRow, PlanItemRow, PlanRow } from '@/lib/db';
 import { createClient } from '@/lib/supabase/server';
 import { LinkDevice } from '../LinkDevice';
 import { NewPlanForm } from '../NewPlanForm';
 import { NextPhaseForm, type PhaseItem, type ProtocolOption } from '../NextPhaseForm';
+import { PainThreshold } from '../PainThreshold';
 import { PatientActions } from '../PatientActions';
 import { PlanDates } from '../PlanDates';
 import { PlanBuilder, type ExerciseOption } from '../PlanBuilder';
@@ -113,15 +117,38 @@ export default async function PacienteFichaPage({
   if (clinical?.plan) {
     for (const i of itemsForDate(clinical.plan.items, today)) todayStatus[i.id] = doneToday.has(i.id) ? 'hecho' : 'pendiente';
   }
+  // Semana en curso con todas las pautas: si cambió de pauta a mitad de semana, los días anteriores salen con lo que hizo.
   const weekDays: { date: string; state: DayState }[] =
     clinical?.plan && todayPlan
       ? weekStatus(clinical.plan.items, clinical.completions, mondayOf(today), today).map((d) => {
-          if (d.date < todayPlan.start_date || d.date > todayPlan.end_date) return { date: d.date, state: 'descanso' as const };
           if (d.state === 'pendiente') return { date: d.date, state: d.date === today ? ('hoy' as const) : ('programado' as const) };
           if (d.state === 'hecho' || d.state === 'parcial' || d.state === 'omitido' || d.state === 'descanso') return { date: d.date, state: d.state };
           return { date: d.date, state: 'programado' as const };
         })
       : [];
+  // Lo que midió la cámara (solo registros con mediciones) y el registro de cambios de la ficha.
+  const itemIds = allItems.map((i) => i.id);
+  const [{ data: camRows }, { data: logRows }] = await Promise.all([
+    itemIds.length
+      ? supabase
+          .from('completions')
+          .select('plan_item_id, session_date, camera_metrics')
+          .in('plan_item_id', itemIds)
+          .not('camera_metrics', 'is', null)
+          .order('session_date', { ascending: false })
+          .limit(200)
+      : Promise.resolve({ data: [] as { plan_item_id: string; session_date: string; camera_metrics: unknown }[] }),
+    supabase.from('audit_log').select('id, at, action, detail').eq('patient_id', patient.id).order('at', { ascending: false }).limit(51),
+  ]);
+  const camera = summarizeCamera(
+    (camRows ?? []).map((r) => ({
+      date: r.session_date as string,
+      exercise: itemTitle.get(r.plan_item_id as string) ?? 'Ejercicio',
+      metrics: r.camera_metrics,
+    })),
+  );
+  const changeLog = ((logRows ?? []) as ChangeLogRow[]).slice(0, 50);
+  const moreChanges = (logRows ?? []).length > 50;
   const recent = [...(clinical?.completions ?? [])]
     .sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1))
     .slice(0, 10)
@@ -368,6 +395,25 @@ export default async function PacienteFichaPage({
                 <RecentSensations rows={recent} />
               </section>
             </>
+          )}
+
+          {camera.length > 0 && (
+            <section aria-label="Técnica medida con la cámara" className="flex flex-col gap-gutter-md">
+              <h2 className="text-title-lg text-on-surface">Técnica medida con la cámara</h2>
+              <CameraSummary exercises={camera} />
+            </section>
+          )}
+
+          <section aria-label="Alerta de dolor" className="flex flex-col gap-gutter-sm">
+            <h2 className="text-title-lg text-on-surface">Alerta de dolor</h2>
+            <PainThreshold patientId={patient.id} value={patient.pain_alert_min ?? null} disabled={!patient.active || member?.role === 'jefatura'} />
+          </section>
+
+          {member?.role !== 'jefatura' && (
+            <section aria-label="Registro de cambios" className="flex flex-col gap-gutter-md">
+              <h2 className="text-title-lg text-on-surface">Registro de cambios</h2>
+              <ChangeLog rows={changeLog} more={moreChanges} />
+            </section>
           )}
         </div>
       </div>

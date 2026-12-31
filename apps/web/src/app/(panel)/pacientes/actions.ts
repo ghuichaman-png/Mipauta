@@ -74,6 +74,22 @@ export async function setPatientActive(patientId: string, active: boolean): Prom
   return { ok: true };
 }
 
+/** Desde qué EVA salta la alerta de dolor de este paciente (3 a 10). null vuelve al valor del servicio (6). */
+export async function setPainThreshold(patientId: string, value: number | null): Promise<ActionResult> {
+  if (!UUID.test(patientId)) return INVALID;
+  if (value !== null && (!Number.isInteger(value) || value < 3 || value > 10)) {
+    return { ok: false, errors: { _form: 'Elige un valor entre 3 y 10.' } };
+  }
+  const { supabase, user } = await sessionUser();
+  if (!user) return NO_SESSION;
+  const { data, error } = await supabase.from('patients').update({ pain_alert_min: value }).eq('id', patientId).select('id');
+  if (error) return FAILED;
+  if (!data || data.length === 0) return DENIED;
+  revalidatePath(`/pacientes/${patientId}`);
+  revalidatePath('/alertas');
+  return { ok: true };
+}
+
 // ---------- Pautas ----------
 
 export async function createPlan(patientId: string, formData: FormData): Promise<ActionResult<{ id: string }>> {

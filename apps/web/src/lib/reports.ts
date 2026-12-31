@@ -8,6 +8,8 @@ export interface ReportInput {
   zone: string | null;
   /** Protocolo de la pauta más reciente del período; null si salió de una pauta sin protocolo. */
   protocol?: string | null;
+  /** Protocolo de la pauta de cada ítem (null = sin protocolo), para repartir las sesiones en "Por protocolo". */
+  protocolByItem?: Map<string, string | null>;
   input: PatientClinicalInput;
 }
 
@@ -94,6 +96,49 @@ function aggregate(name: string, list: Stats[]): ReportGroup {
     painAvg: painN === 0 ? null : round1(painSum / painN),
     openAlerts: list.reduce((s, x) => s + x.alerts, 0),
   };
+}
+
+/**
+ * Por protocolo: cada sesión programada, hecha o con dolor cuenta para el protocolo de la pauta de su ítem.
+ * Un paciente que pasó de un protocolo a otro aparece en los dos. Alertas y pacientes sin sesiones van al de la fila.
+ */
+function groupByProtocol(stats: Stats[], start: string, today: string, rowProtocol: (s: Stats) => string): ReportGroup[] {
+  const parts = new Map<string, Stats[]>();
+  const push = (k: string, st: Stats) => parts.set(k, [...(parts.get(k) ?? []), st]);
+  for (const s of stats) {
+    const plan = s.p.input.plan;
+    const map = s.p.protocolByItem;
+    if (!plan || !map) {
+      push(rowProtocol(s), s);
+      continue;
+    }
+    const names = new Set(plan.items.map((it) => map.get(it.id) ?? NO_PROTOCOL));
+    const from = plan.start > start ? plan.start : start;
+    const to = plan.end < today ? plan.end : today;
+    const row = rowProtocol(s);
+    let placed = false;
+    let rowPlaced = false;
+    for (const name of names) {
+      const items = plan.items.filter((it) => (map.get(it.id) ?? NO_PROTOCOL) === name);
+      const ids = new Set(items.map((it) => it.id));
+      const a = from <= to ? adherence(items, s.p.input.completions, from, to) : { done: 0, scheduled: 0 };
+      let painSum = 0;
+      let painN = 0;
+      for (const c of s.p.input.completions) {
+        if (!ids.has(c.planItemId) || c.pain === null || c.pain === undefined || c.date < start || c.date > today) continue;
+        painSum += c.pain;
+        painN += 1;
+      }
+      const alerts = name === row ? s.alerts : 0;
+      if (a.scheduled === 0 && painN === 0 && !alerts) continue;
+      push(name, { p: s.p, done: a.done, scheduled: a.scheduled, painSum, painN, alerts });
+      placed = true;
+      if (name === row) rowPlaced = true;
+    }
+    // Que cada paciente cuente en algún grupo, y sus alertas en el protocolo de su fila.
+    if (!rowPlaced && (!placed || s.alerts > 0)) push(row, { p: s.p, done: 0, scheduled: 0, painSum: 0, painN: 0, alerts: s.alerts });
+  }
+  return [...parts.entries()].map(([k, v]) => aggregate(k, v)).sort((a, b) => a.name.localeCompare(b.name, 'es'));
 }
 
 function groupBy(stats: Stats[], keyOf: (s: Stats) => string): ReportGroup[] {
@@ -183,7 +228,7 @@ export function buildReport(
     weekly,
     byOwner: groupBy(stats, ownerName),
     byZone: groupBy(stats, zoneName),
-    byProtocol: groupBy(stats, protocolName),
+    byProtocol: groupByProtocol(stats, start, today, protocolName),
     rows: stats
       .map((s) => ({
         code: s.p.code,

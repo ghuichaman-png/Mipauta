@@ -45,10 +45,11 @@ describe('filterAlerts / countAlerts / parseAlertFilter', () => {
     expect(filterAlerts(list, 'sin_registro')).toHaveLength(1);
   });
   it('cuenta', () => {
-    expect(countAlerts(list)).toEqual({ todas: 3, dolor: 2, sin_registro: 1 });
+    expect(countAlerts(list)).toEqual({ todas: 3, dolor: 2, dolor_alza: 0, sin_registro: 1, adherencia_baja: 0 });
   });
   it('parsea el query param con fallback a todas', () => {
     expect(parseAlertFilter('dolor')).toBe('dolor');
+    expect(parseAlertFilter('adherencia_baja')).toBe('adherencia_baja');
     expect(parseAlertFilter('sin_registro')).toBe('sin_registro');
     expect(parseAlertFilter('x')).toBe('todas');
     expect(parseAlertFilter(undefined)).toBe('todas');

@@ -160,4 +160,38 @@ describe('reportes por protocolo', () => {
     ]);
     expect(r.rows.find((x) => x.code === 'TRX-0001')!.protocol).toBe('Rodilla post LCA');
   });
+
+  it('cada sesión cuenta para el protocolo de su pauta: quien cambió de fase aparece en ambos', () => {
+    const switched: ReportInput = {
+      code: 'TRX-0005',
+      ownerId: 'o1',
+      zone: 'Rodilla',
+      protocol: 'LCA fase 2',
+      protocolByItem: new Map([
+        ['a', 'LCA fase 1'],
+        ['b', 'LCA fase 2'],
+      ]),
+      input: {
+        patientId: 'p5',
+        active: true,
+        deviceLinkedAt: '2026-12-01T12:00:00Z',
+        plan: {
+          start: '2026-12-01',
+          end: '2026-12-31',
+          items: [
+            { id: 'a', schedule: daily, active_until: '2026-12-05' },
+            { id: 'b', schedule: daily, active_from: '2026-12-06' },
+          ],
+        },
+        completions: [c('x1', 'a', '2026-12-01', 5), c('x2', 'a', '2026-12-02'), c('x3', 'b', '2026-12-07', 2)],
+      },
+    };
+    const r = buildReport([switched], owners, TODAY, 4, { now: NOW, reviewed: new Set() });
+    expect(r.byProtocol.map((g) => [g.name, g.patients, g.done, g.scheduled, g.painAvg])).toEqual([
+      ['LCA fase 1', 1, 2, 5, 5],
+      ['LCA fase 2', 1, 1, 5, 2],
+    ]);
+    // La fila y los totales no cambian: 3 de 10.
+    expect(r.rows[0]).toMatchObject({ protocol: 'LCA fase 2', done: 3, scheduled: 10 });
+  });
 });

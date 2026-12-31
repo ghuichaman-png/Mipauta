@@ -17,7 +17,7 @@ import { addDaysISO } from './dates';
 export const HISTORY_DAYS = 28;
 
 export interface ClinicalRows {
-  patients: { id: string; active: boolean }[];
+  patients: { id: string; active: boolean; pain_alert_min?: number | null }[];
   plans: { id: string; patient_id: string; start_date: string; end_date: string }[];
   items: { id: string; plan_id: string; schedule: Schedule; active_from?: string | null; active_until?: string | null }[];
   completions: {
@@ -90,6 +90,7 @@ export function buildClinicalInputs(rows: ClinicalRows, today: string, historyDa
       patientId: patient.id,
       active: patient.active,
       deviceLinkedAt: linkedAt.get(patient.id) ?? null,
+      painAlertMin: patient.pain_alert_min ?? null,
       plan: first && last ? { start: first > historyStart ? first : historyStart, end: last, items } : null,
       currentPlan: current ? { start: current.start_date, end: current.end_date } : null,
       completions,
@@ -171,6 +172,8 @@ export function listStatus(input: PatientClinicalInput, reviewed: Set<string>, t
   if (gap && gap.kind === 'sin_registro') {
     return { ...base, badge: { tone: 'warning', label: formatHoursWithout(gap.hoursWithout) } };
   }
+  if (open.some((a) => a.kind === 'dolor_alza')) return { ...base, badge: { tone: 'warning', label: 'Dolor en alza' } };
+  if (open.some((a) => a.kind === 'adherencia_baja')) return { ...base, badge: { tone: 'warning', label: 'Adherencia baja' } };
   if (!summary.linked) return { ...base, badge: { tone: 'neutral', label: 'Sin vincular' } };
   return { ...base, badge: { tone: 'success', label: 'Al día' } };
 }
@@ -185,7 +188,7 @@ export interface ClinicalData {
 /** Una consulta por tabla (con `in(...)`), sin N+1. RLS decide qué ve cada rol. */
 export async function loadClinicalData(
   supabase: SupabaseClient,
-  patients: { id: string; active: boolean }[],
+  patients: { id: string; active: boolean; pain_alert_min?: number | null }[],
   today: string,
   opts: {
     withReviews?: boolean;

@@ -3,12 +3,20 @@
 import Link from 'next/link';
 import { useState, useTransition } from 'react';
 import { PatientName } from '@/components/names/PatientName';
-import { Badge, Button, buttonClasses, Card, type BadgeTone } from '@/components/ui';
-import { markAlertReviewed } from './actions';
+import { Badge, Button, buttonClasses, Card, Chip, Textarea, type BadgeTone } from '@/components/ui';
+import { markAlertReviewed, type ReviewAction } from './actions';
+
+const ACTIONS: { value: ReviewAction; label: string }[] = [
+  { value: 'contacto', label: 'Lo contacté' },
+  { value: 'ajuste_pauta', label: 'Ajusté la pauta' },
+  { value: 'control', label: 'Lo veo en el próximo control' },
+  { value: 'sin_accion', label: 'No requiere acción' },
+];
+const ACTION_LABEL = new Map(ACTIONS.map((a) => [a.value as string, a.label]));
 
 export interface AlertCardData {
   key: string;
-  kind: 'dolor' | 'sin_registro';
+  kind: 'dolor' | 'dolor_alza' | 'sin_registro' | 'adherencia_baja';
   patientId: string;
   code: string;
   condition: string;
@@ -19,16 +27,25 @@ export interface AlertCardData {
   sensations: string[];
   note: string | null;
   reviewed: boolean;
+  /** Qué se hizo, si ya se revisó. */
+  review?: { action: string | null; note: string | null } | null;
 }
 
 export function AlertCard({ alert }: { alert: AlertCardData }) {
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
+  const [open, setOpen] = useState(false);
+  const [action, setAction] = useState<ReviewAction | null>(null);
+  const [note, setNote] = useState('');
 
   function review() {
+    if (!action) {
+      setError('Elige qué hiciste.');
+      return;
+    }
     setError(null);
     startTransition(async () => {
-      const r = await markAlertReviewed(alert.patientId, alert.key);
+      const r = await markAlertReviewed(alert.patientId, alert.key, action, note.trim() || null);
       if (!r.ok) setError(r.error);
     });
   }
@@ -60,24 +77,64 @@ export function AlertCard({ alert }: { alert: AlertCardData }) {
         <Link href={`/pacientes/${alert.patientId}`} className={buttonClasses('secondary', true)}>
           Abrir ficha
         </Link>
-        {alert.kind === 'dolor' && (
+        {(alert.kind === 'dolor' || alert.kind === 'dolor_alza') && (
           <Link href={`/pacientes/${alert.patientId}#pauta`} className={buttonClasses('ghost', true)}>
             Ajustar carga
           </Link>
         )}
         {alert.reviewed ? (
-          <Badge tone="neutral">Revisada</Badge>
+          <Badge tone="neutral">
+            {alert.review?.action ? `Revisada · ${ACTION_LABEL.get(alert.review.action) ?? 'Revisada'}` : 'Revisada'}
+          </Badge>
         ) : (
-          <Button small variant="ghost" icon="done_all" disabled={pending} onClick={review}>
-            {pending ? 'Guardando…' : 'Marcar revisada'}
-          </Button>
+          !open && (
+            <Button small variant="ghost" icon="done_all" onClick={() => setOpen(true)}>
+              Marcar revisada
+            </Button>
+          )
         )}
-        {error && (
+        {error && !open && (
           <span role="alert" className="text-label-sm text-error-ink">
             {error}
           </span>
         )}
       </div>
+
+      {alert.reviewed && alert.review?.note && <p className="text-body-md italic text-on-surface-variant">Nota: {alert.review.note}</p>}
+
+      {!alert.reviewed && open && (
+        <div className="flex flex-col gap-gutter-sm rounded-btn-sm bg-surface-container-low p-gutter-md">
+          <span className="text-label-lg text-on-surface">¿Qué hiciste?</span>
+          <div className="flex flex-wrap gap-gutter-sm">
+            {ACTIONS.map((a) => (
+              <Chip key={a.value} selected={action === a.value} onClick={() => setAction(a.value)}>
+                {a.label}
+              </Chip>
+            ))}
+          </div>
+          <Textarea
+            label="Nota (opcional)"
+            rows={2}
+            maxLength={280}
+            value={note}
+            onChange={(e) => setNote(e.target.value)}
+            hint="Queda en la ficha. No escribas nombres ni datos personales."
+          />
+          {error && (
+            <span role="alert" className="text-label-sm text-error-ink">
+              {error}
+            </span>
+          )}
+          <div className="flex gap-gutter-sm">
+            <Button small disabled={pending} onClick={review}>
+              {pending ? 'Guardando…' : 'Guardar revisión'}
+            </Button>
+            <Button small variant="ghost" onClick={() => setOpen(false)}>
+              Cancelar
+            </Button>
+          </div>
+        </div>
+      )}
     </Card>
   );
 }

@@ -34,6 +34,8 @@ export interface PatientRow {
   owner_id: string;
   active: boolean;
   created_at: string;
+  /** Desde qué EVA salta la alerta de dolor; null = 6. */
+  pain_alert_min?: number | null;
 }
 
 export interface PlanRow {

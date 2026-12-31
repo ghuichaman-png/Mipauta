@@ -32,11 +32,17 @@ export default async function AlertasPage({ searchParams }: { searchParams: Prom
     for (const i of items ?? []) titleByItem.set(i.id as string, exTitle.get(i.exercise_id as string) ?? 'Ejercicio');
   }
   const completionById = new Map(data.inputs.flatMap((i) => i.completions.map((c) => [c.id, c] as const)));
+  // Qué se hizo con cada alerta revisada.
+  const reviewByKey = new Map<string, { action: string | null; note: string | null }>();
+  if (showReviewed && visible.length) {
+    const { data: rows } = await supabase.from('alert_reviews').select('alert_key, action, note').in('alert_key', visible.map((a) => a.key));
+    for (const r of rows ?? []) reviewByKey.set(r.alert_key as string, { action: (r.action as string | null) ?? null, note: (r.note as string | null) ?? null });
+  }
 
   const cards: AlertCardData[] = visible.flatMap((a) => {
     const p = data.patients.get(a.patientId);
     if (!p) return [];
-    return [toCard(a, p, data.treatmentStart.get(a.patientId) ?? null, completionById, titleByItem, today, showReviewed)];
+    return [{ ...toCard(a, p, data.treatmentStart.get(a.patientId) ?? null, completionById, titleByItem, today, showReviewed), review: reviewByKey.get(a.key) ?? null }];
   });
 
   const href = (t: AlertFilter, rev = showReviewed) => {
@@ -48,14 +54,16 @@ export default async function AlertasPage({ searchParams }: { searchParams: Prom
   };
   const chips: { f: AlertFilter; label: string }[] = [
     { f: 'todas', label: 'Todas' },
-    { f: 'dolor', label: 'Dolor EVA ≥ 6' },
+    { f: 'dolor', label: 'Dolor alto' },
+    { f: 'dolor_alza', label: 'Dolor en alza' },
     { f: 'sin_registro', label: 'Sin registro > 48h' },
+    { f: 'adherencia_baja', label: 'Adherencia baja' },
   ];
 
   return (
     <section className="flex max-w-4xl flex-col gap-gutter-lg">
       <header className="flex flex-col gap-gutter-xs">
-        <h1 className="font-headline text-headline-lg max-sm:text-[40px] text-on-surface">Bandeja de alertas EVA y adherencia</h1>
+        <h1 className="font-headline text-headline-lg max-sm:text-[40px] text-on-surface">Bandeja de alertas</h1>
         <p className="text-body-md text-on-surface-variant">
           {showReviewed ? 'Alertas ya revisadas.' : 'Pacientes que necesitan tu atención. Marca cada alerta cuando la hayas revisado.'}
         </p>
@@ -98,7 +106,7 @@ function toCard(
   titles: Map<string, string>,
   today: string,
   reviewed: boolean,
-): AlertCardData {
+): Omit<AlertCardData, 'review'> {
   const week = start ? treatmentWeek(start, today) : null;
   const base = { key: a.key, patientId: p.id, code: p.code, condition: p.condition_label, week, reviewed };
   if (a.kind === 'dolor') {
@@ -111,6 +119,28 @@ function toCard(
       exercise: titles.get(a.planItemId) ?? null,
       sensations: a.sensations.map((s) => SENSATION_LABELS.get(s) ?? s),
       note: a.note,
+    };
+  }
+  if (a.kind === 'dolor_alza') {
+    return {
+      ...base,
+      kind: 'dolor_alza',
+      when: formatShortDate(a.date),
+      badge: { tone: 'warning', label: `EVA ${a.values.join(' → ')}` },
+      exercise: null,
+      sensations: [],
+      note: null,
+    };
+  }
+  if (a.kind === 'adherencia_baja') {
+    return {
+      ...base,
+      kind: 'adherencia_baja',
+      when: `desde ${formatShortDate(a.since)}`,
+      badge: { tone: 'warning', label: `${a.done} de ${a.scheduled} sesiones · 7 días` },
+      exercise: null,
+      sensations: [],
+      note: null,
     };
   }
   return {
