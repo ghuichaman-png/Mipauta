@@ -9,21 +9,29 @@ import { visibleItems } from '../../src/lib/vigencia';
 import { FinishSheet, type Feedback, type FinishStep } from '../../src/components/FinishSheet';
 import { HoldTimer } from '../../src/components/HoldTimer';
 import { MediaPlayer } from '../../src/components/MediaPlayer';
+import { Notice } from '../../src/components/Notice';
 import { PatientGate } from '../../src/components/PatientGate';
 import { SeriesCounter } from '../../src/components/SeriesCounter';
 import { Button, Screen, Text } from '../../src/components/ui';
 import { missingSeries } from '../../src/lib/cierre';
 import { usePatient } from '../../src/lib/patientData';
 import type { Snapshot } from '../../src/lib/queries';
+import { nextInSession } from '../../src/lib/sesion';
 import { figureKey, takeGuidedSeries } from '../../src/lib/tecnica';
 import { fonts, radius, spacing, TOUCH, useTheme } from '../../src/theme';
 
 export default function Detalle() {
-  const { itemId } = useLocalSearchParams<{ itemId: string }>();
-  return <PatientGate>{(snap) => <DetalleContent snap={snap} itemId={String(itemId)} />}</PatientGate>;
+  // sesion=1: parte de la sesión guiada de Hoy. aviso=1: llegó desde el ejercicio anterior de la sesión.
+  const { itemId, sesion, aviso } = useLocalSearchParams<{ itemId: string; sesion?: string; aviso?: string }>();
+  // La key deja contador y hoja en cero al pasar de un ejercicio a otro.
+  return (
+    <PatientGate>
+      {(snap) => <DetalleContent key={String(itemId)} snap={snap} itemId={String(itemId)} session={sesion === '1'} announce={aviso === '1'} />}
+    </PatientGate>
+  );
 }
 
-function DetalleContent({ snap, itemId }: { snap: Snapshot; itemId: string }) {
+function DetalleContent({ snap, itemId, session, announce }: { snap: Snapshot; itemId: string; session: boolean; announce: boolean }) {
   const router = useRouter();
   const { c } = useTheme();
   const { save } = usePatient();
@@ -88,11 +96,19 @@ function DetalleContent({ snap, itemId }: { snap: Snapshot; itemId: string }) {
     }
   }
 
+  // Cerrado el ejercicio: en sesión pasa al siguiente pendiente; suelto, o si no queda ninguno, vuelve a Hoy.
+  const leave = () => {
+    setStep(null);
+    const next = session ? nextInSession(today, snap.completions, snap.today, item.id) : null;
+    if (next) router.replace({ pathname: '/ejercicio/[itemId]', params: { itemId: next.id, sesion: '1', aviso: '1' } });
+    else router.back();
+  };
+
   // Queda hecho antes de preguntar: si cierra la app sin responder, el ejercicio ya cuenta.
   const finish = () => (recorded ? setStep('cierre') : void record('hecho', initial, () => setStep('cierre')));
   const open = (s: FinishStep) => { setError(null); setStep(s); };
   const onEnd = () => { setError(null); if (!answered && missing) open('faltan'); else finish(); };
-  const close = () => { if (step === 'cierre') { setStep(null); router.back(); } else { setError(null); setStep(null); } };
+  const close = () => { if (step === 'cierre') leave(); else { setError(null); setStep(null); } };
 
   const dose = doseParts(item);
   const serieLabel = item.sets ? `Serie ${Math.min(done + 1, item.sets)} de ${item.sets}` : undefined;
@@ -105,14 +121,16 @@ function DetalleContent({ snap, itemId }: { snap: Snapshot; itemId: string }) {
       <StatusBar style="dark" />
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         <View style={styles.nav}>
-          <Pressable accessibilityRole="button" accessibilityLabel="Volver a Hoy" onPress={() => router.back()} style={styles.back}>
+          <Pressable accessibilityRole="button" accessibilityLabel={session ? 'Salir de la sesión y volver a Hoy' : 'Volver a Hoy'} onPress={() => router.back()} style={styles.back}>
             <MaterialIcons name="arrow-back" size={22} color={ink} />
-            <Text variant="labelLg" color={ink}>Volver</Text>
+            <Text variant="labelLg" color={ink}>{session ? 'Salir de la sesión' : 'Volver'}</Text>
           </Pressable>
           <View style={[styles.pill, { backgroundColor: c.ink }]}>
             <Text variant="labelSm" color={c.onInk}>{`Ejercicio ${index} de ${list.length}`}</Text>
           </View>
         </View>
+
+        {announce ? <Notice text={`Siguiente: ${item.exercise.title}`} /> : null}
 
         {figure ? (
           <View style={[styles.tabs, { backgroundColor: c.ink }]}>
@@ -136,6 +154,7 @@ function DetalleContent({ snap, itemId }: { snap: Snapshot; itemId: string }) {
             {[`${snap.conditionLabel} · Sem. ${week}`, formatDays(item.schedule.days)].join(' · ')}
           </Text>
           <Text variant="displayMd" color={ink}>{item.exercise.title}</Text>
+          {item.exercise.execution_hint ? <Text variant="bodyMd" color={ink}>{item.exercise.execution_hint}</Text> : null}
         </View>
 
         <View style={styles.dose}>
@@ -197,8 +216,8 @@ function DetalleContent({ snap, itemId }: { snap: Snapshot; itemId: string }) {
         saving={saving}
         error={error}
         onFinish={finish}
-        onSave={(v) => void record('hecho', v, () => { setStep(null); router.back(); })}
-        onSkip={(v) => void record('no_pude', v, () => { setStep(null); router.back(); })}
+        onSave={(v) => void record('hecho', v, leave)}
+        onSkip={(v) => void record('no_pude', v, leave)}
         onClose={close}
       />
     </Screen>

@@ -3,7 +3,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import type { CompletionRow, ItemRow } from '../lib/queries';
 import { fonts, spacing, useTheme } from '../theme';
 import { MediaThumb, type ThumbTone } from './MediaThumb';
-import { Button, Text } from './ui';
+import { Text } from './ui';
 
 export type CardState = 'hecho' | 'no_pude' | 'siguiente' | 'pendiente';
 
@@ -18,7 +18,7 @@ function summary(c: CompletionRow): string {
 
 /**
  * Franja de ejercicio de "Sesión de hoy", a todo el ancho: hecho (apagada, dosis en verde, sello),
- * ahora (señal, más alta, con el botón para empezar) y pendiente. El registro se hace al terminar, dentro del ejercicio. El medio va a la derecha, fundido con la franja.
+ * ahora (señal, más alta) y pendiente. Tocarla abre ese ejercicio suelto; la sesión guiada parte del botón de Hoy. El registro se hace al terminar, dentro del ejercicio. El medio va a la derecha, fundido con la franja.
  */
 export function ExerciseCard({
   item,
@@ -51,51 +51,40 @@ export function ExerciseCard({
   ].join(', ');
 
   return (
-    <View>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={a11y}
-        onPress={onOpen}
-        style={[
-          styles.strip,
-          { height, backgroundColor: bg, borderBottomColor: c.bg },
-          kind === 'todo' && !isDark && { borderTopWidth: 2, borderTopColor: c.surface2 },
-        ]}
-      >
-        <MediaThumb
-          exercise={item.exercise}
-          height={height}
-          tone={kind}
-          fadeInto={bg}
-          style={[styles.thumb, { width: thumbW }]}
-        />
-        <View style={[styles.text, { marginRight: Math.round(thumbW * 0.55) }]}>
-          <Text variant={kind === 'now' ? 'displayXl' : 'displayLg'} color={doseColor}>{dose.big}</Text>
-          <Text variant="titleMd" color={fg} numberOfLines={kind === 'now' ? 2 : 1} style={{ fontFamily: fonts.bodySemi, fontSize: 16, lineHeight: 19 }}>
-            {item.exercise.title}
-          </Text>
-          {kind === 'now' ? (
-            <Text variant="labelSm" color={fg}>Ahora</Text>
-          ) : done && completion ? (
-            <Text variant="labelSm" color={fg} numberOfLines={1}>{summary(completion)}</Text>
-          ) : null}
-        </View>
-        {stampLabel ? (
-          <View style={[styles.stamp, { borderColor: stampColor, right: thumbW - 28 }]} pointerEvents="none">
-            <Text variant="labelSm" color={stampColor} style={{ fontFamily: fonts.bodyBold }}>{stampLabel}</Text>
-          </View>
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={a11y}
+      onPress={onOpen}
+      style={[
+        styles.strip,
+        { height, backgroundColor: bg, borderBottomColor: c.bg },
+        kind === 'todo' && !isDark && { borderTopWidth: 2, borderTopColor: c.surface2 },
+      ]}
+    >
+      <MediaThumb
+        exercise={item.exercise}
+        height={height}
+        tone={kind}
+        fadeInto={bg}
+        style={[styles.thumb, { width: thumbW }]}
+      />
+      <View style={[styles.text, { marginRight: Math.round(thumbW * 0.55) }]}>
+        <Text variant={kind === 'now' ? 'displayXl' : 'displayLg'} color={doseColor}>{dose.big}</Text>
+        <Text variant="titleMd" color={fg} numberOfLines={kind === 'now' ? 2 : 1} style={{ fontFamily: fonts.bodySemi, fontSize: 16, lineHeight: 19 }}>
+          {item.exercise.title}
+        </Text>
+        {kind === 'now' ? (
+          <Text variant="labelSm" color={fg}>Ahora</Text>
+        ) : done && completion ? (
+          <Text variant="labelSm" color={fg} numberOfLines={1}>{summary(completion)}</Text>
         ) : null}
-      </Pressable>
-
-      {state === 'siguiente' ? (
-        <View style={[styles.panel, { backgroundColor: c.surface }]}>
-          {item.exercise.execution_hint ? (
-            <Text variant="bodyMd" color={c.textSoft}>{item.exercise.execution_hint}</Text>
-          ) : null}
-          <Button label="Empezar" onPress={onOpen} />
+      </View>
+      {stampLabel ? (
+        <View style={[styles.stamp, { borderColor: stampColor, right: thumbW - 28 }]} pointerEvents="none">
+          <Text variant="labelSm" color={stampColor} style={{ fontFamily: fonts.bodyBold }}>{stampLabel}</Text>
         </View>
       ) : null}
-    </View>
+    </Pressable>
   );
 }
 
@@ -112,5 +101,4 @@ const styles = StyleSheet.create({
     paddingVertical: 1,
     transform: [{ rotate: '-5deg' }],
   },
-  panel: { padding: spacing.pageMargin, gap: spacing.md },
 });
