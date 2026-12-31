@@ -6,6 +6,8 @@ export const KEYS = {
   pinSalt: 'kp_pin_salt',
   pinFails: 'kp_pin_fails',
   pinLockedUntil: 'kp_pin_locked_until',
+  /** Eligió no usar PIN ("Ahora no" o lo quitó en Mi pauta). */
+  pinOptOut: 'kp_pin_optout',
   reminderTime: 'kp_reminder_time',
   reminderId: 'kp_reminder_id',
 } as const;

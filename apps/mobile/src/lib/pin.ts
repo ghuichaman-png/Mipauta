@@ -42,6 +42,25 @@ export async function clearPin(): Promise<void> {
   }
 }
 
+/** La persona eligió no usar PIN en este celular. */
+export async function hasOptedOut(): Promise<boolean> {
+  return (await SecureStore.getItemAsync(KEYS.pinOptOut)) !== null;
+}
+
+export async function optOutOfPin(): Promise<void> {
+  await SecureStore.setItemAsync(KEYS.pinOptOut, '1');
+}
+
+export async function clearPinChoice(): Promise<void> {
+  await SecureStore.deleteItemAsync(KEYS.pinOptOut);
+}
+
+/** Quita el PIN (tras verificarlo) y recuerda que eligió no usarlo. */
+export async function disablePin(): Promise<void> {
+  await optOutOfPin();
+  await clearPin();
+}
+
 /** Milisegundos que faltan para poder reintentar (0 si no hay bloqueo). */
 export async function lockRemainingMs(): Promise<number> {
   const raw = await SecureStore.getItemAsync(KEYS.pinLockedUntil);

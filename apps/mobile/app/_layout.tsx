@@ -60,6 +60,8 @@ function Routes({ phase, background }: { phase: Phase; background: string }) {
           <Stack.Screen name="(tabs)" />
           <Stack.Screen name="ejercicio/[itemId]" />
           <Stack.Screen name="tecnica/[itemId]" />
+          <Stack.Screen name="activar-pin" />
+          <Stack.Screen name="quitar-pin" />
         </Stack.Protected>
       </Stack>
     </PatientDataProvider>

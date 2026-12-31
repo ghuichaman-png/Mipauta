@@ -50,7 +50,7 @@ export function UpdateBanner() {
       accessibilityLiveRegion="polite"
     >
       <Text variant="labelLg" color={c.onInk}>Hay una nueva versión de MiPauta</Text>
-      <Text variant="bodyMd" color={c.onInkSoft}>Ya está descargada. La app se reinicia y te pide tu PIN.</Text>
+      <Text variant="bodyMd" color={c.onInkSoft}>Ya está descargada. La app se reinicia para usarla.</Text>
       <View style={styles.actions}>
         <Button label="Actualizar ahora" onPress={restart} loading={restarting} style={{ flex: 1 }} />
         <Button kind="dark" label="Más tarde" onPress={() => setHidden(true)} disabled={restarting} />

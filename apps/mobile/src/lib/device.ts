@@ -1,5 +1,5 @@
 import * as SecureStore from 'expo-secure-store';
-import { clearPin } from './pin';
+import { clearPin, clearPinChoice } from './pin';
 import { KEYS } from './secureKeys';
 import { SUPABASE_ANON_KEY, SUPABASE_URL, supabase } from './supabase';
 
@@ -70,7 +70,7 @@ export async function ensureSession(): Promise<boolean> {
   return signInWithStored();
 }
 
-/** Borra credenciales, PIN y sesión de este celular. */
+/** Borra credenciales, PIN (y la elección de no usarlo) y sesión de este celular. */
 export async function unlinkDevice(): Promise<void> {
   await supabase.auth.signOut().catch(() => undefined);
   await SecureStore.deleteItemAsync(KEYS.deviceEmail);
@@ -78,4 +78,5 @@ export async function unlinkDevice(): Promise<void> {
   await SecureStore.deleteItemAsync(KEYS.reminderTime);
   await SecureStore.deleteItemAsync(KEYS.reminderId);
   await clearPin();
+  await clearPinChoice();
 }

@@ -14,7 +14,7 @@ vi.mock('expo-crypto', () => ({
   getRandomBytes: (n: number) => new Uint8Array(randomBytes(n)),
 }));
 
-import { hasPin, setPin, verifyPin } from './pin';
+import { clearPinChoice, disablePin, hasOptedOut, hasPin, optOutOfPin, setPin, verifyPin } from './pin';
 
 beforeEach(() => {
   store.clear();
@@ -68,5 +68,23 @@ describe('pin', () => {
 
     vi.advanceTimersByTime(30_001);
     expect(await verifyPin('4821')).toEqual({ ok: true });
+  });
+});
+
+describe('PIN opcional', () => {
+  it('"Ahora no" queda guardado y se puede borrar (al desvincular)', async () => {
+    expect(await hasOptedOut()).toBe(false);
+    await optOutOfPin();
+    expect(await hasOptedOut()).toBe(true);
+    await clearPinChoice();
+    expect(await hasOptedOut()).toBe(false);
+  });
+
+  it('quitar el PIN lo borra y recuerda que eligió no usarlo', async () => {
+    await setPin('4821');
+    await disablePin();
+    expect(await hasPin()).toBe(false);
+    expect(await hasOptedOut()).toBe(true);
+    expect([...store.keys()]).toEqual(['kp_pin_optout']);
   });
 });

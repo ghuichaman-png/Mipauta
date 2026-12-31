@@ -1,13 +1,14 @@
 import { formatDays } from '@app/shared';
 import { MaterialIcons } from '@expo/vector-icons';
-import { useRouter } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useFocusEffect, useRouter } from 'expo-router';
+import { useCallback, useEffect, useState } from 'react';
 import { Alert, Pressable, StyleSheet, Switch, View } from 'react-native';
 import { MediaThumb } from '../../src/components/MediaThumb';
 import { Button, Card, Screen, Text } from '../../src/components/ui';
 import { doseParts } from '@app/shared';
 import { useAppState } from '../../src/lib/appState';
 import { formatLongDate } from '../../src/lib/dates';
+import { hasPin } from '../../src/lib/pin';
 import { visibleItems } from '../../src/lib/vigencia';
 import { usePatient } from '../../src/lib/patientData';
 import {
@@ -42,6 +43,7 @@ export default function Pauta() {
   const { unlink } = useAppState();
   const [time, setTime] = useState<ReminderTime>(DEFAULT_REMINDER);
   const [enabled, setEnabled] = useState(false);
+  const [pinOn, setPinOn] = useState(false);
   const [note, setNote] = useState<string | null>(null);
 
   useEffect(() => {
@@ -54,6 +56,13 @@ export default function Pauta() {
       })
       .catch(() => undefined);
   }, []);
+
+  // Se relee al volver de crear o quitar el PIN.
+  useFocusEffect(
+    useCallback(() => {
+      hasPin().then(setPinOn).catch(() => undefined);
+    }, []),
+  );
 
   async function apply(next: ReminderTime) {
     setTime(next);
@@ -171,6 +180,17 @@ export default function Pauta() {
         </View>
         {note ? <Text variant="bodyMd" color={c.hotText} accessibilityRole="alert">{note}</Text> : null}
       </Card>
+
+      <View style={styles.row}>
+        <Text variant="labelLg" style={{ flex: 1 }}>Proteger la app con PIN</Text>
+        <Switch
+          value={pinOn}
+          onValueChange={(on) => router.push(on ? '/activar-pin' : '/quitar-pin')}
+          trackColor={{ true: c.signal, false: c.line }}
+          thumbColor="#FFFFFF"
+          accessibilityLabel="Proteger la app con PIN"
+        />
+      </View>
 
       <Button label="Desvincular este celular" kind="secondary" onPress={confirmUnlink} />
     </Screen>

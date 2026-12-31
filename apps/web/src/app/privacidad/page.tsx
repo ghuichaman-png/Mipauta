@@ -79,7 +79,7 @@ export default function PrivacidadPage() {
               'Cámara: para leer el código QR que entrega el tratante y, si tú lo eliges, para revisar tu técnica mientras haces un ejercicio. La imagen se analiza en tu propio celular: no se graba, no se guarda y no se envía a nadie.',
               'Para analizar el movimiento, el celular descarga un componente desde servidores de Google y jsDelivr. Como en cualquier descarga, esos servidores ven la dirección IP de tu conexión, pero no reciben tu imagen ni tus datos de tratamiento.',
               'Notificaciones: son locales, se programan en el propio celular para recordarte tus ejercicios.',
-              'PIN: si lo usas, queda guardado solo en tu celular.',
+              'PIN: es opcional. Si decides usarlo, queda guardado solo en tu celular y puedes quitarlo cuando quieras desde la app.',
             ]}
           />
         </Section>
