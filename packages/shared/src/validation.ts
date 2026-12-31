@@ -172,3 +172,26 @@ export const planItemInput = z.object({
   notes: z.string().trim().max(200).nullish(),
 });
 export type PlanItemInput = z.infer<typeof planItemInput>;
+
+/** Protocolo del servicio (ej. "Rodilla post LCA"). */
+export const protocolInput = z.object({
+  name: z.string().trim().min(3, 'Mínimo 3 caracteres').max(80, 'Máximo 80 caracteres'),
+  description: z.string().trim().max(500, 'Máximo 500 caracteres').nullish(),
+});
+export type ProtocolInput = z.infer<typeof protocolInput>;
+
+/** Fase de un protocolo: nombre y duración sugerida en semanas. */
+export const protocolPhaseInput = z.object({
+  name: z.string().trim().min(1, 'Escribe un nombre').max(60, 'Máximo 60 caracteres'),
+  weeks: z.coerce.number().int('Semanas enteras').min(1, 'Mínimo 1 semana').max(52, 'Máximo 52 semanas'),
+});
+export type ProtocolPhaseInput = z.infer<typeof protocolPhaseInput>;
+
+/** Siguiente pauta del paciente: fechas, fase de protocolo de la que sale (opcional) y sus ejercicios. */
+export const nextPlanInput = z.object({
+  start_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  end_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  protocol_phase_id: z.string().uuid().nullish(),
+  items: z.array(planItemInput).min(1, 'Deja al menos un ejercicio').max(30, 'Máximo 30 ejercicios'),
+});
+export type NextPlanInput = z.infer<typeof nextPlanInput>;

@@ -690,3 +690,74 @@ describe('creación de ejercicios (0009)', () => {
     await expect(asUser(edb, U.kineA, 'delete from ai_usage')).rejects.toThrow();
   });
 });
+
+describe('protocolos por fase (0012)', () => {
+  let pdb: PGlite;
+  const PR = { a: '50000000-0000-0000-0000-00000000000a', c: '50000000-0000-0000-0000-0000000000c0' };
+  const PH = '60000000-0000-0000-0000-00000000000a';
+  beforeAll(async () => {
+    pdb = await createDb();
+    await pdb.exec(`
+      insert into auth.users(id) values ('${U.kineA}'),('${U.kineB}'),('${U.coord}'),('${U.jefe}'),('${U.inactivo}');
+      insert into public.team_members(user_id, display_name, role, active) values
+        ('${U.kineA}','Kine A','kinesiologo',true),('${U.kineB}','Kine B','kinesiologo',true),
+        ('${U.coord}','Coord','coordinador',true),('${U.jefe}','Jefe','jefatura',true),
+        ('${U.inactivo}','Inactivo','kinesiologo',false);
+      insert into public.exercises(id, title, media_type, created_by) values ('${EX}','Sentadilla','video_link','${U.kineA}');
+      insert into public.patients(id, code, condition_label, owner_id) values ('${P.a}','TRX-0001','rodilla','${U.kineA}');
+    `);
+  });
+  afterAll(() => pdb.close());
+
+  it('kine crea su protocolo, fase y ejercicio; no a nombre de otro', async () => {
+    await asUser(pdb, U.kineA, `insert into protocols(id, name, created_by) values ($1, 'Rodilla post LCA', $2)`, [PR.a, U.kineA]);
+    await asUser(pdb, U.kineA, `insert into protocol_phases(id, protocol_id, name, weeks) values ($1, $2, 'Fase 1', 2)`, [PH, PR.a]);
+    await asUser(
+      pdb,
+      U.kineA,
+      `insert into protocol_items(phase_id, exercise_id, sets, reps, schedule) values ($1, $2, 3, 10, '{"kind":"weekdays","days":[1,3,5]}')`,
+      [PH, EX],
+    );
+    await expect(asUser(pdb, U.kineA, `insert into protocols(name, created_by) values ('Ajeno', $1)`, [U.kineB])).rejects.toThrow();
+  });
+
+  it('todos los roles leen; otro kine no edita; coordinación sí; jefatura e inactivo no escriben', async () => {
+    for (const u of [U.kineB, U.coord, U.jefe]) {
+      expect((await asUser<{ n: number }>(pdb, u, 'select count(*)::int n from protocol_items')).rows[0]!.n).toBe(1);
+    }
+    expect((await asUser(pdb, U.kineB, `update protocols set name = 'Cambiado' where id = $1`, [PR.a])).affectedRows).toBe(0);
+    await expect(asUser(pdb, U.kineB, `insert into protocol_phases(protocol_id, name) values ($1, 'Fase X')`, [PR.a])).rejects.toThrow();
+    expect((await asUser(pdb, U.kineB, `delete from protocol_items`)).affectedRows).toBe(0);
+    expect((await asUser(pdb, U.coord, `update protocol_phases set weeks = 3 where id = $1`, [PH])).affectedRows).toBe(1);
+    await expect(asUser(pdb, U.jefe, `insert into protocols(name, created_by) values ('Jefe', $1)`, [U.jefe])).rejects.toThrow();
+    await expect(asUser(pdb, U.inactivo, `insert into protocols(name, created_by) values ('Inactivo', $1)`, [U.inactivo])).rejects.toThrow();
+    expect((await asUser(pdb, U.inactivo, 'select count(*)::int n from protocols')).rows[0]).toEqual({ n: 0 });
+  });
+
+  it('protocolos sin delete; límites de nombre y semanas', async () => {
+    await expect(asUser(pdb, U.coord, `delete from protocols where id = $1`, [PR.a])).rejects.toThrow();
+    await expect(asUser(pdb, U.kineA, `insert into protocols(name, created_by) values ('ab', $1)`, [U.kineA])).rejects.toThrow();
+    await expect(asUser(pdb, U.kineA, `insert into protocol_phases(protocol_id, name, weeks) values ($1, 'F', 60)`, [PR.a])).rejects.toThrow();
+  });
+
+  it('una pauta guarda de qué protocolo y fase salió; borrar la fase deja el protocolo', async () => {
+    await asUser(
+      pdb,
+      U.kineA,
+      `insert into plans(patient_id, start_date, end_date, protocol_id, protocol_phase_id) values ($1, '2026-12-01', '2026-12-14', $2, $3)`,
+      [P.a, PR.a, PH],
+    );
+    await asUser(pdb, U.coord, `delete from protocol_phases where id = $1`, [PH]);
+    const r = await asUser<{ protocol_id: string; protocol_phase_id: string | null }>(pdb, U.kineA, 'select protocol_id, protocol_phase_id from plans');
+    expect(r.rows).toEqual([{ protocol_id: PR.a, protocol_phase_id: null }]);
+  });
+
+  it('anon no ve protocolos', async () => {
+    await pdb.exec('set role anon');
+    try {
+      await expect(pdb.query('select * from public.protocols')).rejects.toThrow();
+    } finally {
+      await pdb.exec('reset role');
+    }
+  });
+});
