@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { checkPlanDates, decideEdit, decideRemove, earliestEnd, type ItemState } from './planChanges';
+import { checkNextPhase, checkPlanDates, decideEdit, decideRemove, earliestEnd, earliestNextStart, type ItemState } from './planChanges';
 
 const TODAY = '2026-12-16';
 const item = (over: Partial<ItemState> = {}): ItemState => ({
@@ -82,5 +82,33 @@ describe('checkPlanDates', () => {
     expect(earliestEnd(plan, '2026-12-14', TODAY)).toBe('2026-12-15');
     expect(earliestEnd(plan, TODAY, TODAY)).toBe(TODAY);
     expect(earliestEnd({ start: TODAY }, null, TODAY)).toBe(TODAY);
+  });
+});
+
+
+describe('siguiente fase', () => {
+  const current = { id: 'cur', start: '2026-12-01', end: '2026-12-31', lastCompletion: '2026-12-15' };
+
+  it('empieza hoy y la vigente termina ayer', () => {
+    expect(checkNextPhase([current], TODAY, '2027-01-12', TODAY)).toEqual({ ok: true, shorten: { planId: 'cur', newEnd: '2026-12-15' } });
+    expect(earliestNextStart([current], TODAY)).toBe(TODAY);
+  });
+  it('si ya registró hoy, empieza mañana', () => {
+    const today = { ...current, lastCompletion: TODAY };
+    expect(earliestNextStart([today], TODAY)).toBe('2026-12-17');
+    const r = checkNextPhase([today], TODAY, '2027-01-12', TODAY);
+    expect(r.ok).toBe(false);
+    expect(checkNextPhase([today], '2026-12-17', '2027-01-12', TODAY)).toEqual({ ok: true, shorten: { planId: 'cur', newEnd: TODAY } });
+  });
+  it('después del término de la vigente: no acorta nada', () => {
+    expect(checkNextPhase([current], '2027-01-01', '2027-01-28', TODAY)).toEqual({ ok: true, shorten: null });
+  });
+  it('no encima de una pauta ya programada ni antes de hoy', () => {
+    const future = { id: 'fut', start: '2027-01-05', end: '2027-01-30', lastCompletion: null };
+    expect(checkNextPhase([current, future], '2027-01-01', '2027-01-28', TODAY).ok).toBe(false);
+    expect(checkNextPhase([current], '2026-12-10', '2027-01-28', TODAY).ok).toBe(false);
+  });
+  it('sin pauta vigente: desde hoy', () => {
+    expect(earliestNextStart([{ ...current, end: '2026-12-10' }], TODAY)).toBe(TODAY);
   });
 });

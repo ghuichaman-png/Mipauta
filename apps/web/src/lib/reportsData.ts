@@ -1,5 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { loadClinicalData } from './clinicalData';
+import { addDaysISO } from './dates';
 import { buildReport, dominantZone, type Report } from './reports';
 
 export const REPORT_WEEKS = [4, 12] as const;
@@ -41,13 +42,30 @@ export async function loadReport(
     for (const e of exs ?? []) regionByExercise.set(e.id as string, (e.body_region as string | null) ?? null);
   }
 
+  // Protocolo: el de la pauta más reciente que tocó el período (una consulta por tabla).
+  const periodStart = addDaysISO(today, -(weeks * 7 - 1));
+  const ids = patients.map((p) => p.id);
+  const { data: planRows } = ids.length
+    ? await supabase.from('plans').select('patient_id, start_date, end_date, protocol_id').in('patient_id', ids)
+    : { data: [] };
+  const latest = new Map<string, { start: string; protocolId: string | null }>();
+  for (const pl of planRows ?? []) {
+    if ((pl.start_date as string) > today || (pl.end_date as string) < periodStart) continue;
+    const prev = latest.get(pl.patient_id as string);
+    if (!prev || (pl.start_date as string) > prev.start) latest.set(pl.patient_id as string, { start: pl.start_date as string, protocolId: (pl.protocol_id as string | null) ?? null });
+  }
+  const protocolIds = [...new Set([...latest.values()].flatMap((l) => (l.protocolId ? [l.protocolId] : [])))];
+  const { data: protocolRows } = protocolIds.length ? await supabase.from('protocols').select('id, name').in('id', protocolIds) : { data: [] };
+  const protocolName = new Map((protocolRows ?? []).map((p) => [p.id as string, p.name as string]));
+
   const byId = new Map(patients.map((p) => [p.id, p]));
   const reportInputs = inputs.flatMap((input) => {
     const p = byId.get(input.patientId);
     if (!p) return [];
     const regions = (input.plan?.items ?? []).map((it) => regionByExercise.get(exerciseByItem.get(it.id) ?? '') ?? null);
     const zone = input.plan ? (dominantZone(regions) ?? 'Sin zona') : null;
-    return [{ code: p.code, ownerId: p.owner_id, zone, input }];
+    const pid = latest.get(input.patientId)?.protocolId;
+    return [{ code: p.code, ownerId: p.owner_id, zone, protocol: pid ? (protocolName.get(pid) ?? null) : null, input }];
   });
 
   return buildReport(reportInputs, owners, today, weeks, { now, reviewed });

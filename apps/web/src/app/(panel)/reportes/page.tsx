@@ -62,6 +62,7 @@ export default async function ReportesPage({ searchParams }: { searchParams: Pro
 
       <GroupTable title="Por tratante" nameHeader="Tratante" groups={report.byOwner} />
       <GroupTable title="Por zona" nameHeader="Zona" groups={report.byZone} />
+      <GroupTable title="Por protocolo" nameHeader="Protocolo" groups={report.byProtocol} />
     </section>
   );
 }

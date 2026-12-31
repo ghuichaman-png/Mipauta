@@ -5,7 +5,16 @@ import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { Badge, Button, Card, Chip, Icon, Input, MediaThumb, Textarea } from '@/components/ui';
 import type { PlanItemRow } from '@/lib/db';
+import { addProtocolItem, removeProtocolItem, reorderProtocolItems, updateProtocolItem } from '../protocolos/actions';
 import { addPlanItem, removePlanItem, reorderPlanItems, updatePlanItem } from './actions';
+
+/** Lo que el armador necesita de cada ejercicio: sirve para una pauta y para una fase de protocolo. */
+export type BuilderItem = Pick<PlanItemRow, 'id' | 'exercise_id' | 'sets' | 'reps' | 'duration_seconds' | 'hold_seconds' | 'schedule' | 'notes' | 'position'>;
+
+const API = {
+  plan: { add: addPlanItem, update: updatePlanItem, remove: removePlanItem, reorder: reorderPlanItems },
+  protocol: { add: addProtocolItem, update: updateProtocolItem, remove: removeProtocolItem, reorder: reorderProtocolItems },
+};
 
 export interface ExerciseOption {
   id: string;
@@ -59,9 +68,12 @@ export function PlanBuilder({
   mode = 'current',
   previous = {},
   ended = [],
+  kind = 'plan',
+  readOnlyNote = 'Pauta terminada: queda como historia y no se edita.',
 }: {
+  /** Pauta (kind plan) o fase de protocolo (kind protocol) a la que pertenecen los ejercicios. */
   planId: string;
-  items: PlanItemRow[];
+  items: BuilderItem[];
   exercises: ExerciseOption[];
   /** Solo ítems programados hoy: 'hecho' | 'pendiente'. */
   todayStatus?: Record<string, 'hecho' | 'pendiente'>;
@@ -73,8 +85,11 @@ export function PlanBuilder({
   previous?: Record<string, string>;
   /** Ejercicios que se terminaron en esta pauta (quedan en la historia). */
   ended?: { id: string; title: string; dose: string; until: string }[];
+  kind?: 'plan' | 'protocol';
+  readOnlyNote?: string;
 }) {
   const readOnly = mode === 'past';
+  const api = API[kind];
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -101,7 +116,7 @@ export function PlanBuilder({
     setOpen(true);
   }
 
-  function openEdit(item: PlanItemRow) {
+  function openEdit(item: BuilderItem) {
     setEditingId(item.id);
     setKept([...(item.reps ? ['reps' as const] : []), ...(item.duration_seconds ? ['duration' as const] : []), ...(item.hold_seconds ? ['hold' as const] : [])]);
     setDraft({
@@ -162,7 +177,7 @@ export function PlanBuilder({
       notes: draft.notes.trim() || undefined,
     };
     setErrors({});
-    const ok = await run(() => (editingId ? updatePlanItem(editingId, input) : addPlanItem(planId, input)));
+    const ok = await run(() => (editingId ? api.update(editingId, input) : api.add(planId, input)));
     if (ok) setOpen(false);
   }
 
@@ -171,7 +186,7 @@ export function PlanBuilder({
     const target = index + delta;
     if (target < 0 || target >= ids.length) return;
     [ids[index], ids[target]] = [ids[target]!, ids[index]!];
-    await run(() => reorderPlanItems(planId, ids));
+    await run(() => api.reorder(planId, ids));
   }
 
   const selected = draft.exerciseId ? byId.get(draft.exerciseId) : null;
@@ -239,8 +254,12 @@ export function PlanBuilder({
                   icon="delete"
                   disabled={pending}
                   onClick={() => {
-                    if (window.confirm('¿Quitar este ejercicio de la pauta? Si ya tiene registros, queda en la historia y deja de programarse desde hoy.')) {
-                      void run(() => removePlanItem(item.id));
+                    const ask =
+                      kind === 'plan'
+                        ? '¿Quitar este ejercicio de la pauta? Si ya tiene registros, queda en la historia y deja de programarse desde hoy.'
+                        : '¿Quitar este ejercicio de la fase? Las pautas ya creadas desde ella no cambian.';
+                    if (window.confirm(ask)) {
+                      void run(() => api.remove(item.id));
                     }
                   }}
                 />
@@ -251,7 +270,7 @@ export function PlanBuilder({
         })}
         {sorted.length === 0 && (
           <li className="rounded-lg border-2 border-dashed border-outline-variant p-gutter-lg text-center text-body-md text-on-surface-variant">
-            La pauta aún no tiene ejercicios.
+            {kind === 'plan' ? 'La pauta aún no tiene ejercicios.' : 'La fase aún no tiene ejercicios.'}
           </li>
         )}
       </ul>
@@ -275,7 +294,7 @@ export function PlanBuilder({
         </p>
       )}
 
-      {readOnly && <p className="text-label-md font-normal text-on-surface-variant">Pauta terminada: queda como historia y no se edita.</p>}
+      {readOnly && readOnlyNote && <p className="text-label-md font-normal text-on-surface-variant">{readOnlyNote}</p>}
 
       {!open && !readOnly && (
         <div>
@@ -288,7 +307,7 @@ export function PlanBuilder({
       {open && (
         <Card className="flex flex-col gap-gutter-md">
           <div className="flex items-center justify-between gap-gutter-sm">
-            <h3 className="text-title-lg text-on-surface">{editingId ? 'Editar ejercicio de la pauta' : 'Programar nuevo ejercicio en pauta'}</h3>
+            <h3 className="text-title-lg text-on-surface">{editingId ? (kind === 'plan' ? 'Editar ejercicio de la pauta' : 'Editar ejercicio de la fase') : kind === 'plan' ? 'Programar nuevo ejercicio en pauta' : 'Añadir ejercicio a la fase'}</h3>
             <IconButton label="Cerrar formulario" icon="close" onClick={() => setOpen(false)} />
           </div>
 
@@ -357,7 +376,7 @@ export function PlanBuilder({
             )}
           </fieldset>
 
-          {editingId && mode === 'current' && (
+          {editingId && kind === 'plan' && mode === 'current' && (
             <p className="text-label-sm font-normal text-on-surface-variant">
               Si cambias días o dosis, el cambio vale desde hoy (o mañana, si ya lo registró hoy) y lo anterior queda en la historia.
             </p>
@@ -372,7 +391,7 @@ export function PlanBuilder({
           )}
           <div className="flex gap-gutter-sm">
             <Button disabled={pending} onClick={save}>
-              {pending ? 'Guardando…' : editingId ? 'Guardar cambios' : 'Añadir a la pauta'}
+              {pending ? 'Guardando…' : editingId ? 'Guardar cambios' : kind === 'plan' ? 'Añadir a la pauta' : 'Añadir a la fase'}
             </Button>
             <Button variant="ghost" onClick={() => setOpen(false)}>
               Cancelar

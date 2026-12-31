@@ -6,6 +6,8 @@ export interface ReportInput {
   ownerId: string;
   /** Región corporal dominante de la pauta vigente; null si no hay pauta o ninguna región. */
   zone: string | null;
+  /** Protocolo de la pauta más reciente del período; null si salió de una pauta sin protocolo. */
+  protocol?: string | null;
   input: PatientClinicalInput;
 }
 
@@ -23,6 +25,7 @@ export interface ReportRow {
   code: string;
   zone: string;
   owner: string;
+  protocol: string;
   ratePct: number | null;
   done: number;
   scheduled: number;
@@ -47,11 +50,13 @@ export interface Report {
   weekly: { start: string; end: string; scheduled: number; done: number; rate: number | null }[];
   byOwner: ReportGroup[];
   byZone: ReportGroup[];
+  byProtocol: ReportGroup[];
   rows: ReportRow[];
 }
 
 const NO_ZONE = 'Sin pauta';
 const NO_OWNER = 'Sin tratante';
+const NO_PROTOCOL = 'Sin protocolo';
 
 /** Región más frecuente (empate: orden alfabético); null si no hay ninguna. */
 export function dominantZone(regions: (string | null | undefined)[]): string | null {
@@ -158,6 +163,7 @@ export function buildReport(
 
   const ownerName = (s: Stats) => ownersById.get(s.p.ownerId) ?? NO_OWNER;
   const zoneName = (s: Stats) => s.p.zone ?? NO_ZONE;
+  const protocolName = (s: Stats) => s.p.protocol ?? NO_PROTOCOL;
 
   return {
     period: { start, end: today, weeks },
@@ -177,11 +183,13 @@ export function buildReport(
     weekly,
     byOwner: groupBy(stats, ownerName),
     byZone: groupBy(stats, zoneName),
+    byProtocol: groupBy(stats, protocolName),
     rows: stats
       .map((s) => ({
         code: s.p.code,
         zone: zoneName(s),
         owner: ownerName(s),
+        protocol: protocolName(s),
         ratePct: s.scheduled === 0 ? null : Math.round((s.done / s.scheduled) * 100),
         done: s.done,
         scheduled: s.scheduled,

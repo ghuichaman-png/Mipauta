@@ -100,3 +100,55 @@ export function checkPlanDates(v: PlanDatesInput, today: string): Record<string,
   }
   return errors;
 }
+
+export interface NextPhasePlan {
+  id: string;
+  start: string;
+  end: string;
+  /** Último día con registro del paciente en esa pauta. */
+  lastCompletion: string | null;
+}
+
+export type NextPhaseCheck =
+  | { ok: true; shorten: { planId: string; newEnd: string } | null }
+  | { ok: false; errors: Record<string, string> };
+
+/** Primer día en que puede empezar la siguiente pauta: hoy, o mañana si ya registró hoy en la vigente. */
+export function earliestNextStart(plans: NextPhasePlan[], today: string): string {
+  const current = plans.find((p) => p.start <= today && today <= p.end);
+  if (!current) return today;
+  const end = earliestEnd(current, current.lastCompletion, today);
+  const next = addDaysISO(end, 1);
+  return next > today ? next : today;
+}
+
+/**
+ * Siguiente pauta: no antes de hoy ni encima de una pauta programada; si cae dentro de la vigente,
+ * esta termina el día antes (sin cambiar lo ya vivido ni lo registrado).
+ */
+export function checkNextPhase(plans: NextPhasePlan[], start: string, end: string, today: string): NextPhaseCheck {
+  const errors: Record<string, string> = {};
+  if (start < today) errors.start_date = 'No puede empezar antes de hoy.';
+  if (end < start) errors.end_date = 'El término no puede ser antes del inicio.';
+  else if ((Date.parse(end) - Date.parse(start)) / 86_400_000 > 365) errors.end_date = 'La pauta no puede durar más de 365 días.';
+  if (Object.keys(errors).length) return { ok: false, errors };
+
+  const later = plans.filter((p) => p.start >= start).sort((a, b) => a.start.localeCompare(b.start))[0];
+  if (later) return { ok: false, errors: { start_date: `Ya hay una pauta que empieza el ${later.start}. Cambia sus fechas o edítala.` } };
+
+  const covering = plans.find((p) => p.start < start && start <= p.end);
+  if (!covering) return { ok: true, shorten: null };
+  const min = addDaysISO(earliestEnd(covering, covering.lastCompletion, today), 1);
+  if (start < min) {
+    return {
+      ok: false,
+      errors: {
+        start_date:
+          covering.lastCompletion === today
+            ? 'Ya registró hoy en la pauta actual: la siguiente puede empezar mañana.'
+            : `La pauta actual no puede terminar antes; la siguiente puede empezar desde el ${min}.`,
+      },
+    };
+  }
+  return { ok: true, shorten: { planId: covering.id, newEnd: addDaysISO(start, -1) } };
+}

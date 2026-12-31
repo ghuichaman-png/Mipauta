@@ -14,6 +14,7 @@ const ROUTES: Route[] = [
   { href: '/pacientes', label: 'Pacientes', roles: ['kinesiologo', 'coordinador', 'admin'] },
   { href: '/alertas', label: 'Alertas', roles: ['kinesiologo', 'coordinador', 'admin'] },
   { href: '/biblioteca', label: 'Biblioteca', roles: ['kinesiologo', 'coordinador', 'admin'] },
+  { href: '/protocolos', label: 'Protocolos', roles: ['kinesiologo', 'coordinador', 'admin'] },
   { href: '/equipo', label: 'Equipo', roles: ['coordinador', 'admin'] },
   { href: '/reportes', label: 'Reportes', roles: ['jefatura', 'coordinador', 'admin'] },
   { href: '/usuarios', label: 'Usuarios', roles: ['admin'] },

@@ -1,11 +1,11 @@
 'use server';
 
-import { patientInput, planInput, planItemInput } from '@app/shared';
+import { nextPlanInput, patientInput, planInput, planItemInput } from '@app/shared';
 import { revalidatePath } from 'next/cache';
 import { addDaysISO, todayISO } from '@/lib/dates';
 import { generateDeviceToken } from '@/lib/deviceToken';
 import { fieldErrors } from '@/lib/formErrors';
-import { checkPlanDates, decideEdit, decideRemove, type ItemState } from '@/lib/planChanges';
+import { checkNextPhase, checkPlanDates, decideEdit, decideRemove, type ItemState, type NextPhasePlan } from '@/lib/planChanges';
 import { createClient } from '@/lib/supabase/server';
 
 type Errors = Record<string, string>;
@@ -309,8 +309,95 @@ export async function updatePlanDates(planId: string, formData: FormData): Promi
     .select('id');
   if (error) return FAILED;
   if (!data || data.length === 0) return DENIED;
+  await dropNeverValid(supabase, planId, parsed.data.end_date);
   revalidatePath(`/pacientes/${plan.patient_id as string}`);
   return { ok: true };
+}
+
+/**
+ * Al acortar una pauta, las versiones que iban a empezar después del nuevo término nunca rigieron:
+ * se borran (no pueden tener registros, porque el celular solo registra dentro de la vigencia).
+ */
+async function dropNeverValid(supabase: Supa, planId: string, end: string) {
+  await supabase.from('plan_items').delete().eq('plan_id', planId).gt('active_from', end);
+}
+
+/** Pautas del paciente con su último registro, para decidir dónde cabe la siguiente. */
+async function plansWithLastCompletion(supabase: Supa, patientId: string): Promise<NextPhasePlan[]> {
+  const { data: plans } = await supabase.from('plans').select('id, start_date, end_date').eq('patient_id', patientId);
+  const list = plans ?? [];
+  const { data: items } = list.length ? await supabase.from('plan_items').select('id, plan_id').in('plan_id', list.map((p) => p.id)) : { data: [] };
+  const planOfItem = new Map((items ?? []).map((i) => [i.id as string, i.plan_id as string]));
+  const { data: comps } = planOfItem.size
+    ? await supabase.from('completions').select('plan_item_id, session_date').in('plan_item_id', [...planOfItem.keys()])
+    : { data: [] };
+  const last = new Map<string, string>();
+  for (const c of comps ?? []) {
+    const pid = planOfItem.get(c.plan_item_id as string);
+    if (pid && (!last.has(pid) || (c.session_date as string) > last.get(pid)!)) last.set(pid, c.session_date as string);
+  }
+  return list.map((p) => ({ id: p.id as string, start: p.start_date as string, end: p.end_date as string, lastCompletion: last.get(p.id as string) ?? null }));
+}
+
+/**
+ * Siguiente pauta (fase): copia de la actual o desde una fase de protocolo, con las dosis ya ajustadas.
+ * Si empieza dentro de la pauta vigente, esa termina el día antes; lo ya registrado no cambia.
+ */
+export async function createNextPlan(patientId: string, input: unknown): Promise<ActionResult<{ id: string }>> {
+  if (!UUID.test(patientId)) return INVALID;
+  const parsed = nextPlanInput.safeParse(input);
+  if (!parsed.success) return { ok: false, errors: fieldErrors(parsed.error) };
+  const { supabase, user } = await sessionUser();
+  if (!user) return NO_SESSION;
+
+  const { data: patient } = await supabase.from('patients').select('id, active').eq('id', patientId).maybeSingle();
+  if (!patient) return DENIED;
+  if (!patient.active) return { ok: false, errors: { _form: 'El paciente está dado de alta.' } };
+
+  const today = todayISO();
+  const v = parsed.data;
+  const plans = await plansWithLastCompletion(supabase, patientId);
+  const check = checkNextPhase(plans, v.start_date, v.end_date, today);
+  if (!check.ok) return { ok: false, errors: check.errors };
+
+  let protocolId: string | null = null;
+  if (v.protocol_phase_id) {
+    const { data: phase } = await supabase.from('protocol_phases').select('protocol_id').eq('id', v.protocol_phase_id).maybeSingle();
+    if (!phase) return { ok: false, errors: { _form: 'Esa fase de protocolo ya no existe.' } };
+    protocolId = phase.protocol_id as string;
+  }
+
+  const { data: created, error } = await supabase
+    .from('plans')
+    .insert({ patient_id: patientId, start_date: v.start_date, end_date: v.end_date, protocol_id: protocolId, protocol_phase_id: v.protocol_phase_id ?? null })
+    .select('id')
+    .single();
+  if (error || !created) return error?.code === '42501' ? DENIED : FAILED;
+  const newId = created.id as string;
+
+  const rows = v.items.map((item, position) => ({ plan_id: newId, exercise_id: item.exercise_id, position, ...itemColumns(item) }));
+  const { error: itemsError } = await supabase.from('plan_items').insert(rows);
+  if (itemsError) {
+    await supabase.from('plans').delete().eq('id', newId);
+    return FAILED;
+  }
+
+  if (check.shorten) {
+    const { data: shortened, error: shortenError } = await supabase
+      .from('plans')
+      .update({ end_date: check.shorten.newEnd })
+      .eq('id', check.shorten.planId)
+      .select('id');
+    if (shortenError || !shortened || shortened.length === 0) {
+      // Sin acortar la vigente quedarían dos pautas encimadas: se deshace la nueva.
+      await supabase.from('plans').delete().eq('id', newId);
+      return FAILED;
+    }
+    await dropNeverValid(supabase, check.shorten.planId, check.shorten.newEnd);
+  }
+
+  revalidatePath(`/pacientes/${patientId}`);
+  return { ok: true, id: newId };
 }
 
 /** `orderedIds`: ids de los ítems de la pauta en el orden deseado. */

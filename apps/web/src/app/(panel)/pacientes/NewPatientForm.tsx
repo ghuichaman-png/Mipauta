@@ -8,7 +8,7 @@ import { Button, buttonClasses, Card, Input } from '@/components/ui';
 import { NAME_MAX, nameError } from '@/lib/nameVault';
 import { createPatient } from './actions';
 
-export function NewPatientForm() {
+export function NewPatientForm({ suggestions = [] }: { suggestions?: string[] }) {
   const router = useRouter();
   const { status, saveName } = useNames();
   const [open, setOpen] = useState(false);
@@ -99,9 +99,16 @@ export function NewPatientForm() {
             minLength={3}
             maxLength={60}
             placeholder="Rodilla – post LCA"
-            hint="Sin nombre, RUT, teléfono ni correo."
+            list="condiciones-usadas"
+            autoComplete="off"
+            hint="Elige una de la lista si existe, así los reportes la agrupan. Sin nombre, RUT, teléfono ni correo."
             error={errors.condition_label}
           />
+          <datalist id="condiciones-usadas">
+            {suggestions.map((c) => (
+              <option key={c} value={c} />
+            ))}
+          </datalist>
           {errors._form && (
             <p role="alert" className="text-label-sm text-error-ink">
               {errors._form}

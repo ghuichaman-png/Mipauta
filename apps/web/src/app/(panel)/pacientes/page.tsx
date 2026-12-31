@@ -14,10 +14,15 @@ export default async function PacientesPage({ searchParams }: { searchParams: Se
   const ownerNames = await loadOwnerNames(supabase, member?.role);
   const patients = (data ?? []) as PatientRow[];
   const statuses = await loadListStatuses(supabase, patients);
+  const { data: protocolRows } = await supabase.from('protocols').select('name').eq('active', true);
+  const conditionSuggestions = [...new Set([...(protocolRows ?? []).map((p) => p.name as string), ...patients.map((p) => p.condition_label)])]
+    .filter(Boolean)
+    .sort((a, b) => a.localeCompare(b, 'es'))
+    .slice(0, 200);
 
   return (
     <div className="mx-auto max-w-[1240px]">
-      <PatientList patients={patients} q={q} showDischarged={!!altas} ownerNames={ownerNames} statuses={statuses} />
+      <PatientList patients={patients} q={q} showDischarged={!!altas} ownerNames={ownerNames} statuses={statuses} conditionSuggestions={conditionSuggestions} />
     </div>
   );
 }

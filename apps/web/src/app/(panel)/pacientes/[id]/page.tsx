@@ -13,12 +13,13 @@ import { TreatmentHistory } from '@/components/clinical/TreatmentHistory';
 import { WeeklyCompliance, type DayState } from '@/components/clinical/WeeklyCompliance';
 import { dayProgress, itemRates, loadClinicalData } from '@/lib/clinicalData';
 import { addDaysISO, formatDateTime, formatShortDate, mondayOf, todayISO } from '@/lib/dates';
-import { earliestEnd } from '@/lib/planChanges';
+import { earliestEnd, earliestNextStart } from '@/lib/planChanges';
 import { phaseSummaries, treatmentWeeks } from '@/lib/treatmentHistory';
 import type { PatientRow, PlanItemRow, PlanRow } from '@/lib/db';
 import { createClient } from '@/lib/supabase/server';
 import { LinkDevice } from '../LinkDevice';
 import { NewPlanForm } from '../NewPlanForm';
+import { NextPhaseForm, type PhaseItem, type ProtocolOption } from '../NextPhaseForm';
 import { PatientActions } from '../PatientActions';
 import { PlanDates } from '../PlanDates';
 import { PlanBuilder, type ExerciseOption } from '../PlanBuilder';
@@ -79,7 +80,8 @@ export default async function PacienteFichaPage({
   const itemById = new Map(allItems.map((i) => [i.id, i]));
 
   // Ítems del armador: en la vigente, los que siguen (o empiezan) desde hoy; los terminados van aparte.
-  const planItems = current ? allItems.filter((i) => i.plan_id === current.id) : [];
+  // Una versión que iba a empezar después del término nunca rigió: no se muestra.
+  const planItems = current ? allItems.filter((i) => i.plan_id === current.id && (!i.active_from || i.active_from <= current.end_date)) : [];
   const isEnded = (i: PlanItemRow) => mode === 'current' && !!i.active_until && i.active_until < today;
   const replacedIds = new Set(planItems.flatMap((i) => (i.replaces_id ? [i.replaces_id] : [])));
   const items = planItems.filter((i) => !isEnded(i));
@@ -149,6 +151,60 @@ export default async function PacienteFichaPage({
   };
   const latestEnd = plans.reduce<string | null>((m, p) => (m === null || p.end_date > m ? p.end_date : m), null);
   const nextStart = latestEnd && latestEnd >= today ? addDaysISO(latestEnd, 1) : today;
+
+  // Siguiente fase: copia de la pauta vigente (o la última) y protocolos activos.
+  const doseType = new Map(exercises.map((e) => [e.id, e.dose_type]));
+  const toPhaseItem = (i: Pick<PlanItemRow, 'exercise_id' | 'sets' | 'reps' | 'duration_seconds' | 'hold_seconds' | 'schedule' | 'notes'>): PhaseItem => ({
+    exercise_id: i.exercise_id,
+    title: exerciseTitle.get(i.exercise_id) ?? 'Ejercicio',
+    dose_type: doseType.get(i.exercise_id) ?? 'reps',
+    sets: i.sets,
+    reps: i.reps,
+    duration_seconds: i.duration_seconds,
+    hold_seconds: i.hold_seconds,
+    days: i.schedule.days,
+    notes: i.notes,
+  });
+  const copyFrom = todayPlan ?? (nextPlan ? null : (plans[0] ?? null));
+  let copySource: { start: string; end: string; items: PhaseItem[] } | null = null;
+  if (copyFrom) {
+    const ref = copyFrom.end_date < today ? copyFrom.end_date : today;
+    const candidates = allItems.filter(
+      (i) => i.plan_id === copyFrom.id && (!i.active_until || i.active_until >= ref) && (!i.active_from || i.active_from <= copyFrom.end_date),
+    );
+    const replaced = new Set(candidates.flatMap((i) => (i.replaces_id ? [i.replaces_id] : [])));
+    copySource = {
+      start: copyFrom.start_date,
+      end: copyFrom.end_date,
+      items: candidates.filter((i) => !replaced.has(i.id)).sort((a, b) => a.position - b.position).map(toPhaseItem),
+    };
+  }
+  let protocolOptions: ProtocolOption[] = [];
+  if (patient.active && !nextPlan) {
+    const { data: prs } = await supabase.from('protocols').select('id, name').eq('active', true).order('name');
+    const prIds = (prs ?? []).map((p) => p.id as string);
+    const { data: phs } = prIds.length
+      ? await supabase.from('protocol_phases').select('id, protocol_id, name, weeks, position').in('protocol_id', prIds).order('position')
+      : { data: [] };
+    const phIds = (phs ?? []).map((p) => p.id as string);
+    const { data: pis } = phIds.length ? await supabase.from('protocol_items').select('*').in('phase_id', phIds).order('position') : { data: [] };
+    protocolOptions = (prs ?? []).map((pr) => ({
+      id: pr.id as string,
+      name: pr.name as string,
+      phases: (phs ?? [])
+        .filter((ph) => ph.protocol_id === pr.id)
+        .map((ph) => ({
+          id: ph.id as string,
+          name: ph.name as string,
+          weeks: ph.weeks as number,
+          items: (pis ?? []).filter((it) => it.phase_id === ph.id).map((it) => toPhaseItem(it as PlanItemRow)),
+        })),
+    })).filter((p) => p.phases.length > 0);
+  }
+  const nextStartMin = earliestNextStart(
+    plans.map((p) => ({ id: p.id, start: p.start_date, end: p.end_date, lastCompletion: lastCompletionOf(p.id) })),
+    today,
+  );
 
   const lastRecord = recent[0];
 
@@ -286,14 +342,16 @@ export default async function PacienteFichaPage({
           </div>
 
           <TreatmentHistory patientId={patient.id} phases={phases} weeks={weeks} selectedId={current?.id ?? null} />
-          {patient.active && plans.length > 0 && !nextPlan && (
+          {patient.active && !nextPlan && (copySource || protocolOptions.length > 0) && (
             <div className="flex flex-col gap-gutter-sm">
               <span className="text-label-md text-on-surface-variant">
                 {todayPlan
-                  ? 'Programa la siguiente pauta para que empiece cuando termine la actual.'
-                  : 'No tiene una pauta vigente. Programa la siguiente; las anteriores quedan en la historia.'}
+                  ? '¿Pasa a otra etapa? Copia esta pauta o parte de un protocolo y ajusta la dosis.'
+                  : plans.length === 0
+                    ? 'También puedes partir de un protocolo del servicio y ajustar la dosis.'
+                    : 'No tiene una pauta vigente. Programa la siguiente; las anteriores quedan en la historia.'}
               </span>
-              <NewPlanForm patientId={patient.id} defaultStart={nextStart} defaultEnd={addDaysISO(nextStart, 27)} />
+              <NextPhaseForm patientId={patient.id} current={copySource} protocols={protocolOptions} earliestStart={nextStartMin} />
             </div>
           )}
 

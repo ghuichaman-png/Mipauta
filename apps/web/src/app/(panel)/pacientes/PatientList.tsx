@@ -20,6 +20,8 @@ interface Props {
   ownerNames?: Map<string, string>;
   /** Adherencia y estado por paciente (id). */
   statuses?: Map<string, ListStatus>;
+  /** Zonas o lesiones ya usadas y nombres de protocolos, para escribir la condición igual que el resto del equipo. */
+  conditionSuggestions?: string[];
 }
 
 /** Orden de atención: dolor abierto, luego sin registro, luego el resto (se conserva el orden original dentro de cada grupo). */
@@ -32,7 +34,7 @@ function attention(st: ListStatus | undefined): number {
 const HOT_ROW = 'bg-[linear-gradient(90deg,var(--color-error-container),transparent_60%)]';
 
 /** Lista de pacientes. La búsqueda corre en el navegador: un nombre escrito aquí nunca viaja en la URL ni al servidor. */
-export function PatientList({ patients, selectedId, q, showDischarged, ownerNames, statuses }: Props) {
+export function PatientList({ patients, selectedId, q, showDischarged, ownerNames, statuses, conditionSuggestions = [] }: Props) {
   const { status, nameOf } = useNames();
   const [query, setQuery] = useState(q);
   const needle = searchable(query);
@@ -75,7 +77,7 @@ export function PatientList({ patients, selectedId, q, showDischarged, ownerName
         />
       </div>
 
-      {!showDischarged && <NewPatientForm />}
+      {!showDischarged && <NewPatientForm suggestions={conditionSuggestions} />}
 
       {!compact && rows.length > 0 && (
         <div

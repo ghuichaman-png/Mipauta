@@ -105,7 +105,7 @@ describe('buildReport', () => {
 
   it('filas por paciente ordenadas por código, sin dados de alta sin sesiones', () => {
     expect(r.rows.map((x) => x.code)).toEqual(['TRX-0001', 'TRX-0002', 'TRX-0003']);
-    expect(r.rows[0]).toEqual({ code: 'TRX-0001', zone: 'Rodilla', owner: 'Ana', ratePct: 50, done: 5, scheduled: 10, painAvg: 3, linked: true, discharged: false });
+    expect(r.rows[0]).toEqual({ code: 'TRX-0001', zone: 'Rodilla', protocol: 'Sin protocolo', owner: 'Ana', ratePct: 50, done: 5, scheduled: 10, painAvg: 3, linked: true, discharged: false });
     expect(r.rows[2]).toMatchObject({ ratePct: null, linked: false, zone: 'Sin pauta' });
   });
 });
@@ -147,5 +147,17 @@ describe('historia en reportes', () => {
     expect(r.kpis.adherenceScheduled).toBe(4);
     expect(r.kpis.adherenceDone).toBe(1);
     expect(r.rows.map((x) => [x.code, x.discharged])).toEqual([['TRX-0009', true]]);
+  });
+});
+
+describe('reportes por protocolo', () => {
+  it('agrupa por el protocolo de cada paciente; sin protocolo va aparte', () => {
+    const withProtocol = { ...p1, protocol: 'Rodilla post LCA' };
+    const r = buildReport([withProtocol, p2], owners, TODAY, 4, { now: NOW, reviewed: new Set() });
+    expect(r.byProtocol.map((g) => [g.name, g.patients])).toEqual([
+      ['Rodilla post LCA', 1],
+      ['Sin protocolo', 1],
+    ]);
+    expect(r.rows.find((x) => x.code === 'TRX-0001')!.protocol).toBe('Rodilla post LCA');
   });
 });
