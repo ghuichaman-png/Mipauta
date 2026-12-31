@@ -70,7 +70,7 @@ export const MEASURE_SEGMENTS = {
 // troncoTibia: grados que se inclina el tronco del fantasma por cada grado de la tibia (1 = paralelos).
 export const EXERCISES = {
   sentadilla: {
-    nombre: 'Sentadilla', vista: 'De lado, cuerpo entero', principal: 'rodilla',
+    nombre: 'Sentadilla', vista: 'De perfil, cuerpo entero', principal: 'rodilla',
     reposo: 170, meta: 95, ida: 'excentrica', troncoTibia: 1,
     tempo: { ida: 2.0, vuelta: 1.0 },
     limites: [
@@ -79,7 +79,7 @@ export const EXERCISES = {
     msgRango: 'Baja un poco más',
   },
   sentarsePararse: {
-    nombre: 'Sentarse y pararse de una silla', vista: 'De lado, cuerpo entero', principal: 'rodilla',
+    nombre: 'Sentarse y pararse de una silla', vista: 'De perfil, cuerpo entero', principal: 'rodilla',
     reposo: 95, meta: 165, ida: 'concentrica', troncoTibia: 1,
     tempo: { ida: 1.0, vuelta: 2.0 },
     limites: [
@@ -88,7 +88,7 @@ export const EXERCISES = {
     msgRango: 'Párate completo',
   },
   curl: {
-    nombre: 'Curl de bíceps', vista: 'De lado, de la cadera hacia arriba', principal: 'codo',
+    nombre: 'Curl de bíceps', vista: 'De perfil, de la cadera hacia arriba', principal: 'codo',
     reposo: 155, meta: 55, ida: 'concentrica',
     tempo: { ida: 1.0, vuelta: 2.0 },
     limites: [
@@ -141,11 +141,25 @@ export function visibleEnough(landmarks, ex, s, min = 0.5) {
   return true;
 }
 
+// Ancho de los hombros respecto del largo del tronco, en la imagen: cerca de 0,75 de frente y casi 0 de perfil.
+// NaN si no se ven un hombro y una cadera: sin eso no se sabe. aspect: ancho/alto de la imagen.
+export function shoulderSpread(landmarks, aspect = 1) {
+  const seen = (n) => LM[n].some((i) => (landmarks[i]?.visibility ?? 0) >= 0.35);
+  if (!seen('hombro') || !seen('cadera')) return NaN;
+  const [a, b, c, d] = [11, 12, 23, 24].map((i) => ({ x: landmarks[i].x * aspect, y: landmarks[i].y }));
+  const h = mid(a, b), k = mid(c, d), tronco = Math.hypot(h.x - k.x, h.y - k.y);
+  return tronco > 0.03 ? Math.hypot(a.x - b.x, a.y - b.y) / tronco : NaN;
+}
+// Desde qué ancho se considera que no está de perfil (0,45 ≈ girado 35°). En la serie es más tolerante, para no
+// interrumpir por poco. Propuesta por ajustar con videos de perfil.
+export const PERFIL = { empezar: 0.45, serie: 0.55 };
+
 // Revisa si el cuerpo que el ejercicio necesita se ve en la imagen. Es tolerante a propósito:
 // solo bloquea si falta un punto o la persona se ve muy chica; el centrado es solo una sugerencia.
 // landmarks normalizados (0-1). Devuelve { ok, msg, hint, box, parts } (parts: cada punto y si se ve).
 // view: franja horizontal de la imagen que se ve en pantalla (0-1), para sugerir el centrado.
-export function framing(landmarks, ex, s, view = { x0: 0, x1: 1 }, aspect = 1) {
+// spread, maxSpread: ancho de hombros (se puede pasar suavizado) y máximo aceptado en los ejercicios de perfil.
+export function framing(landmarks, ex, s, view = { x0: 0, x1: 1 }, aspect = 1, spread = shoulderSpread(landmarks, aspect), maxSpread = PERFIL.empezar) {
   const names = new Set();
   for (const m of [ex.principal, ...ex.limites.map((l) => l.medida)])
     for (const seg of MEASURE_SEGMENTS[m]) seg.forEach((n) => names.add(n));
@@ -156,12 +170,14 @@ export function framing(landmarks, ex, s, view = { x0: 0, x1: 1 }, aspect = 1) {
   const box = vis.length
     ? { x0: Math.min(...vis.map((l) => l.x)), x1: Math.max(...vis.map((l) => l.x)), y0: Math.min(...vis.map((l) => l.y)), y1: Math.max(...vis.map((l) => l.y)) }
     : null;
+  // De frente, el ángulo de una rodilla o un codo se aplasta en la imagen y no sirve: es lo primero que se corrige.
+  if (!isFrontal(ex) && spread > maxSpread) return { ok: false, girar: true, msg: 'Ponte de perfil', hint: 'Gira tu cuerpo: un hombro hacia el celular', box, parts };
   if (missing.length) {
     const pies = missing.includes('tobillo'), rodillas = missing.includes('rodilla');
     const manos = missing.includes('muneca') || missing.includes('codo');
     const fuera = parts.filter((p) => !p.ok && p.l && (p.l.y >= 0.99 || p.l.y <= 0.01 || p.l.x >= 0.99 || p.l.x <= 0.01));
     const msg = pies || rodillas ? 'No veo tus pies' : manos ? 'No veo tus manos' : 'No te veo completo';
-    const hint = fuera.length ? 'Aléjate un paso o apunta el celular más abajo' : 'Ponte de lado y que nada te tape';
+    const hint = fuera.length ? 'Aléjate un paso o apunta el celular más abajo' : isFrontal(ex) ? 'Que nada te tape' : 'Ponte de perfil y que nada te tape';
     return { ok: false, msg, hint, box, parts };
   }
   if (box.y1 - box.y0 < 0.22 && !(isFrontal(ex) && Math.abs(landmarks[11].x - landmarks[12].x) > 0.25 * (view.x1 - view.x0))) return { ok: false, msg: 'Te veo muy lejos', hint: 'Acércate un paso', box, parts };

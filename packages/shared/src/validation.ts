@@ -10,9 +10,9 @@ const optInt = (min: number, max: number) => z.number().int().min(min).max(max).
 export const CAMERA_KEYS = ['sentadilla', 'sentarsePararse', 'curl', 'abduccion'] as const;
 export type CameraKey = (typeof CAMERA_KEYS)[number];
 export const CAMERA_LABELS: Record<CameraKey, string> = {
-  sentadilla: 'Sentadilla (de lado)',
-  sentarsePararse: 'Sentarse y pararse de una silla (de lado)',
-  curl: 'Curl de bíceps (de lado)',
+  sentadilla: 'Sentadilla (de perfil)',
+  sentarsePararse: 'Sentarse y pararse de una silla (de perfil)',
+  curl: 'Curl de bíceps (de perfil)',
   abduccion: 'Elevación lateral de hombro (de frente)',
 };
 

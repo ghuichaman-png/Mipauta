@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  AHEAD, bendSide, chooseSide, Ema, framing, JumpFilter, EXERCISES, facing, ghostPose, ghostProgress, guideAt, guideFigure, LM, MEASURES, RepTracker, smoothingFor, tempoCue, visibleRange,
+  AHEAD, bendSide, chooseSide, Ema, framing, PERFIL, shoulderSpread, JumpFilter, EXERCISES, facing, ghostPose, ghostProgress, guideAt, guideFigure, LM, MEASURES, RepTracker, smoothingFor, tempoCue, visibleRange,
 } from '../../public/tecnica/coach.js';
 
 /** Curl simulado: sube en 1,5 s, pausa 0,3 s, baja en 2,5 s y descansa 0,7 s. */
@@ -159,6 +159,42 @@ describe('guía de la repetición', () => {
 });
 
 // Casos sacados de un video real: persona sentada, de frente, que sube los dos brazos.
+describe('ejercicios de perfil', () => {
+  /** Cuerpo de pie girado `g` grados desde el perfil (0 = perfil, 90 = de frente), en una imagen vertical. */
+  const aspect = 9 / 16;
+  const cuerpo = (g) => {
+    const lms = Array.from({ length: 33 }, () => ({ x: 0.5, y: 0.5, visibility: 0.9 }));
+    const pon = (n, ancho, y) => LM[n].forEach((i, k) => { lms[i] = { x: 0.5 + ((k ? -1 : 1) * ancho * Math.sin((g * Math.PI) / 180)) / 2 / aspect, y, visibility: 0.9 }; });
+    pon('hombro', 0.19, 0.25); pon('codo', 0.22, 0.38); pon('muneca', 0.22, 0.5); pon('cadera', 0.13, 0.5); pon('rodilla', 0.13, 0.7); pon('tobillo', 0.13, 0.9);
+    return lms;
+  };
+  const ver = (g, ex, max) => framing(cuerpo(g), ex, 'izq', { x0: 0, x1: 1 }, aspect, undefined, max);
+
+  it.each(['curl', 'sentadilla', 'sentarsePararse'])('%s: de frente pide girarse y de perfil parte', (k) => {
+    expect(ver(90, EXERCISES[k])).toMatchObject({ ok: false, girar: true, msg: 'Ponte de perfil' });
+    expect(ver(45, EXERCISES[k]).girar).toBe(true);
+    expect(ver(20, EXERCISES[k]).ok).toBe(true);
+    expect(ver(0, EXERCISES[k]).ok).toBe(true);
+  });
+
+  it('en la serie tolera un poco más de giro que para empezar', () => {
+    expect(ver(40, EXERCISES.curl).girar).toBe(true);
+    expect(ver(40, EXERCISES.curl, PERFIL.serie).girar).toBeUndefined();
+    expect(ver(90, EXERCISES.curl, PERFIL.serie).girar).toBe(true);
+  });
+
+  it('la elevación de hombro sigue siendo de frente', () => {
+    expect(ver(90, EXERCISES.abduccion).girar).toBeUndefined();
+  });
+
+  it('sin ver hombros o caderas no opina', () => {
+    const lms = cuerpo(90);
+    for (const i of LM.cadera) lms[i].visibility = 0.1;
+    expect(shoulderSpread(lms, aspect)).toBeNaN();
+    expect(framing(lms, EXERCISES.curl, 'izq', { x0: 0, x1: 1 }, aspect).girar).toBeUndefined();
+  });
+});
+
 describe('persona sentada de frente', () => {
   const ex = EXERCISES.abduccion;
   // tramos: [segundos, ángulo final]; extra: otras medidas según el tiempo

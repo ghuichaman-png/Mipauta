@@ -1,6 +1,6 @@
 // Modo cámara: sigue el cuerpo, cuenta y corrige.
 import { createLandmarker } from './pose.js';
-import { EXERCISES, MEASURE_LABEL, MEASURE_SEGMENTS, LM, BONES, JOINTS, RepTracker, Ema, JumpFilter, chooseSide, isFrontal, measure, measureSeen, framing, visibleEnough, visibleRange, smoothingFor, phaseName, ghostPose, ghostProgress, guideAt, bendSide, facing, tempoCue, AHEAD } from './coach.js';
+import { EXERCISES, MEASURE_LABEL, MEASURE_SEGMENTS, LM, BONES, JOINTS, RepTracker, Ema, JumpFilter, chooseSide, isFrontal, measure, measureSeen, framing, shoulderSpread, PERFIL, visibleEnough, visibleRange, smoothingFor, phaseName, ghostPose, ghostProgress, guideAt, bendSide, facing, tempoCue, AHEAD } from './coach.js';
 import { $, RN, target, totalSeries, serieText, intParam, clone, pref, savePref, rules, saveRules, fixedRules, ex, say, bones, drawFigure } from './comun.js';
 
 {
@@ -145,12 +145,12 @@ import { $, RN, target, totalSeries, serieText, intParam, clone, pref, savePref,
   $('flip').onclick = async () => { pref.cam = pref.cam === 'user' ? 'environment' : 'user'; savePref(); try { await openCamera(); } catch {} };
 
   // ---------- Estados: idle (vista previa), framing (esperando encuadre), running (serie) ----------
-  let finishTimer, lastT = 0;
+  let finishTimer, lastT = 0, spreadT = 0;
   let state = 'idle', tracker = null, sideNow = 'izq', wakeLock = null;
   const smooth = {}, jumps = {};
   let frames = 0, fpsT = performance.now(), lastVideoTime = -1, lastTick = 0;
   let pendingMsg = '', pendingSince = 0, badSince = 0;
-  let okSince = 0, lostSince = 0, lastFrameMsg = '', loopOn = false, framingStart = 0;
+  let okSince = 0, lostSince = 0, lastFrameMsg = '', pideGirar = false, loopOn = false, framingStart = 0;
 
   // ---------- Guía de la repetición: tarjeta y fantasma ----------
   // rest: puntos en reposo (suavizados); rep: la repetición en curso { ini, giro, t0, ahead, warned }. Nada se guarda.
@@ -240,12 +240,12 @@ import { $, RN, target, totalSeries, serieText, intParam, clone, pref, savePref,
     try { wakeLock = await navigator.wakeLock?.request('screen'); } catch {}
     tracker = new RepTracker(ex()); resetGuide();
     clearTimeout(finishTimer); showCount(0);
-    state = 'framing'; setBusy(); sideNow = null; okSince = badSince = 0; lastFrameMsg = pendingMsg = '';
+    state = 'framing'; setBusy(); sideNow = null; okSince = badSince = 0; lastFrameMsg = pendingMsg = ''; pideGirar = false;
     $('go').textContent = 'Terminar'; $('go').classList.add('stop');
     $('exName').hidden = true;
-    cue('Ponte en posición', 'info', 0, `${ex().vista}. Celular a la altura de la cadera, a 2 o 3 metros`);
+    cue('Ponte en posición', 'info', 0, `${ex().vista}. Celular de pie, a la altura de la cadera y a 2 o 3 metros`);
     framingStart = performance.now() / 1000;
-    say(`${ex().nombre}${target ? `, ${target} repeticiones` : ''}. Ponte en posición`, { always: true });
+    say(`${ex().nombre}${target ? `, ${target} repeticiones` : ''}. ${isFrontal(ex()) ? 'Ponte de frente' : 'Ponte de perfil'} al celular`, { always: true });
   }
 
   function stop() {
@@ -280,7 +280,7 @@ import { $, RN, target, totalSeries, serieText, intParam, clone, pref, savePref,
 
   function process(lms, t) {
     const e = ex();
-    if (!lms) { onFrame({ ok: false, msg: 'No te veo', hint: 'Ponte frente a la cámara', box: null }, t, false); drawFrame(null); return; }
+    if (!lms) { onFrame({ ok: false, msg: 'No te veo', hint: 'Ponte donde el celular te vea completo', box: null }, t, false); drawFrame(null); return; }
     const pts = toPx(lms), m = {}, alpha = smoothingFor(lastT ? t - lastT : 0);
     lastT = t;
     const angs = {};
@@ -292,9 +292,14 @@ import { $, RN, target, totalSeries, serieText, intParam, clone, pref, savePref,
     // El lado queda fijo mientras dura la repetición
     if (pref.lado !== 'auto') sideNow = pref.lado;
     else if (!sideNow || state !== 'running' || tracker.phase === 'reposo') sideNow = chooseSide(lms, e, sideNow, angs);
-    const fr = framing(lms, e, sideNow, visibleRange(canvas.width, canvas.height, innerWidth, innerHeight), canvas.width / canvas.height);
-    const trackable = visibleEnough(lms, e, sideNow, 0.35); // basta con ver la articulación principal
-    onFrame(fr, t, trackable);
+    const aspect = canvas.width / canvas.height;
+    const ancho = shoulderSpread(lms, aspect);
+    if (Number.isFinite(ancho)) spreadT = t;
+    else if (t - spreadT > 1) delete smooth.spread; // hace rato que no se ven hombros y caderas: no se supone nada
+    const spread = (smooth.spread ??= new Ema(0.5)).push(ancho, alpha * 0.4) ?? NaN; // más lento que los ángulos: un giro real dura
+    const fr = framing(lms, e, sideNow, visibleRange(canvas.width, canvas.height, innerWidth, innerHeight), aspect, spread, state === 'running' ? PERFIL.serie : PERFIL.empezar);
+    const trackable = !fr.girar && visibleEnough(lms, e, sideNow, 0.35); // basta con ver la articulación principal, y de perfil si corresponde
+    onFrame(fr, t, trackable, isFrontal(e) || spread <= PERFIL.empezar);
     m[e.principal] = angs[sideNow];
     for (const { medida: k } of e.limites) {
       // sin ver bien sus puntos no se corrige: evita avisos inventados
@@ -324,7 +329,8 @@ import { $, RN, target, totalSeries, serieText, intParam, clone, pref, savePref,
     tick(988, 0.15); cue('¡Comienza!', 'good'); say('Comienza', { always: true });
   }
   $('force').onclick = () => { if (state === 'framing') beginSet(); };
-  function onFrame(fr, t, trackable) {
+  // orientado: se comprobó que está en la posición del ejercicio. Sin eso no se ofrece partir igual.
+  function onFrame(fr, t, trackable, orientado = false) {
     if (state === 'idle' || state === 'done') return;
     if (state === 'framing') {
       if (fr.ok) {
@@ -337,10 +343,10 @@ import { $, RN, target, totalSeries, serieText, intParam, clone, pref, savePref,
       if (okSince && t - badSince < 0.3) return; // un cuadro malo no reinicia la espera
       okSince = 0;
       // Si tras 6 s no logra el encuadre completo pero sí se ve la articulación principal, ofrece partir igual.
-      $('force').hidden = !(trackable && t - framingStart > 6);
+      $('force').hidden = !(trackable && orientado && !pideGirar && t - framingStart > 6);
       // El mensaje cambia solo si el problema se mantiene: así no alterna entre "acércate" y "aléjate"
       if (fr.msg !== pendingMsg) { pendingMsg = fr.msg; pendingSince = t; }
-      if (fr.msg !== lastFrameMsg && (!lastFrameMsg || t - pendingSince > 0.7)) { lastFrameMsg = fr.msg; cue(fr.msg, 'info', 0, fr.hint); say(`${fr.msg}. ${fr.hint}`, { gap: 15000 }); }
+      if (fr.msg !== lastFrameMsg && (!lastFrameMsg || t - pendingSince > 0.7)) { lastFrameMsg = fr.msg; pideGirar = !!fr.girar; cue(fr.msg, 'info', 0, fr.hint); say(`${fr.msg}. ${fr.hint}`, { gap: 15000 }); }
       return;
     }
     // durante la serie

@@ -157,7 +157,7 @@ export function VideoStart({ onResult }: { onResult: (r: VideoResult) => void })
             />
           </label>
           <p className="text-label-md text-on-surface">Solo videos del equipo, nunca de pacientes.</p>
-          <Hint>MP4 o WebM, máx. 50 MB. Además mide recorrido y ritmo: grábalo de lado (de frente si es hombro), cuerpo entero, 3 a 5 repeticiones.</Hint>
+          <Hint>MP4 o WebM, máx. 50 MB. Además mide recorrido y ritmo: grábalo de perfil (de frente si es hombro), cuerpo entero, 3 a 5 repeticiones.</Hint>
         </div>
       </div>
       <ErrorText>{error ?? undefined}</ErrorText>
