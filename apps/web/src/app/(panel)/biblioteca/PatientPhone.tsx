@@ -29,7 +29,7 @@ export function PatientPhone({ d, coach, ex, file }: { d: ExerciseDraft; coach: 
   const serie = `Serie 1 de ${n(d.sets) ?? 1}`;
   const total = n(d.reps) ?? 10;
   const thumb = d.media === 'image' ? file : d.media === 'video_link' ? videoThumbnail(d.url) : null;
-  const TABS: [Tab, string, boolean][] = [['ej', 'Ejercicio', true], ['guia', 'Con figura', !!fig], ['cam', 'Con cámara', !!cam], ['lista', 'Mi rutina', true]];
+  const TABS: [Tab, string, boolean][] = [['ej', 'Ejercicio', true], ['guia', 'Con figura', !!fig], ['cam', 'Con cámara', !!cam], ['lista', 'Hoy', true]];
 
   const outline = 'rounded-md border-2 border-ink p-3 text-center text-[14px] font-bold';
   const solid = `${outline} bg-ink text-white`;
@@ -38,7 +38,7 @@ export function PatientPhone({ d, coach, ex, file }: { d: ExerciseDraft; coach: 
   if (tab === 'lista') {
     screen = (
       <div className="flex min-h-full flex-col gap-2.5 bg-[#f3f5f9] p-4">
-        <p className="text-[13px] font-bold">Mi rutina · Hoy</p>
+        <p className="text-[13px] font-bold">Hoy</p>
         <p className="font-display text-[40px] leading-none">3 ejercicios</p>
         {[
           { t: title, s: [dose.big, d.hint.trim()].filter(Boolean).join(' · '), img: thumb, cam: !!cam, soft: false },

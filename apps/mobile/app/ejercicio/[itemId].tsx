@@ -105,7 +105,7 @@ function DetalleContent({ snap, itemId }: { snap: Snapshot; itemId: string }) {
       <StatusBar style="dark" />
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         <View style={styles.nav}>
-          <Pressable accessibilityRole="button" accessibilityLabel="Volver a Mi rutina" onPress={() => router.back()} style={styles.back}>
+          <Pressable accessibilityRole="button" accessibilityLabel="Volver a Hoy" onPress={() => router.back()} style={styles.back}>
             <MaterialIcons name="arrow-back" size={22} color={ink} />
             <Text variant="labelLg" color={ink}>Volver</Text>
           </Pressable>

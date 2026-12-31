@@ -48,7 +48,7 @@ export default function TabsLayout() {
   return (
     <View style={{ flex: 1 }}>
       <Tabs screenOptions={{ headerShown: false }} tabBar={(props) => <FloatingTabBar {...props} />}>
-        <Tabs.Screen name="index" options={{ title: 'Mi rutina' }} />
+        <Tabs.Screen name="index" options={{ title: 'Hoy' }} />
         <Tabs.Screen name="pauta" options={{ title: 'Mi pauta' }} />
         <Tabs.Screen name="progreso" options={{ title: 'Mi progreso' }} />
       </Tabs>
