@@ -21,7 +21,7 @@ Qué agrega y por qué. Migración `supabase/migrations/0013_cierre_ciclos.sql`.
 
 ## Técnica medida con la cámara
 
-- La ficha muestra, por ejercicio, lo que midió la cámara del celular en las últimas 5 sesiones: % de repeticiones bien hechas, rango alcanzado, tiempos de ida y vuelta, cambio de velocidad dentro de la serie y las correcciones más repetidas. Con detalle por sesión.
+- La ficha muestra, por ejercicio, lo que midió la cámara del celular en las últimas 5 sesiones: % de repeticiones con rango completo, rango alcanzado, tiempos de ida y vuelta, cambio de velocidad dentro de la serie y las correcciones más repetidas. Con detalle por sesión.
 - Solo aparece si hay mediciones. Lee `completions.camera_metrics`, que ya guardaba la app del paciente.
 
 ## Registro de cambios

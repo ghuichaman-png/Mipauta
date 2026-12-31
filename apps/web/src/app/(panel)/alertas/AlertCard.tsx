@@ -118,7 +118,7 @@ export function AlertCard({ alert }: { alert: AlertCardData }) {
             maxLength={280}
             value={note}
             onChange={(e) => setNote(e.target.value)}
-            hint="Queda en la ficha. No escribas nombres ni datos personales."
+            hint="Se ve en esta bandeja, en «Ver revisadas». No escribas nombres ni datos personales."
           />
           {error && (
             <span role="alert" className="text-label-sm text-error-ink">

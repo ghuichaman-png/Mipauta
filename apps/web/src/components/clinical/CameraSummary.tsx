@@ -18,7 +18,7 @@ export function CameraSummary({ exercises }: { exercises: CameraExercise[] }) {
           </div>
           <dl className="grid grid-cols-2 gap-gutter-sm sm:grid-cols-4">
             <div>
-              <dt className="text-label-sm text-on-surface-variant">Bien hechas</dt>
+              <dt className="text-label-sm text-on-surface-variant">Rango completo</dt>
               <dd className="text-title-md text-on-surface">{fmt(e.recent.validasPct, '%')}</dd>
             </div>
             <div>
@@ -48,7 +48,7 @@ export function CameraSummary({ exercises }: { exercises: CameraExercise[] }) {
                 <tr>
                   <th className="py-1 pr-2 font-normal">Día</th>
                   <th className="py-1 pr-2 font-normal">Series</th>
-                  <th className="py-1 pr-2 font-normal">Bien hechas</th>
+                  <th className="py-1 pr-2 font-normal">Rango completo</th>
                   <th className="py-1 pr-2 font-normal">Puntaje</th>
                   <th className="py-1 pr-2 font-normal">Rango</th>
                 </tr>
