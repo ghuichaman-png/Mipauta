@@ -127,3 +127,14 @@ describe('weekStatus', () => {
     expect(r.map((d) => d.state)).toEqual(['hecho', 'descanso', 'omitido', 'descanso', 'parcial', 'descanso', 'descanso']);
   });
 });
+
+describe('itemsForDate con vigencia', () => {
+  it('excluye un ítem antes de active_from y después de active_until', () => {
+    const items: PlanItem[] = [
+      { id: 'a', schedule: { kind: 'weekdays', days: [3] }, active_until: '2026-12-08' },
+      { id: 'b', schedule: { kind: 'weekdays', days: [3] }, active_from: '2026-12-09' },
+    ];
+    expect(itemsForDate(items, '2026-12-02').map((i) => i.id)).toEqual(['a']);
+    expect(itemsForDate(items, '2026-12-09').map((i) => i.id)).toEqual(['b']);
+  });
+});

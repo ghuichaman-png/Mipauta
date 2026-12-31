@@ -31,6 +31,8 @@ export type ItemRow = PlanItem & {
   hold_seconds: number | null;
   notes: string | null;
   position: number;
+  /** Versión anterior que este ítem reemplazó (cambio de días o dosis desde el panel). */
+  replaces_id?: string | null;
   exercise: ExerciseRow;
 };
 
@@ -103,7 +105,7 @@ export async function loadSnapshot(): Promise<LoadResult> {
   const { data: items, error: iErr } = await supabase
     .from('plan_items')
     .select(
-      'id, plan_id, exercise_id, sets, reps, duration_seconds, hold_seconds, schedule, notes, position, exercise:exercises(id, title, description, body_region, media_type, media_url, storage_path, execution_hint, instructions, dose_type, camera_key, camera_check, camera_rules)',
+      'id, plan_id, exercise_id, sets, reps, duration_seconds, hold_seconds, schedule, notes, position, active_from, active_until, replaces_id, exercise:exercises(id, title, description, body_region, media_type, media_url, storage_path, execution_hint, instructions, dose_type, camera_key, camera_check, camera_rules)',
     )
     .eq('plan_id', plan.id)
     .order('position', { ascending: true });

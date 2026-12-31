@@ -5,6 +5,7 @@ import { useCallback, useRef, useState } from 'react';
 import { StatusBar } from 'expo-status-bar';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { FigureDemo } from '../../src/components/FigureDemo';
+import { visibleItems } from '../../src/lib/vigencia';
 import { FinishSheet, type Feedback, type FinishStep } from '../../src/components/FinishSheet';
 import { HoldTimer } from '../../src/components/HoldTimer';
 import { MediaPlayer } from '../../src/components/MediaPlayer';
@@ -55,7 +56,7 @@ function DetalleContent({ snap, itemId }: { snap: Snapshot; itemId: string }) {
 
   const today = itemsForDate(snap.items, snap.today);
   const scheduledToday = today.some((i) => i.id === item.id);
-  const list = scheduledToday ? today : snap.items;
+  const list = scheduledToday ? today : visibleItems(snap.items, snap.today);
   const index = list.findIndex((i) => i.id === item.id) + 1;
   const week = treatmentWeek(snap.plan.start_date, snap.today) ?? 1;
   const trainer = snap.trainer ? snap.trainer : 'tu tratante';

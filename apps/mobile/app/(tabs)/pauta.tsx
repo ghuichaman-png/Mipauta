@@ -8,6 +8,7 @@ import { Button, Card, Screen, Text } from '../../src/components/ui';
 import { doseParts } from '@app/shared';
 import { useAppState } from '../../src/lib/appState';
 import { formatLongDate } from '../../src/lib/dates';
+import { visibleItems } from '../../src/lib/vigencia';
 import { usePatient } from '../../src/lib/patientData';
 import {
   cancelReminder,
@@ -112,7 +113,7 @@ export default function Pauta() {
             {`Del ${formatLongDate(snap.plan.start_date).toLowerCase()} al ${formatLongDate(snap.plan.end_date).toLowerCase()}`}
           </Text>
           <View>
-            {snap.items.map((item) => {
+            {visibleItems(snap.items, snap.today).map((item) => {
               const dose = doseParts(item);
               return (
                 <Pressable

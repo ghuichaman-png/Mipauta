@@ -24,7 +24,13 @@ export interface PatientClinicalInput {
   active: boolean;
   /** ISO; null = sin vincular */
   deviceLinkedAt: string | null;
+  /**
+   * Programación del paciente. Puede reunir varias pautas seguidas: cada ítem trae su vigencia
+   * (active_from / active_until, acotada a su pauta), así que los días entre pautas no tienen ítems.
+   */
   plan: { start: string; end: string; items: PlanItem[] } | null;
+  /** Pauta que incluye hoy, si plan reúne varias. Ausente = se usa plan (una sola pauta). */
+  currentPlan?: { start: string; end: string } | null;
   completions: (Completion & { id: string; createdAt: string; note: string | null; sensations: string[] })[];
 }
 
@@ -121,7 +127,8 @@ export function patientAlerts(input: PatientClinicalInput, now: Date, today: str
   }
 
   const plan = input.plan;
-  if (input.deviceLinkedAt && plan && today >= plan.start && today <= plan.end) {
+  const current = input.currentPlan === undefined ? plan : input.currentPlan;
+  if (input.deviceLinkedAt && plan && current && today >= current.start && today <= current.end) {
     const lastSession = lastScheduledBefore(plan.items, plan.start, plan.end, today);
     if (lastSession && !input.completions.some((c) => c.date === lastSession)) {
       let lastRecord: string | null = null;
@@ -152,7 +159,8 @@ export function patientSummary(
   linked: boolean;
 } {
   const plan = input.plan;
-  const win = plan ? adherenceWindow(plan.start, plan.end, today) : null;
+  // Últimos 14 días hasta hoy: si la pauta ya terminó, sin sesiones programadas (no la adherencia de su final).
+  const win = plan ? adherenceWindow(plan.start, today, today) : null;
   const a = plan && win ? adherence(plan.items, input.completions, win.start, win.end) : { scheduled: 0, done: 0, rate: null };
   return {
     adherence: { ...a, level: adherenceLevel(a.rate) },

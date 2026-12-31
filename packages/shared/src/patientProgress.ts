@@ -23,10 +23,15 @@ function fmt(ms: number): string {
   return new Date(ms).toISOString().slice(0, 10);
 }
 
-/** Ítems programados en `date` (YYYY-MM-DD) según su calendario semanal. */
+/** El ítem vale en `date` (YYYY-MM-DD) según su vigencia (active_from / active_until). */
+export function isItemActive(item: PlanItem, date: string): boolean {
+  return (!item.active_from || date >= item.active_from) && (!item.active_until || date <= item.active_until);
+}
+
+/** Ítems programados en `date` (YYYY-MM-DD) según su calendario semanal y su vigencia. */
 export function itemsForDate<T extends PlanItem>(items: T[], date: string): T[] {
   const dow = new Date(utc(date)).getUTCDay();
-  return items.filter((i) => i.schedule.days.includes(dow as never));
+  return items.filter((i) => i.schedule.days.includes(dow as never) && isItemActive(i, date));
 }
 
 function doneKeys(completions: Completion[]): Set<string> {

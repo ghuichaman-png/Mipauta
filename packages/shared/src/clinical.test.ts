@@ -191,3 +191,17 @@ describe('patientSummary', () => {
     expect(s.linked).toBe(false);
   });
 });
+
+describe('varias pautas reunidas (historia)', () => {
+  const OLD: PlanItem = { ...ITEM, id: 'old', active_from: '2026-11-02', active_until: '2026-11-25' };
+
+  it('sin pauta vigente (currentPlan null) no hay alerta de "sin registro" aunque la anterior tenga días sin registro', () => {
+    const input = base({ plan: { start: '2026-11-02', end: '2026-11-25', items: [OLD] }, currentPlan: null });
+    expect(patientAlerts(input, NOW, TODAY).filter((a) => a.kind === 'sin_registro')).toEqual([]);
+  });
+
+  it('resumen: la adherencia de 14 días mira hasta hoy, no el final de una pauta ya terminada', () => {
+    const input = base({ plan: { start: '2026-11-02', end: '2026-11-25', items: [OLD] }, currentPlan: null });
+    expect(patientSummary(input, TODAY).adherence).toMatchObject({ scheduled: 0, rate: null });
+  });
+});

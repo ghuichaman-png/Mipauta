@@ -6,6 +6,10 @@ export type CompletionStatus = 'hecho' | 'no_pude';
 export interface PlanItem {
   id: string;
   schedule: Schedule;
+  /** Primer día en que vale (YYYY-MM-DD); null o ausente = desde el inicio de su pauta. */
+  active_from?: string | null;
+  /** Último día en que vale (YYYY-MM-DD); null o ausente = hasta el fin de su pauta. */
+  active_until?: string | null;
 }
 
 export interface Completion {

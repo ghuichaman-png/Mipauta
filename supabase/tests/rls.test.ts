@@ -491,6 +491,27 @@ describe('Fase 3: dispositivos de paciente', () => {
     await expect(asUser(fdb, U.kineA, `update exercises set camera_key = 'otro' where id = $1`, [EX])).rejects.toThrow();
     expect((await asUser<{ k: string }>(fdb, D.one, 'select camera_key as k from exercises')).rows).toEqual([{ k: 'sentadilla' }]);
   });
+
+  it('Historia: D1 registra un ítem solo dentro de su vigencia; la versión nueva toma desde su fecha', async () => {
+    const NEW = '30000000-0000-0000-0000-0000000000a2';
+    await asUser(fdb, U.kineA, `update plan_items set active_until = '2026-12-05' where id = $1`, [ITEM.a]);
+    await asUser(
+      fdb,
+      U.kineA,
+      `insert into plan_items(id, plan_id, exercise_id, sets, reps, schedule, active_from, replaces_id)
+       values ($1,$2,$3,3,12,'{"kind":"weekdays","days":[1,3,5]}','2026-12-06',$4)`,
+      [NEW, PLAN.a, EX, ITEM.a],
+    );
+    const ins = (item: string, date: string) =>
+      asUser(fdb, D.one, `insert into completions(plan_item_id, session_date, status) values ($1,$2,'hecho')`, [item, date]);
+    expect((await ins(ITEM.a, '2026-12-05')).affectedRows).toBe(1); // dentro de la vigencia del ítem anterior
+    await expect(ins(ITEM.a, '2026-12-06')).rejects.toThrow(); // el anterior ya terminó
+    expect((await ins(NEW, '2026-12-06')).affectedRows).toBe(1);
+    await expect(ins(NEW, '2026-12-04')).rejects.toThrow(); // antes de que empiece la versión nueva
+    await expect(
+      asUser(fdb, U.kineA, `update plan_items set active_from = '2026-12-20', active_until = '2026-12-19' where id = $1`, [NEW]),
+    ).rejects.toThrow(); // vigencia al revés viola el check
+  });
 });
 
 describe('Fase 4: alert_reviews', () => {
